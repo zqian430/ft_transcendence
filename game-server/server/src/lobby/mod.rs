@@ -5,7 +5,7 @@ mod matchmaking;
 
 use std::collections::{HashMap, hash_map::Entry};
 
-use game_protocol::ClientMsg;
+use game_protocol::{ClientMsg, MatchmakingEvent, ServerMsg};
 use tokio::{
     sync::{mpsc, oneshot},
     task::{JoinError, JoinSet},
@@ -14,7 +14,8 @@ use tracing::{error, info};
 
 use crate::{
     client::ClientMsgSender,
-    game::{self, GameId, GameIdCounter},
+    constants::GAME_CHANNEL_SIZE,
+    game::{self, GameId, GameIdCounter, GameSender},
     lobby::matchmaking::{MatchInfo, Matchmaking},
 };
 
@@ -22,7 +23,7 @@ pub type UserId = String;
 type Players = HashMap<UserId, ClientMsgSender>;
 type InGame = HashMap<UserId, GameId>;
 
-/// all commands used in the server, not just the ones in the protocol
+/// commands sent to the lobby
 pub enum InnerCommand {
     Connect {
         user: UserId,
@@ -143,11 +144,35 @@ impl Lobby {
 
     fn start_game(&mut self, match_info: MatchInfo) {
         let game_id = self.game_ids.next_id();
+        let (game_sender, game_receiver) = mpsc::channel(GAME_CHANNEL_SIZE);
         //flatten: [[a][b][c][d][e]] to [abcde]
         for user in match_info.teams.iter().flatten() {
             self.in_game.insert(user.clone(), game_id);
         }
-        self.running_games
-            .spawn(game::run(game_id, match_info.team_mode, match_info.teams));
+        let [team_a, team_b] = &match_info.teams;
+        self.notify_match_found(team_a, team_b, &game_sender);
+        self.notify_match_found(team_b, team_a, &game_sender);
+
+        self.running_games.spawn(game::run(
+            game_id,
+            match_info.team_mode,
+            match_info.teams,
+            game_receiver,
+        ));
+    }
+
+    /// sends MatchFound and the game sender to every player of the team
+    fn notify_match_found(&self, team: &[UserId], opponents: &[UserId], game: &GameSender) {
+        for user in team {
+            let Some(msg_sender) = self.players.get(user) else {
+                continue;
+            };
+            let teammates = team.iter().filter(|u| *u != user).cloned().collect();
+            let match_found = ServerMsg::Matchmaking(MatchmakingEvent::MatchFound {
+                teammates,
+                opponents: opponents.to_vec(),
+            });
+            msg_sender.send_game_started(game.clone(), match_found);
+        }
     }
 }

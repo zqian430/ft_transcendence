@@ -3,7 +3,10 @@
 use std::fmt;
 
 use game_protocol::TeamMode;
-use tokio::time::{MissedTickBehavior, interval, sleep};
+use tokio::{
+    sync::mpsc,
+    time::{MissedTickBehavior, interval, sleep},
+};
 use tracing::info;
 
 use crate::{
@@ -39,8 +42,19 @@ impl GameIdCounter {
     }
 }
 
+/// commands sent to a game by the clients of its players
+pub enum GameCommand {}
+
+/// given to each player's client when the game starts
+pub type GameSender = mpsc::Sender<GameCommand>;
+
 /// runs a game
-pub async fn run(id: GameId, team_mode: TeamMode, teams: [Vec<UserId>; 2]) -> GameId {
+pub async fn run(
+    id: GameId,
+    team_mode: TeamMode,
+    teams: [Vec<UserId>; 2],
+    mut commands: mpsc::Receiver<GameCommand>,
+) -> GameId {
     info!(
         "game {id} started in {team_mode:?}: {:?} vs {:?}",
         teams[0], teams[1]
@@ -60,8 +74,11 @@ pub async fn run(id: GameId, team_mode: TeamMode, teams: [Vec<UserId>; 2]) -> Ga
 
             }
 
+            // a player sent a command
+            Some(cmd) = commands.recv() => match cmd {},
+
             _ = &mut game_over => break,
         }
     }
-    return id;
+    id
 }

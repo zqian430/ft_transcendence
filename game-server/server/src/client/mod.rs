@@ -20,12 +20,22 @@ use tracing::warn;
 use crate::{
     client::{heartbeat::Heartbeat, tokens::Tokens},
     constants::{CLIENT_CHANNEL_SIZE, CLIENT_SEND_TIMEOUT, ERR_ALREADY_CONNECTED},
+    game::GameSender,
     lobby::{InnerCommand, UserId},
 };
 
+/// what goes through the client channel. internal to the server, never serialized
+enum ToClient {
+    Msg(ServerMsg),
+    GameStarted {
+        game: GameSender,
+        match_found: ServerMsg,
+    },
+}
+
 /// all client logic
 pub async fn handle_client(mut socket: WebSocket, user: UserId, lobby: mpsc::Sender<InnerCommand>) {
-    let (sender, msg_receiver) = mpsc::channel::<ServerMsg>(CLIENT_CHANNEL_SIZE); // all messages sent to clients
+    let (sender, msg_receiver) = mpsc::channel::<ToClient>(CLIENT_CHANNEL_SIZE); // all messages sent to clients
     let msg_sender = ClientMsgSender::new(sender); // to send messages to clients directly from the client task
 
     if !join_lobby(&mut socket, &user, &lobby, msg_sender.clone()).await {
@@ -39,6 +49,7 @@ pub async fn handle_client(mut socket: WebSocket, user: UserId, lobby: mpsc::Sen
         msg_receiver,
         heartbeat: Heartbeat::new(),
         tokens: Tokens::new(),
+        game: None,
     }
     .run()
     .await;
@@ -79,9 +90,10 @@ struct Client {
     user: UserId,
     lobby: mpsc::Sender<InnerCommand>,
     msg_sender: ClientMsgSender,
-    msg_receiver: mpsc::Receiver<ServerMsg>,
+    msg_receiver: mpsc::Receiver<ToClient>,
     heartbeat: Heartbeat,
     tokens: Tokens,
+    game: Option<GameSender>,
 }
 
 impl Client {
@@ -163,9 +175,16 @@ impl Client {
         ControlFlow::Break(())
     }
 
-    async fn on_outgoing(&mut self, outgoing: Option<ServerMsg>) -> ControlFlow<()> {
-        let Some(msg) = outgoing else {
+    async fn on_outgoing(&mut self, outgoing: Option<ToClient>) -> ControlFlow<()> {
+        let Some(outgoing) = outgoing else {
             return ControlFlow::Break(());
+        };
+        let msg = match outgoing {
+            ToClient::Msg(msg) => msg,
+            ToClient::GameStarted { game, match_found } => {
+                self.game = Some(game);
+                match_found
+            }
         };
         let json = serde_json::to_string(&msg).expect("ServerMsg is always serializable");
         self.send_to_socket(Message::Text(json.into())).await

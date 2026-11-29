@@ -45,7 +45,7 @@ impl Matchmaking {
                 info!("player {from} joined the {team_mode:?} queue");
                 self.queue_mut(team_mode).push_back(from);
                 msg_sender.send(ServerMsg::Matchmaking(MatchmakingEvent::Joined {}));
-                self.get_match(players, team_mode)
+                self.get_match(team_mode)
             }
             MatchmakingMsg::LeaveQueue {} => {
                 if self.remove(&from) {
@@ -79,7 +79,7 @@ impl Matchmaking {
     }
 
     /// takes the first players of the queue if there are enough to fill two teams
-    fn get_match(&mut self, players: &Players, team_mode: TeamMode) -> Option<MatchInfo> {
+    fn get_match(&mut self, team_mode: TeamMode) -> Option<MatchInfo> {
         let team_size = team_mode.team_size();
         let queue = self.queue_mut(team_mode);
 
@@ -90,25 +90,9 @@ impl Matchmaking {
         let team_b: Vec<UserId> = queue.drain(..team_size).collect();
         info!("match found between teams: {team_a:?} vs {team_b:?}");
 
-        notify_team_match_found(players, &team_a, &team_b);
-        notify_team_match_found(players, &team_b, &team_a);
         Some(MatchInfo {
             team_mode,
             teams: [team_a, team_b],
         })
-    }
-}
-
-/// sends MatchFound to every player of the team
-fn notify_team_match_found(players: &Players, team: &[UserId], opponents: &[UserId]) {
-    for user in team {
-        let Some(msg_sender) = players.get(user) else {
-            continue;
-        };
-        let teammates = team.iter().filter(|u| *u != user).cloned().collect();
-        msg_sender.send(ServerMsg::Matchmaking(MatchmakingEvent::MatchFound {
-            teammates,
-            opponents: opponents.to_vec(),
-        }));
     }
 }

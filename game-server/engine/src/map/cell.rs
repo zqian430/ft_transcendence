@@ -1,6 +1,5 @@
 
-use super::player::Player;
-
+#[derive(Debug, Clone)]
 pub enum CellKind {
     Basement,
     Resource,
@@ -8,6 +7,7 @@ pub enum CellKind {
     Basic,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CellTerrain {
     Water,
     Mud,
@@ -16,16 +16,15 @@ pub enum CellTerrain {
     Mountain,
 }
 
+#[derive(Debug, Clone)]
 pub struct Cell {
-    owner: Option<Player>,
     kind: CellKind,
     terrain: CellTerrain,
 }
 
 impl Cell {
-    pub fn new(owner: Option<Player>, kind: CellKind, terrain: CellTerrain) -> Self {
+    pub fn new(kind: CellKind, terrain: CellTerrain) -> Self {
         Cell {
-            owner: owner,
             kind: kind,
             terrain: terrain,
         }

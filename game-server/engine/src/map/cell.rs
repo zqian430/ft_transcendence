@@ -11,6 +11,7 @@ pub enum CellKind {
 pub enum CellTerrain {
     Water,
     Mud,
+    Desert,
     Plain,
     Forest,
     Mountain,
@@ -30,16 +31,21 @@ impl Cell {
         }
     }
 
-    pub fn get_terrain(&self) -> &CellTerrain {
+    pub fn set_terrain(&mut self, terrain: CellTerrain) {
+        self.terrain = terrain;
+    }
+
+	pub fn get_terrain(&self) -> &CellTerrain {
         &self.terrain
     }
 
     pub fn move_cost(&self) -> Option<u8> {
         match self.terrain {
             CellTerrain::Plain => Some(1),
-            CellTerrain::Forest => Some(2),
-            CellTerrain::Mountain => Some(4),
-            CellTerrain::Mud => Some(3),
+            CellTerrain::Desert => Some(2),
+            CellTerrain::Forest => Some(3),
+            CellTerrain::Mud => Some(4),
+            CellTerrain::Mountain => Some(5),
             CellTerrain::Water => None,
         }
     }

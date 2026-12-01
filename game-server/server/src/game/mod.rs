@@ -1,7 +1,10 @@
 //! runs the game using the engine
 
+mod id_counter;
+
 use std::fmt;
 
+use game_engine::Engine;
 use game_protocol::TeamMode;
 use tokio::{
     sync::mpsc,
@@ -14,6 +17,12 @@ use crate::{
     lobby::UserId,
 };
 
+pub use game_engine::GameCommand;
+pub use id_counter::GameIdCounter;
+
+/// given to each player's client when the game starts
+pub type GameSender = mpsc::Sender<GameCommand>;
+
 /// only used within the server, postgre sql will generate a global id when the game finishes
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct GameId(u64);
@@ -23,30 +32,6 @@ impl fmt::Display for GameId {
         write!(f, "{}", self.0)
     }
 }
-
-/// Game Id generator
-#[derive(Default)]
-pub struct GameIdCounter {
-    next: u64,
-}
-
-impl GameIdCounter {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn next_id(&mut self) -> GameId {
-        let id = GameId(self.next);
-        self.next += 1;
-        id
-    }
-}
-
-/// commands sent to a game by the clients of its players
-pub enum GameCommand {}
-
-/// given to each player's client when the game starts
-pub type GameSender = mpsc::Sender<GameCommand>;
 
 /// runs a game
 pub async fn run(
@@ -60,6 +45,8 @@ pub async fn run(
         teams[0], teams[1]
     );
 
+    let mut engine = Engine::new();
+
     let mut tick = interval(GAME_TICK);
     // skip missed ticks if the server is slow
     tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
@@ -70,12 +57,10 @@ pub async fn run(
 
     loop {
         tokio::select! {
-            _ = tick.tick() => {
-
-            }
+            _ = tick.tick() => engine.tick(),
 
             // a player sent a command
-            Some(cmd) = commands.recv() => match cmd {},
+            Some(cmd) = commands.recv() => engine.push_command(cmd),
 
             _ = &mut game_over => break,
         }

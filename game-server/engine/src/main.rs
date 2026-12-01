@@ -6,5 +6,5 @@ fn main() {
     let h = 64;
 
     let map = Map::new(w, h, 6);
-    map.display();
+    map.display("final_map.png");
 }

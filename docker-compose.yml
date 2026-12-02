@@ -75,7 +75,8 @@ services:
   # 4. Database (PostgreSQL)
   # ----------------------------------------------------------------------------
   database:
-    image: postgres:15-alpine@sha256:e18480a22d6e48f4d816a6696769b1ec09ac73a824c5649e49c7d8b684913f3d
+    build:
+      context: ./database
     container_name: postgres-db
     env_file:
       - .env
@@ -84,12 +85,13 @@ services:
     secrets:
       - db_password
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 5
+      start_period: 15s
     restart: unless-stopped
     networks:
       - transcendence-net

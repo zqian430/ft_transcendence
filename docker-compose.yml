@@ -8,8 +8,19 @@ services:
     container_name: nginx-proxy
     ports:
       - "${NGINX_HTTPS_PORT}:${NGINX_HTTPS_PORT}"
-    env_file:
-      - .env
+    environment:
+      - DOMAIN_NAME=${DOMAIN_NAME}
+      - NGINX_HTTPS_PORT=${NGINX_HTTPS_PORT}
+      - NGINX_ENVSUBST_FILTER=${NGINX_ENVSUBST_FILTER}
+      - GAME_SERVER_HOST=${GAME_SERVER_HOST}
+      - GAME_SERVER_PORT=${GAME_SERVER_PORT}
+      - ADMIN_SERVER_HOST=${ADMIN_SERVER_HOST}
+      - ADMIN_SERVER_PORT=${ADMIN_SERVER_PORT}
+      - SSL_COUNTRY=${SSL_COUNTRY}
+      - SSL_STATE=${SSL_STATE}
+      - SSL_CITY=${SSL_CITY}
+      - SSL_ORGANIZATION=${SSL_ORGANIZATION}
+      - SSL_ORG_UNIT=${SSL_ORG_UNIT}
     volumes:
       - ssl_certs:/etc/nginx/ssl
     depends_on:
@@ -30,8 +41,8 @@ services:
       args:
         GAME_SERVER_PORT: ${GAME_SERVER_PORT}
     container_name: game-server
-    env_file:
-      - .env
+    environment:
+      - GAME_SERVER_PORT=${GAME_SERVER_PORT}
     depends_on:
       admin-server:
         condition: service_healthy
@@ -54,8 +65,8 @@ services:
       args:
         ADMIN_SERVER_PORT: ${ADMIN_SERVER_PORT}
     container_name: admin-server
-    env_file:
-      - .env
+    environment:
+      - ADMIN_SERVER_PORT=${ADMIN_SERVER_PORT}
     secrets:
       - db_password
     depends_on:
@@ -77,9 +88,9 @@ services:
   database:
     image: postgres:15-alpine@sha256:e18480a22d6e48f4d816a6696769b1ec09ac73a824c5649e49c7d8b684913f3d
     container_name: postgres-db
-    env_file:
-      - .env
     environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_DB=${POSTGRES_DB}
       - POSTGRES_PASSWORD_FILE=/run/secrets/db_password
     secrets:
       - db_password

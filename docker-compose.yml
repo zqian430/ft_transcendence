@@ -30,7 +30,8 @@ services:
         condition: service_healthy
     restart: unless-stopped
     networks:
-      - transcendence-net
+      - public
+      - app-net
 
   # ----------------------------------------------------------------------------
   # 2. Game Server (Rust / Tokio) - Depends on the Admin Server (internal API)
@@ -54,7 +55,7 @@ services:
       start_period: 10s
     restart: unless-stopped
     networks:
-      - transcendence-net
+      - app-net
 
   # ----------------------------------------------------------------------------
   # 3. Administration Server (Rust / Axum) - Depends on the database
@@ -80,7 +81,8 @@ services:
       start_period: 10s
     restart: unless-stopped
     networks:
-      - transcendence-net
+      - app-net
+      - db-net
 
   # ----------------------------------------------------------------------------
   # 4. Database (PostgreSQL)
@@ -105,7 +107,7 @@ services:
       start_period: 15s
     restart: unless-stopped
     networks:
-      - transcendence-net
+      - db-net
 
 # ------------------------------------------------------------------------------
 # SECRETS, VOLUMES & NETWORKS
@@ -119,5 +121,11 @@ volumes:
   ssl_certs:
 
 networks:
-  transcendence-net:
+  public:
     driver: bridge
+  app-net:
+    driver: bridge
+    internal: true
+  db-net:
+    driver: bridge
+    internal: true

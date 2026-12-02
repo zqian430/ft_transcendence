@@ -1,3 +1,4 @@
+mod password;
 use axum::{Router, routing::get};
 use std::env;
 

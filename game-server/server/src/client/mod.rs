@@ -10,7 +10,7 @@ use axum::{
     body::Bytes,
     extract::ws::{CloseFrame, Message, WebSocket},
 };
-use game_protocol::{ClientMsg, ServerMsg};
+use game_protocol::{ClientMsg, GameMsg, ServerMsg};
 use tokio::{
     sync::{mpsc, oneshot},
     time::timeout,
@@ -20,7 +20,7 @@ use tracing::warn;
 use crate::{
     client::{heartbeat::Heartbeat, tokens::Tokens},
     constants::{CLIENT_CHANNEL_SIZE, CLIENT_SEND_TIMEOUT, ERR_ALREADY_CONNECTED},
-    game::GameSender,
+    game::{GameInput, GameSender},
     lobby::{InnerCommand, UserId},
 };
 
@@ -152,6 +152,10 @@ impl Client {
             self.msg_sender.send_error("too many messages, slow down");
             return ControlFlow::Continue(());
         }
+        if let ClientMsg::Game(msg) = msg {
+            self.send_to_game(msg).await;
+            return ControlFlow::Continue(());
+        }
         let cmd = InnerCommand::FromClient {
             from: self.user.clone(),
             msg,
@@ -160,6 +164,23 @@ impl Client {
             return ControlFlow::Break(()); // lobby is dead
         }
         ControlFlow::Continue(())
+    }
+
+    /// sends a command to the game
+    async fn send_to_game(&mut self, msg: GameMsg) {
+        let Some(game) = &self.game else {
+            self.msg_sender.send_error("not in game");
+            return;
+        };
+        let input = GameInput {
+            from: self.user.clone(),
+            msg,
+        };
+        if game.send(input).await.is_err() {
+            // the game is over
+            self.game = None;
+            self.msg_sender.send_error("not in game");
+        }
     }
 
     async fn on_heartbeat_tick(&mut self) -> ControlFlow<()> {

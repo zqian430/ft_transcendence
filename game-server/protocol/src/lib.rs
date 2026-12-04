@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 pub enum ClientMsg {
     Chat(ChatMsg),
     Matchmaking(MatchmakingMsg),
-    // Game(GameMsg),
+    Game(GameMsg),
 }
 
 /// msg sent to clients
@@ -63,4 +63,11 @@ pub enum MatchmakingEvent {
         teammates: Vec<String>,
         opponents: Vec<String>,
     },
+}
+
+/// in game commands
+#[derive(Deserialize, Debug, Clone)]
+#[serde(tag = "type", content = "payload", deny_unknown_fields)]
+pub enum GameMsg {
+    Surrender {},
 }

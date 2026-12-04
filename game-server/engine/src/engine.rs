@@ -1,10 +1,25 @@
 //! simulation of one game
 
 use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor};
+use game_protocol::GameMsg;
+use tracing::{info, warn};
 
-/// player commands
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PlayerId(pub u8);
+
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Team(pub u8);
+
+/// a command sent by a player
 #[derive(Debug, Clone)]
-pub enum GameCommand {}
+pub struct GameCommand {
+    pub player: PlayerId,
+    pub msg: GameMsg,
+}
+
+///index = playerId
+#[derive(Resource)]
+struct Players(Vec<Entity>);
 
 /// commands waiting for the next tick
 #[derive(Resource, Default)]
@@ -13,23 +28,26 @@ struct PendingCommands(Vec<GameCommand>);
 #[derive(Resource, Default)]
 struct Tick(u64);
 
-/// simulation of one game
 pub struct Engine {
     world: World,
     schedule: Schedule,
 }
 
-impl Default for Engine {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl Engine {
-    pub fn new() -> Self {
+    /// teams must list 0..nb_players in order, team 0 first
+    pub fn new(teams: &[Vec<PlayerId>; 2]) -> Self {
         let mut world = World::new();
         world.init_resource::<Tick>();
         world.init_resource::<PendingCommands>();
+
+        let mut players = Vec::new();
+        for (team, ids) in teams.iter().enumerate() {
+            for &id in ids {
+                debug_assert_eq!(id.0 as usize, players.len(), "PlayerIds must be in order");
+                players.push(world.spawn((id, Team(team as u8))).id());
+            }
+        }
+        world.insert_resource(Players(players));
 
         let mut schedule = Schedule::default();
         schedule.set_executor(SingleThreadedExecutor::new());
@@ -54,10 +72,14 @@ fn advance_tick(mut tick: ResMut<Tick>) {
     tick.0 += 1;
 }
 
-fn apply_commands(mut commands: ResMut<PendingCommands>) {
-    for cmd in commands.0.drain(..) {
-        match cmd {
-            _ => print!("nothing yet")
+fn apply_commands(mut pending: ResMut<PendingCommands>, players: Res<Players>) {
+    for GameCommand { player, msg } in pending.0.drain(..) {
+        let Some(&_entity) = players.0.get(player.0 as usize) else {
+            warn!("command from unknown player {}", player.0);
+            continue;
+        };
+        match msg {
+            GameMsg::Surrender {} => info!("player {} surrenders", player.0),
         }
     }
 }

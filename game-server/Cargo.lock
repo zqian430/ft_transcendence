@@ -852,9 +852,11 @@ version = "0.1.0"
 dependencies = [
  "bevy_ecs",
  "fastnoise-lite",
+ "game-protocol",
  "hexx",
  "image",
  "rand 0.10.4",
+ "tracing",
 ]
 
 [[package]]

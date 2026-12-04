@@ -2,26 +2,31 @@
 
 mod id_counter;
 
-use std::fmt;
+use std::{collections::HashMap, fmt};
 
-use game_engine::Engine;
-use game_protocol::TeamMode;
+use game_engine::{Engine, GameCommand, PlayerId};
+use game_protocol::{GameMsg, TeamMode};
 use tokio::{
     sync::mpsc,
     time::{MissedTickBehavior, interval, sleep},
 };
-use tracing::info;
+use tracing::{info, warn};
 
 use crate::{
     constants::{GAME_TEMP_DURATION, GAME_TICK},
     lobby::UserId,
 };
 
-pub use game_engine::GameCommand;
 pub use id_counter::GameIdCounter;
 
-/// given to each player's client when the game starts
-pub type GameSender = mpsc::Sender<GameCommand>;
+/// a game command sent by a client to its game
+#[derive(Debug)]
+pub struct GameInput {
+    pub from: UserId,
+    pub msg: GameMsg,
+}
+
+pub type GameSender = mpsc::Sender<GameInput>;
 
 /// only used within the server, postgre sql will generate a global id when the game finishes
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -38,14 +43,15 @@ pub async fn run(
     id: GameId,
     team_mode: TeamMode,
     teams: [Vec<UserId>; 2],
-    mut commands: mpsc::Receiver<GameCommand>,
+    mut inputs: mpsc::Receiver<GameInput>,
 ) -> GameId {
     info!(
         "game {id} started in {team_mode:?}: {:?} vs {:?}",
         teams[0], teams[1]
     );
 
-    let mut engine = Engine::new();
+    let (player_ids, player_teams_as_player_ids) = get_player_ids_from_match(&teams);
+    let mut engine = Engine::new(&player_teams_as_player_ids);
 
     let mut tick = interval(GAME_TICK);
     // skip missed ticks if the server is slow
@@ -60,10 +66,30 @@ pub async fn run(
             _ = tick.tick() => engine.tick(),
 
             // a player sent a command
-            Some(cmd) = commands.recv() => engine.push_command(cmd),
+            Some(input) = inputs.recv() => match player_ids.get(&input.from) {
+                Some(&player) => engine.push_command(GameCommand { player, msg: input.msg }),
+                None => warn!("game {id}: command from {} who is not a player", input.from),
+            },
 
             _ = &mut game_over => break,
         }
     }
     id
+}
+
+fn get_player_ids_from_match(
+    teams: &[Vec<UserId>; 2],
+) -> (HashMap<UserId, PlayerId>, [Vec<PlayerId>; 2]) {
+    let mut cur_player_id: u8 = 0;
+    let mut player_ids = HashMap::new();
+    let mut teams_as_ids: [Vec<PlayerId>; 2] = Default::default();
+    for (team, users) in teams.iter().enumerate() {
+        for user in users {
+            let id = PlayerId(cur_player_id);
+            player_ids.insert(user.clone(), id);
+            teams_as_ids[team].push(id);
+            cur_player_id += 1;
+        }
+    }
+    (player_ids, teams_as_ids)
 }

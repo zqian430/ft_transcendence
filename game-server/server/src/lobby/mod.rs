@@ -129,6 +129,8 @@ impl Lobby {
                     self.start_game(match_info);
                 }
             }
+            // game commands are sent directly to the game by the client task
+            ClientMsg::Game(_) => {}
         }
     }
 

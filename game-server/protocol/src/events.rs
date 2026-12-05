@@ -27,6 +27,14 @@ pub enum MatchmakingEvent {
 #[derive(Serialize, Debug, Clone)]
 #[serde(tag = "type", content = "payload")]
 pub enum GameEvent {
+    // Basic events
     ElementChosen { player: u8, element: Element},
-    MapData { map: Map }
+    MapData { map: Map },
+    Error { message: String },
+
+    // Alliance events
+    AllianceRequest { from: u8 },
+    AllianceAccepted { with: u8 },
+    AllianceRejected { with: u8 },
+    AllianceBroke { from: u8 },
 }

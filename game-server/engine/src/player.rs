@@ -1,5 +1,5 @@
 
-use bevy_ecs::prelude::Component;
+use bevy_ecs::prelude::{Entity, Component, Resource};
 use game_protocol::Element;
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,4 +12,10 @@ pub struct PlayerId(pub u8);
 pub struct Player {
     pub team: Team,
     pub element: Option<Element>,
+    pub invitations: Vec<PlayerId>,
+    pub alliances: Vec<PlayerId>,
 }
+
+///index = playerId
+#[derive(Resource)]
+pub struct Players(pub Vec<Entity>);

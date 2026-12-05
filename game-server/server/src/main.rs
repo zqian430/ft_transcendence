@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use axum::{
     Router,
     extract::{Query, State, ws::WebSocketUpgrade},
@@ -5,9 +7,13 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
+use game_engine::CardDatabase;
 use game_server::{
     client,
-    constants::{CLIENT_MAX_MSG_SIZE, LOBBY_CHANNEL_SIZE, SERVER_LISTEN_HOST, SERVER_PORT_ENV},
+    constants::{
+        CARDS_PATH_ENV, CLIENT_MAX_MSG_SIZE, DEFAULT_CARDS_PATH, LOBBY_CHANNEL_SIZE,
+        SERVER_LISTEN_HOST, SERVER_PORT_ENV,
+    },
     lobby::{InnerCommand, Lobby},
 };
 use serde::Deserialize;
@@ -23,9 +29,22 @@ async fn main() {
         .unwrap_or_else(|_| panic!("{SERVER_PORT_ENV} must be a valid port number (0-65535)"));
     let address = format!("{SERVER_LISTEN_HOST}:{port}");
 
+    // loaded once, shared by every game
+    let cards_path =
+        std::env::var(CARDS_PATH_ENV).unwrap_or_else(|_| DEFAULT_CARDS_PATH.to_string());
+    let cards_json = std::fs::read_to_string(&cards_path)
+        .unwrap_or_else(|err| panic!("failed to read cards from {cards_path}: {err}"));
+    let cards = CardDatabase::from_json(&cards_json)
+        .unwrap_or_else(|err| panic!("invalid cards in {cards_path}: {err}"));
+    tracing::info!(
+        "{} cards loaded from {cards_path}",
+        cards.get_all_cards().len()
+    );
+    let cards = Arc::new(cards);
+
     let (lobby_msg_sender, lobby_msg_receiver) = mpsc::channel(LOBBY_CHANNEL_SIZE);
     // start the lobby
-    tokio::spawn(Lobby::new(lobby_msg_receiver).run());
+    tokio::spawn(Lobby::new(lobby_msg_receiver, cards).run());
 
     let app = Router::new()
         .route("/health", get(|| async { "ok\n" }))

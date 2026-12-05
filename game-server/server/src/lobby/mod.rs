@@ -3,8 +3,12 @@
 mod chat;
 mod matchmaking;
 
-use std::collections::{HashMap, hash_map::Entry};
+use std::{
+    collections::{HashMap, hash_map::Entry},
+    sync::Arc,
+};
 
+use game_engine::CardDatabase;
 use game_protocol::{ClientMsg, MatchmakingEvent, ServerMsg};
 use tokio::{
     sync::{mpsc, oneshot},
@@ -49,10 +53,11 @@ pub struct Lobby {
     in_game: InGame,
     game_ids: GameIdCounter,
     running_games: JoinSet<GameId>,
+    cards: Arc<CardDatabase>,
 }
 
 impl Lobby {
-    pub fn new(msg_receiver: mpsc::Receiver<InnerCommand>) -> Self {
+    pub fn new(msg_receiver: mpsc::Receiver<InnerCommand>, cards: Arc<CardDatabase>) -> Self {
         Self {
             msg_receiver,
             players: Players::new(),
@@ -60,6 +65,7 @@ impl Lobby {
             in_game: InGame::new(),
             game_ids: GameIdCounter::new(),
             running_games: JoinSet::new(),
+            cards,
         }
     }
 
@@ -160,6 +166,7 @@ impl Lobby {
             match_info.team_mode,
             match_info.teams,
             game_receiver,
+            Arc::clone(&self.cards),
         ));
     }
 

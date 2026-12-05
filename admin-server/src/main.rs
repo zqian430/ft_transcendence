@@ -2,9 +2,12 @@ mod password;
 mod db;
 use axum::{
     Json, Router,
+    extract::State,
+    http::StatusCode,
     routing::{get, post},
 };
 use serde::Deserialize;
+use sqlx::PgPool;
 use std::env;
 
 /// body of POST /api/auth/login
@@ -21,6 +24,17 @@ async fn login(Json(req): Json<LoginRequest>) -> &'static str {
     "login received\n"
 }
 
+/// used by the docker healthcheck: healthy only if the database answers
+async fn health(State(pool): State<PgPool>) -> StatusCode {
+    match sqlx::query("SELECT 1").execute(&pool).await {
+        Ok(_) => StatusCode::OK,
+        Err(e) => {
+            tracing::warn!(error = %e, "database health check failed");
+            StatusCode::SERVICE_UNAVAILABLE
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt::init();
@@ -31,8 +45,9 @@ async fn main() {
     let port = env::var("ADMIN_SERVER_PORT").unwrap_or_else(|_| "5000".to_string());
 
     let app = Router::new()
-        .route("/health", get(|| async { "OK" }))
-        .route("/api/auth/login", post(login));
+        .route("/health", get(health))
+        .route("/api/auth/login", post(login))
+        .with_state(pool);
 
     let addr = format!("0.0.0.0:{}", port);
     tracing::info!("admin-server listens on {addr}");

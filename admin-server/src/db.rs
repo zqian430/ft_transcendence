@@ -23,10 +23,18 @@ pub async fn connect() -> PgPool {
         .username(&required_env("POSTGRES_USER"))
         .password(password.trim());
 
-    PgPoolOptions::new()
+    let pool = PgPoolOptions::new()
         .max_connections(5)
         .acquire_timeout(Duration::from_secs(5))
         .connect_with(options)
         .await
-        .expect("cannot connect to PostgreSQL")
+        .expect("cannot connect to PostgreSQL");
+
+    // applies the files of migrations/ that were not applied yet
+    sqlx::migrate!()
+        .run(&pool)
+        .await
+        .expect("database migrations failed");
+
+    pool
 }

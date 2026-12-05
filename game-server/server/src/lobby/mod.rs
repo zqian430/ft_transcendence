@@ -155,10 +155,22 @@ impl Lobby {
         self.notify_match_found(team_a, team_b, &game_sender);
         self.notify_match_found(team_b, team_a, &game_sender);
 
+        let player_senders: HashMap<UserId, ClientMsgSender> = match_info
+            .teams
+            .iter()
+            .flatten()
+            .filter_map(|user| {
+                self.players
+                    .get(user)
+                    .map(|sender| (user.clone(), sender.clone()))
+            })
+            .collect();
+
         self.running_games.spawn(game::run(
             game_id,
             match_info.team_mode,
             match_info.teams,
+            player_senders,
             game_receiver,
         ));
     }

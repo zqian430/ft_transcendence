@@ -4,8 +4,8 @@ mod id_counter;
 
 use std::{collections::HashMap, fmt, sync::Arc};
 
-use game_engine::{CardDatabase, Engine, GameCommand, PlayerId};
-use game_protocol::{GameMsg, TeamMode};
+use game_engine::{CardDatabase, Engine, GameCommand, PlayerId, EventTarget, OutgoingEvent};
+use game_protocol::{GameMsg, ServerMsg, TeamMode};
 use tokio::{
     sync::mpsc,
     time::{MissedTickBehavior, interval, sleep},
@@ -13,6 +13,7 @@ use tokio::{
 use tracing::{info, warn};
 
 use crate::{
+    client::ClientMsgSender,
     constants::{GAME_TEMP_DURATION, GAME_TICK},
     lobby::UserId,
 };
@@ -43,6 +44,7 @@ pub async fn run(
     id: GameId,
     team_mode: TeamMode,
     teams: [Vec<UserId>; 2],
+    user_senders: HashMap<UserId, ClientMsgSender>,
     mut inputs: mpsc::Receiver<GameInput>,
     cards: Arc<CardDatabase>,
 ) -> GameId {
@@ -53,6 +55,10 @@ pub async fn run(
 
     let (player_ids, player_teams_as_player_ids) = get_player_ids_from_match(&teams);
     let mut engine = Engine::new(&player_teams_as_player_ids, cards);
+    let player_senders: HashMap<PlayerId, ClientMsgSender> = player_ids
+        .iter()
+        .filter_map(|(user, &pid)| user_senders.get(user).map(|s| (pid, s.clone())))
+        .collect();
 
     let mut tick = interval(GAME_TICK);
     // skip missed ticks if the server is slow
@@ -64,7 +70,7 @@ pub async fn run(
 
     loop {
         tokio::select! {
-            _ = tick.tick() => engine.tick(),
+            _ = tick.tick() => dispatch_events(&player_senders, engine.tick()),
 
             // a player sent a command
             Some(input) = inputs.recv() => match player_ids.get(&input.from) {
@@ -76,6 +82,26 @@ pub async fn run(
         }
     }
     id
+}
+
+fn dispatch_events(
+    player_senders: &HashMap<PlayerId, ClientMsgSender>,
+    events: Vec<OutgoingEvent>,
+) {
+    for out in events {
+        match out.target {
+            EventTarget::All => {
+                for sender in player_senders.values() {
+                    sender.send(ServerMsg::Game(out.event.clone()));
+                }
+            }
+            EventTarget::Player(pid) => {
+                if let Some(sender) = player_senders.get(&pid) {
+                    sender.send(ServerMsg::Game(out.event));
+                }
+            }
+        }
+    }
 }
 
 fn get_player_ids_from_match(

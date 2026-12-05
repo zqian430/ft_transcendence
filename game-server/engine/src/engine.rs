@@ -5,8 +5,9 @@ use std::sync::Arc;
 use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor};
 use tracing::{info, warn};
 
-use game_protocol::GameMsg;
 use crate::card::CardDatabase;
+use game_protocol::{GameEvent, GameMsg};
+use crate::map::Map;
 use crate::player::{Team, PlayerId, Player};
 use crate::commands;
 
@@ -17,6 +18,20 @@ pub struct GameCommand {
     pub msg: GameMsg,
 }
 
+/// recipient(s) of an outgoing engine event
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EventTarget {
+    Player(PlayerId),
+    All,
+}
+
+/// an event produced by the engine during a tick
+#[derive(Debug, Clone)]
+pub struct OutgoingEvent {
+    pub target: EventTarget,
+    pub event: GameEvent,
+}
+
 ///index = playerId
 #[derive(Resource)]
 struct Players(Vec<Entity>);
@@ -24,6 +39,10 @@ struct Players(Vec<Entity>);
 /// commands waiting for the next tick
 #[derive(Resource, Default)]
 struct PendingCommands(Vec<GameCommand>);
+
+/// events produced during the current tick
+#[derive(Resource, Default)]
+struct PendingEvents(Vec<OutgoingEvent>);
 
 #[derive(Resource, Default)]
 struct Tick(u64);
@@ -44,6 +63,7 @@ impl Engine {
         world.init_resource::<Tick>();
         world.init_resource::<PendingCommands>();
         world.insert_resource(Cards(cards));
+        world.init_resource::<PendingEvents>();
 
         let mut players = Vec::new();
         for (team, ids) in teams.iter().enumerate() {
@@ -61,7 +81,9 @@ impl Engine {
                 players.push(world.spawn((id, player)).id());
             }
         }
+        let nb_players = players.len() as u8;
         world.insert_resource(Players(players));
+        world.insert_resource(Map::new(48, 48, nb_players));
 
         let mut schedule = Schedule::default();
         schedule.set_executor(SingleThreadedExecutor::new());
@@ -75,10 +97,11 @@ impl Engine {
         self.world.resource_mut::<PendingCommands>().0.push(cmd);
     }
 
-    /// simulate one tick
-    pub fn tick(&mut self) {
+    /// simulate one tick and drain all events produced during it
+    pub fn tick(&mut self) -> Vec<OutgoingEvent> {
         self.schedule.run(&mut self.world);
         self.world.clear_trackers();
+        std::mem::take(&mut self.world.resource_mut::<PendingEvents>().0)
     }
 }
 
@@ -86,7 +109,13 @@ fn advance_tick(mut tick: ResMut<Tick>) {
     tick.0 += 1;
 }
 
-fn apply_commands(mut pending: ResMut<PendingCommands>, players: Res<Players>, mut query: Query<&mut Player>) {
+fn apply_commands(
+    mut pending: ResMut<PendingCommands>,
+    mut events: ResMut<PendingEvents>,
+    players: Res<Players>,
+    map: Res<Map>,
+    mut query: Query<&mut Player>,
+) {
     for GameCommand { player, msg } in pending.0.drain(..) {
         // Check player is valid
         let Some(&entity) = players.0.get(player.0 as usize) else {
@@ -108,8 +137,14 @@ fn apply_commands(mut pending: ResMut<PendingCommands>, players: Res<Players>, m
         // Execute player command
         match msg {
             GameMsg::Surrender {} => info!("player {} surrenders", player.0),
-            GameMsg::GetMap {} => commands::get_map(),
-            GameMsg::ChoseElement { element } => commands::chose_element(&mut datas, element),
+            GameMsg::GetMap {} => events.0.push(OutgoingEvent {
+                target: EventTarget::Player(player),
+                event: commands::get_map(&map),
+            }),
+            GameMsg::ChoseElement { element } => events.0.push(OutgoingEvent {
+                target: EventTarget::All,
+                event: commands::chose_element(player, &mut datas, element),
+            }),
         }
     }
 }

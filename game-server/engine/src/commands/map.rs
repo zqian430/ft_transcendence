@@ -1,8 +1,9 @@
 
+use game_protocol::GameEvent;
 use crate::map::Map;
 
-pub fn get_map() {
-    // TODO: Get saved map
-    let map = Map::new(48, 48, 6);
-    map.display("map.png");
+pub fn get_map(map: &Map) -> GameEvent {
+    GameEvent::MapData {
+        map: map.to_protocol(),
+    }
 }

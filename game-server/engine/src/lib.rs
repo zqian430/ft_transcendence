@@ -1,7 +1,7 @@
 
 // Export
 pub mod engine;
-pub use engine::{Engine, GameCommand};
+pub use engine::{Engine, EventTarget, GameCommand, OutgoingEvent};
 pub mod player;
 pub use player::{Team, PlayerId, Player};
 

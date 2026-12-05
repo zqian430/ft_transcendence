@@ -46,6 +46,6 @@ pub enum GameMsg {
     // Alliance commands
     RequestAlliance { to_player: u8 },
     AcceptAlliance { from_player: u8 },
-    RefuseAlliance { from_player: u8 },
+    RejectAlliance { from_player: u8 },
     BreakAlliance { with_player: u8 },
 }

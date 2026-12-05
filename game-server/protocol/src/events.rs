@@ -34,4 +34,7 @@ pub enum GameEvent {
 
     // Alliance events
     AllianceRequest { from: u8 },
+    AllianceAccepted { with: u8 },
+    AllianceRejected { with: u8 },
+    AllianceBroke { from: u8 },
 }

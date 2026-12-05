@@ -138,14 +138,14 @@ fn apply_commands(
             GameMsg::GetMap {} => vec![(EventTarget::Player(player), commands::get_map(&map))],
             GameMsg::ChoseElement { element } => vec![(EventTarget::All, commands::chose_element(player, &mut datas, element))],
             GameMsg::RequestAlliance { to_player } => commands::request_alliance(&players, &mut query, player, PlayerId(to_player)),
-            GameMsg::AcceptAlliance { from_player } => commands::accept_alliance(&players, player, PlayerId(from_player)),
-            GameMsg::RefuseAlliance { from_player } => commands::refuse_alliance(&players, player, PlayerId(from_player)),
-            GameMsg::BreakAlliance { with_player } => commands::break_alliance(&players, player, PlayerId(with_player)),
+            GameMsg::AcceptAlliance { from_player } => commands::accept_alliance(&players, &mut query, player, PlayerId(from_player)),
+            GameMsg::RejectAlliance { from_player } => commands::reject_alliance(&players, &mut query, player, PlayerId(from_player)),
+            GameMsg::BreakAlliance { with_player } => commands::break_alliance(&players, &mut query, player, PlayerId(with_player)),
         };
 
         // Add response to events queue
-        for (target, event) in responses.iter() {
-            events.0.push(OutgoingEvent { target: *target, event: *event });
+        for (target, event) in responses {
+            events.0.push(OutgoingEvent { target: target, event: event });
         }
     }
 }

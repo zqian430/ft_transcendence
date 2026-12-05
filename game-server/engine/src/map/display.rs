@@ -1,8 +1,8 @@
 
 use hexx::{hex, Hex};
 use image::{Rgb, RgbImage};
+use game_protocol::CellTerrain;
 use super::map::Map;
-use super::cell::{CellTerrain};
 
 const SQRT3: f32 = 1.732_050_8;
 

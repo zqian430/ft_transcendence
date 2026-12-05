@@ -1,5 +1,6 @@
 
-use serde::{Deserialize};
+use serde::Deserialize;
+use crate::utils::Element;
 
 // Chat
 #[derive(Deserialize, Debug)]
@@ -38,4 +39,6 @@ pub enum MatchmakingMsg {
 #[serde(tag = "type", content = "payload", deny_unknown_fields)]
 pub enum GameMsg {
     Surrender {},
+    GetMap {},
+    ChoseElement { element: Element },
 }

@@ -1,14 +1,11 @@
 //! simulation of one game
 
 use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor};
-use game_protocol::GameMsg;
 use tracing::{info, warn};
 
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct PlayerId(pub u8);
-
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Team(pub u8);
+use game_protocol::GameMsg;
+use crate::player::{Team, PlayerId, Player};
+use crate::commands;
 
 /// a command sent by a player
 #[derive(Debug, Clone)]
@@ -43,8 +40,17 @@ impl Engine {
         let mut players = Vec::new();
         for (team, ids) in teams.iter().enumerate() {
             for &id in ids {
+                // Check order
                 debug_assert_eq!(id.0 as usize, players.len(), "PlayerIds must be in order");
-                players.push(world.spawn((id, Team(team as u8))).id());
+
+                // Init player
+                let player = Player {
+                    team: Team(team as u8),
+                    element: None,
+                };
+
+                // Save player
+                players.push(world.spawn((id, player)).id());
             }
         }
         world.insert_resource(Players(players));
@@ -72,14 +78,30 @@ fn advance_tick(mut tick: ResMut<Tick>) {
     tick.0 += 1;
 }
 
-fn apply_commands(mut pending: ResMut<PendingCommands>, players: Res<Players>) {
+fn apply_commands(mut pending: ResMut<PendingCommands>, players: Res<Players>, mut query: Query<&mut Player>) {
     for GameCommand { player, msg } in pending.0.drain(..) {
-        let Some(&_entity) = players.0.get(player.0 as usize) else {
+        // Check player is valid
+        let Some(&entity) = players.0.get(player.0 as usize) else {
             warn!("command from unknown player {}", player.0);
             continue;
         };
+
+        // Get player datas
+        let Ok(mut datas) = query.get_mut(entity) else {
+            warn!("player entity {:?} missing Player component", entity);
+            continue;
+        };
+
+        if datas.element.is_none() && !matches!(msg, GameMsg::ChoseElement { .. }) {
+            warn!("player must chose an element first");
+            continue
+        }
+
+        // Execute player command
         match msg {
             GameMsg::Surrender {} => info!("player {} surrenders", player.0),
+            GameMsg::GetMap {} => commands::get_map(),
+            GameMsg::ChoseElement { element } => commands::chose_element(&mut datas, element),
         }
     }
 }

@@ -1,15 +1,17 @@
 
+use bevy_ecs::prelude::Resource;
 use fastnoise_lite::*;
 use hexx::{hex, Hex, algorithms::a_star};
 use std::collections::HashMap;
 use rand::seq::IteratorRandom;
 
 use crate::constants::{RATIO_TERRAIN, MIN_BASE_DISTANCE};
-use super::cell::{Cell, CellKind, CellTerrain};
+use game_protocol::{Cell, CellKind, CellTerrain};
 
+#[derive(Resource, Debug, Clone)]
 pub struct Map {
     pub cells: HashMap<Hex, Cell>,
-	pub bases: Vec<Hex>,
+    pub bases: Vec<Hex>,
     pub width: u8,
     pub height: u8,
 }
@@ -161,6 +163,21 @@ impl Map {
 
 	pub fn get_dimensions(&self) -> (u8, u8) {
         (self.width, self.height)
+    }
+
+    pub fn to_protocol(&self) -> game_protocol::Map {
+        game_protocol::Map {
+            cells: self.cells.iter().map(|(&pos, cell)| (pos, cell.clone())).collect(),
+            bases: self.bases.clone(),
+            width: self.width,
+            height: self.height,
+        }
+    }
+}
+
+impl From<&Map> for game_protocol::Map {
+    fn from(map: &Map) -> Self {
+        map.to_protocol()
     }
 }
 

@@ -863,6 +863,7 @@ dependencies = [
 name = "game-protocol"
 version = "0.1.0"
 dependencies = [
+ "hexx",
  "serde",
  "serde_json",
 ]

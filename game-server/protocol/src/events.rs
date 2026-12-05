@@ -1,6 +1,9 @@
 
 use serde::{Serialize};
+use crate::utils::Element;
+use crate::map::Map;
 
+// Chat
 #[derive(Serialize, Debug)]
 #[serde(tag = "type", content = "payload")]
 pub enum ChatEvent {
@@ -8,7 +11,7 @@ pub enum ChatEvent {
     Private { from: String, text: String },
 }
 
-
+// Matchmaking
 #[derive(Serialize, Debug)]
 #[serde(tag = "type", content = "payload")]
 pub enum MatchmakingEvent {
@@ -18,4 +21,12 @@ pub enum MatchmakingEvent {
         teammates: Vec<String>,
         opponents: Vec<String>,
     },
+}
+
+// Game
+#[derive(Serialize, Debug, Clone)]
+#[serde(tag = "type", content = "payload")]
+pub enum GameEvent {
+    ElementChosen { player: u8, element: Element},
+    MapData { map: Map }
 }

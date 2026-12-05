@@ -24,7 +24,6 @@ use crate::{
     lobby::{InnerCommand, UserId},
 };
 
-/// what goes through the client channel. internal to the server, never serialized
 enum ToClient {
     Msg(ServerMsg),
     GameStarted {
@@ -34,57 +33,11 @@ enum ToClient {
 }
 
 /// all client logic
-pub async fn handle_client(mut socket: WebSocket, user: UserId, lobby: mpsc::Sender<InnerCommand>) {
-    let (sender, msg_receiver) = mpsc::channel::<ToClient>(CLIENT_CHANNEL_SIZE); // all messages sent to clients
-    let msg_sender = ClientMsgSender::new(sender); // to send messages to clients directly from the client task
-
-    if !join_lobby(&mut socket, &user, &lobby, msg_sender.clone()).await {
-        return;
-    }
-    Client {
-        socket,
-        user,
-        lobby,
-        msg_sender,
-        msg_receiver,
-        heartbeat: Heartbeat::new(),
-        tokens: Tokens::new(),
-        game: None,
-    }
-    .run()
-    .await;
+pub async fn handle_client(socket: WebSocket, user: UserId, lobby: mpsc::Sender<InnerCommand>) {
+    Client::new(socket, user, lobby).run().await;
 }
 
-//joins the lobby,
-// returns whether the lobby accepted
-async fn join_lobby(
-    socket: &mut WebSocket,
-    user: &UserId,
-    lobby: &mpsc::Sender<InnerCommand>,
-    msg_sender: ClientMsgSender,
-) -> bool {
-    let (client_accepted_sender, client_accepted_receiver) = oneshot::channel();
-    let connect = InnerCommand::Connect {
-        user: user.clone(),
-        msg_sender,
-        client_accepted_sender,
-    };
-    if lobby.send(connect).await.is_err() {
-        return false; // lobby is dead
-    }
-
-    if client_accepted_receiver.await != Ok(true) {
-        let close = Message::Close(Some(CloseFrame {
-            code: ERR_ALREADY_CONNECTED,
-            reason: "user already connected".into(),
-        }));
-        send_websocket_msg(socket, close).await;
-        return false; // the lobby refused
-    }
-    true
-}
-
-/// a client accepted by the lobby, owned by its task
+/// a connected client, owned by its task
 struct Client {
     socket: WebSocket,
     user: UserId,
@@ -97,8 +50,61 @@ struct Client {
 }
 
 impl Client {
-    /// the client loop, notifies the lobby when the client leaves
+    fn new(socket: WebSocket, user: UserId, lobby: mpsc::Sender<InnerCommand>) -> Self {
+        let (sender, msg_receiver) = mpsc::channel(CLIENT_CHANNEL_SIZE); // all messages sent to clients
+        Self {
+            socket,
+            user,
+            lobby,
+            msg_sender: ClientMsgSender::new(sender), // to send messages to clients directly from the client task
+            msg_receiver,
+            heartbeat: Heartbeat::new(),
+            tokens: Tokens::new(),
+            game: None,
+        }
+    }
+
+    /// joins the lobby, handles the client until it leaves, then notifies the lobby
     async fn run(mut self) {
+        if !self.join_lobby().await {
+            return;
+        }
+        self.event_loop().await;
+        self.leave_lobby().await;
+    }
+
+    /// returns whether the lobby accepted the client
+    async fn join_lobby(&mut self) -> bool {
+        let (client_accepted_sender, client_accepted_receiver) = oneshot::channel();
+        let connect = InnerCommand::Connect {
+            user: self.user.clone(),
+            msg_sender: self.msg_sender.clone(),
+            client_accepted_sender,
+        };
+        if self.lobby.send(connect).await.is_err() {
+            return false; // lobby is dead
+        }
+
+        if client_accepted_receiver.await != Ok(true) {
+            let close = Message::Close(Some(CloseFrame {
+                code: ERR_ALREADY_CONNECTED,
+                reason: "user already connected".into(),
+            }));
+            send_websocket_msg(&mut self.socket, close).await;
+            return false; // the lobby refused
+        }
+        true
+    }
+
+    async fn leave_lobby(self) {
+        let _ = self
+            .lobby
+            .send(InnerCommand::Disconnect { user: self.user })
+            .await;
+    }
+
+    /// the client loop, returns when the client must stop
+    async fn event_loop(&mut self) {
         loop {
             let flow = tokio::select! {
                 // the client sent us a message
@@ -117,10 +123,6 @@ impl Client {
                 break;
             }
         }
-        let _ = self
-            .lobby
-            .send(InnerCommand::Disconnect { user: self.user })
-            .await;
     }
 
     async fn on_incoming(

@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+bevy_ecs = "0.20.1"
 hexx = { version = "0.26.0", features = ["serde"] }
 serde = { version = "1.0.229", features = ["derive"] }
 

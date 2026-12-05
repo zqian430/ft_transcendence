@@ -865,6 +865,7 @@ dependencies = [
 name = "game-protocol"
 version = "0.1.0"
 dependencies = [
+ "bevy_ecs",
  "hexx",
  "serde",
  "serde_json",

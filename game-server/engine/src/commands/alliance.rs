@@ -1,6 +1,6 @@
 
 use bevy_ecs::prelude::{Mut, Query};
-use game_protocol::{GameEvent};
+use game_protocol::{GameEvent, Error};
 use crate::{player::Players, Player, PlayerId, EventTarget};
 
 fn get_players_datas<'a>(
@@ -8,21 +8,21 @@ fn get_players_datas<'a>(
     query: &'a mut Query<&mut Player>,
     player: PlayerId,
     other: PlayerId,
-) -> Result<(Mut<'a, Player>, Mut<'a, Player>), String> {
+) -> Result<(Mut<'a, Player>, Mut<'a, Player>), Error> {
     // Check player is valid
     let Some(&entity) = players.0.get(player.0 as usize) else {
-        return Err(format!("command from unknown player {}", player.0));
+        return Err(Error::UnknownPlayer(player.0));
     };
 
     // Check other is valid
     let Some(&other_entity) = players.0.get(other.0 as usize) else {
-        return Err(format!("command from unknown other {}", other.0));
+        return Err(Error::UnknownPlayer(other.0));
     };
 
     // Get both datas at once
     let [p1, p2] = query
         .get_many_mut([entity, other_entity])
-        .map_err(|_| format!("entities {:?} / {:?} invalid or identical", entity, other_entity))?;
+        .map_err(|_| Error::SameEntity(entity, other_entity))?;
 
     Ok((p1, p2))
 }
@@ -33,7 +33,7 @@ pub fn request_alliance(players: &Players, query: &mut Query<&mut Player>, playe
     // Check player exist
     let datas_res = get_players_datas(players, query, player, to_player);
     if let Err(err) = datas_res {
-        res.push((EventTarget::Player(player), GameEvent::Error { message: err }));
+        res.push((EventTarget::Player(player), GameEvent::Error { message: format!("{}", err) }));
         return res;
     };
 
@@ -44,10 +44,10 @@ pub fn request_alliance(players: &Players, query: &mut Query<&mut Player>, playe
 
     // Check player alliances/invitations
     if player_datas.alliances.contains(&to_player) {
-        res.push((EventTarget::Player(player), GameEvent::Error { message: String::from("player is already an ally") }));
+        res.push((EventTarget::Player(player), GameEvent::Error { message: format!("{}", Error::PlayerAlreadyAlly(to_player.0)) }));
         return res;
     } else if to_player_datas.invitations.contains(&player) {
-        res.push((EventTarget::Player(player), GameEvent::Error { message: String::from("alliance request already send to player") }));
+        res.push((EventTarget::Player(player), GameEvent::Error { message: format!("{}", Error::RequestAlreadySend(to_player.0)) }));
         return res;
     }
 
@@ -64,7 +64,7 @@ pub fn accept_alliance(players: &Players, query: &mut Query<&mut Player>, player
     // Check player exist
     let datas_res = get_players_datas(players, query, player, from_player);
     if let Err(err) = datas_res {
-        res.push((EventTarget::Player(player), GameEvent::Error { message: err }));
+        res.push((EventTarget::Player(player), GameEvent::Error { message: format!("{}", err) }));
         return res;
     };
 
@@ -75,10 +75,10 @@ pub fn accept_alliance(players: &Players, query: &mut Query<&mut Player>, player
 
     // Check player alliances/invitations
     if player_datas.alliances.contains(&from_player) {
-        res.push((EventTarget::Player(player), GameEvent::Error { message: String::from("player is already an ally") }));
+        res.push((EventTarget::Player(player), GameEvent::Error { message: format!("{}", Error::PlayerAlreadyAlly(from_player.0)) }));
         return res;
     } else if !player_datas.invitations.contains(&from_player) {
-        res.push((EventTarget::Player(player), GameEvent::Error { message: String::from("player did not send an alliance request") }));
+        res.push((EventTarget::Player(player), GameEvent::Error { message: format!("{}", Error::RequestNotSend(from_player.0)) }));
         return res;
     }
 
@@ -97,7 +97,7 @@ pub fn reject_alliance(players: &Players, query: &mut Query<&mut Player>, player
     // Check player exist
     let datas_res = get_players_datas(players, query, player, from_player);
     if let Err(err) = datas_res {
-        res.push((EventTarget::Player(player), GameEvent::Error { message: err }));
+        res.push((EventTarget::Player(player), GameEvent::Error { message: format!("{}", err) }));
         return res;
     };
 
@@ -107,10 +107,10 @@ pub fn reject_alliance(players: &Players, query: &mut Query<&mut Player>, player
 
     // Check player alliances/invitations
     if player_datas.alliances.contains(&from_player) {
-        res.push((EventTarget::Player(player), GameEvent::Error { message: String::from("player is already an ally") }));
+        res.push((EventTarget::Player(player), GameEvent::Error { message: format!("{}", Error::PlayerAlreadyAlly(from_player.0)) }));
         return res;
     } else if !player_datas.invitations.contains(&from_player) {
-        res.push((EventTarget::Player(player), GameEvent::Error { message: String::from("player did not send an alliance request") }));
+        res.push((EventTarget::Player(player), GameEvent::Error { message: format!("{}", Error::RequestNotSend(from_player.0)) }));
         return res;
     }
 
@@ -127,7 +127,7 @@ pub fn break_alliance(players: &Players, query: &mut Query<&mut Player>, player:
     // Check player exist
     let datas_res = get_players_datas(players, query, player, from_player);
     if let Err(err) = datas_res {
-        res.push((EventTarget::Player(player), GameEvent::Error { message: err }));
+        res.push((EventTarget::Player(player), GameEvent::Error { message: format!("{}", err) }));
         return res;
     };
 
@@ -138,7 +138,7 @@ pub fn break_alliance(players: &Players, query: &mut Query<&mut Player>, player:
 
     // Check player alliances/invitations
     if !player_datas.alliances.contains(&from_player) {
-        res.push((EventTarget::Player(player), GameEvent::Error { message: String::from("player is not an ally") }));
+        res.push((EventTarget::Player(player), GameEvent::Error { message: format!("{}", Error::PlayerIsNotAlly(from_player.0)) }));
         return res;
     }
 

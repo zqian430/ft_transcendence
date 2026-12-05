@@ -1,4 +1,3 @@
-
 #[derive(Debug, Clone)]
 pub enum CellKind {
     Basement,
@@ -35,7 +34,7 @@ impl Cell {
         self.terrain = terrain;
     }
 
-	pub fn get_terrain(&self) -> &CellTerrain {
+    pub fn get_terrain(&self) -> &CellTerrain {
         &self.terrain
     }
 

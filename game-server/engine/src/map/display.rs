@@ -1,13 +1,12 @@
-
-use hexx::{hex, Hex};
-use image::{Rgb, RgbImage};
+use super::cell::CellTerrain;
 use super::map::Map;
-use super::cell::{CellTerrain};
+use hexx::{Hex, hex};
+use image::{Rgb, RgbImage};
 
 const SQRT3: f32 = 1.732_050_8;
 
 impl Map {
-	pub fn display(&self, filename: &str) {
+    pub fn display(&self, filename: &str) {
         let size = 28.0_f32;
 
         let img_w = (size * SQRT3 * (self.width as f32 + 0.5)).ceil() as u32;
@@ -21,7 +20,9 @@ impl Map {
                 let y = py as f32 - size;
 
                 let h = pixel_to_hex(x, y, size);
-                let Some(cell) = self.cells.get(&h) else { continue };
+                let Some(cell) = self.cells.get(&h) else {
+                    continue;
+                };
 
                 // Centre de cet hexagone, puis position locale dans l'hexagone
                 let hx = size * SQRT3 * (h.x as f32 + 0.5 * (h.y & 1) as f32);
@@ -30,10 +31,10 @@ impl Map {
                 let ly = (y - hy) / size;
 
                 let mut color = if self.bases.contains(&h) {
-				    Rgb([220, 30, 30])
-				} else {
-					ground_color(cell.get_terrain())
-				};
+                    Rgb([220, 30, 30])
+                } else {
+                    ground_color(cell.get_terrain())
+                };
 
                 // Contour de l'hexagone
                 if hex_norm(lx, ly) > 0.93 {

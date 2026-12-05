@@ -1,8 +1,12 @@
 //! simulation of one game
 
+use std::sync::Arc;
+
 use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor};
 use game_protocol::GameMsg;
 use tracing::{info, warn};
+
+use crate::card::CardDatabase;
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PlayerId(pub u8);
@@ -28,6 +32,10 @@ struct PendingCommands(Vec<GameCommand>);
 #[derive(Resource, Default)]
 struct Tick(u64);
 
+/// cards shared by every game
+#[derive(Resource)]
+pub struct Cards(pub Arc<CardDatabase>);
+
 pub struct Engine {
     world: World,
     schedule: Schedule,
@@ -35,10 +43,11 @@ pub struct Engine {
 
 impl Engine {
     /// teams must list 0..nb_players in order, team 0 first
-    pub fn new(teams: &[Vec<PlayerId>; 2]) -> Self {
+    pub fn new(teams: &[Vec<PlayerId>; 2], cards: Arc<CardDatabase>) -> Self {
         let mut world = World::new();
         world.init_resource::<Tick>();
         world.init_resource::<PendingCommands>();
+        world.insert_resource(Cards(cards));
 
         let mut players = Vec::new();
         for (team, ids) in teams.iter().enumerate() {

@@ -2,6 +2,8 @@ use std::time::Duration;
 
 pub const SERVER_LISTEN_HOST: &str = "0.0.0.0";
 pub const SERVER_PORT_ENV: &str = "GAME_SERVER_PORT";
+pub const CARDS_PATH_ENV: &str = "GAME_CARDS_PATH";
+pub const DEFAULT_CARDS_PATH: &str = "engine/cards.json"; // from game-server/ with cargo run
 pub const CLIENT_MAX_MSG_SIZE: usize = 1024 * 4;
 pub const CLIENT_CHANNEL_SIZE: usize = 160;
 pub const CLIENT_RESERVED_SLOTS: usize = 32;

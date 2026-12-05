@@ -2,9 +2,9 @@
 
 mod id_counter;
 
-use std::{collections::HashMap, fmt};
+use std::{collections::HashMap, fmt, sync::Arc};
 
-use game_engine::{Engine, GameCommand, PlayerId};
+use game_engine::{CardDatabase, Engine, GameCommand, PlayerId};
 use game_protocol::{GameMsg, TeamMode};
 use tokio::{
     sync::mpsc,
@@ -44,6 +44,7 @@ pub async fn run(
     team_mode: TeamMode,
     teams: [Vec<UserId>; 2],
     mut inputs: mpsc::Receiver<GameInput>,
+    cards: Arc<CardDatabase>,
 ) -> GameId {
     info!(
         "game {id} started in {team_mode:?}: {:?} vs {:?}",
@@ -51,7 +52,7 @@ pub async fn run(
     );
 
     let (player_ids, player_teams_as_player_ids) = get_player_ids_from_match(&teams);
-    let mut engine = Engine::new(&player_teams_as_player_ids);
+    let mut engine = Engine::new(&player_teams_as_player_ids, cards);
 
     let mut tick = interval(GAME_TICK);
     // skip missed ticks if the server is slow

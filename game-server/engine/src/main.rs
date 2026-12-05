@@ -1,4 +1,3 @@
-
 use game_engine::map::Map;
 
 fn main() {

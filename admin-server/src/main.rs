@@ -1,5 +1,6 @@
 mod password;
 mod db;
+mod auth;
 use axum::{
     Json, Router,
     extract::State,
@@ -46,6 +47,7 @@ async fn main() {
 
     let app = Router::new()
         .route("/health", get(health))
+        .route("/api/auth/register", post(auth::register))
         .route("/api/auth/login", post(login))
         .with_state(pool);
 

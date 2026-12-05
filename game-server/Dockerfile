@@ -13,9 +13,9 @@ ARG BIN_NAME="game-server"
 COPY . .
 
 # cache cargo dependencies with Docker native BuildKit tool. cached in host pc
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/usr/local/cargo/git \
-    --mount=type=cache,target=/usr/src/app/target \
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,id=game-target,target=/usr/src/app/target \
     set -eu; \
     cargo build --release --locked; \
     bin="target/release/$BIN_NAME"; \
@@ -39,6 +39,7 @@ WORKDIR /app
 
 # Copy only the compiled executable from step 1, owned by our restricted user
 COPY --from=builder --chown=gameuser:gameuser /usr/local/bin/app /app/server
+COPY engine/cards.json /app/engine/cards.json
 
 USER gameuser
 

@@ -5,6 +5,20 @@
     <title>Login test</title>
 </head>
 <body>
-    <h1>Hello from nginx</h1>
+    <h1>Login test</h1>
+
+    <form id="login-form">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text"
+               autocomplete="username" required>
+
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password"
+               autocomplete="current-password" required>
+
+        <button type="submit">Log in</button>
+    </form>
+
+    <pre id="result"></pre>
 </body>
 </html>

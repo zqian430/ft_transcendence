@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Login test</title>
+    <title>Login test admin</title>
 </head>
 <body>
     <h1>Login test</h1>
@@ -19,6 +19,15 @@
         <button type="submit">Log in</button>
     </form>
 
-    <pre id="result"></pre>
+    <script>
+        document.getElementById("login-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            fetch("/api/auth/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username: e.target.username.value, password: e.target.password.value }),
+            });
+        });
+    </script>
 </body>
 </html>

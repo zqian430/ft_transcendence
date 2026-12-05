@@ -1,4 +1,9 @@
-#[derive(Debug, Clone)]
+
+use serde::{Serialize};
+use hexx::Hex;
+
+// Map
+#[derive(Serialize, Debug, Clone)]
 pub enum CellKind {
     Basement,
     Resource,
@@ -6,7 +11,7 @@ pub enum CellKind {
     Basic,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CellTerrain {
     Water,
     Mud,
@@ -16,18 +21,15 @@ pub enum CellTerrain {
     Mountain,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Serialize, Debug, Clone)]
 pub struct Cell {
-    kind: CellKind,
-    terrain: CellTerrain,
+    pub kind: CellKind,
+    pub terrain: CellTerrain,
 }
 
 impl Cell {
     pub fn new(kind: CellKind, terrain: CellTerrain) -> Self {
-        Cell {
-            kind: kind,
-            terrain: terrain,
-        }
+        Self { kind, terrain }
     }
 
     pub fn set_terrain(&mut self, terrain: CellTerrain) {
@@ -48,4 +50,13 @@ impl Cell {
             CellTerrain::Water => None,
         }
     }
+}
+
+#[derive(Serialize, Debug, Clone)]
+pub struct Map {
+    /// Stored as a Vec instead of HashMap<Hex, Cell> so serde_json can serialize it
+    pub cells: Vec<(Hex, Cell)>,
+    pub bases: Vec<Hex>,
+    pub width: u8,
+    pub height: u8,
 }

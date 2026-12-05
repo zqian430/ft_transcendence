@@ -1,10 +1,11 @@
-//! account routes: register (login comes in 4b)
+//! account routes: register and login
 use axum::{Json, extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::password;
+use std::sync::LazyLock;
 
 /// body of POST /api/auth/register
 #[derive(Deserialize)]
@@ -86,6 +87,64 @@ pub async fn register(
         Err(e) => {
             tracing::error!(error = %e, "register failed");
             Err(error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))
+        }
+    }
+}
+
+
+/// body of POST /api/auth/login
+#[derive(Deserialize)]
+pub struct LoginRequest {
+    username: String,
+    password: String,
+}
+
+/// hash checked when the username does not exist,
+/// so "unknown user" takes as long as "wrong password"
+static DUMMY_HASH: LazyLock<String> =
+    LazyLock::new(|| password::hash_password("dummy-password").expect("cannot build dummy hash"));
+
+pub async fn login(
+    State(pool): State<PgPool>,
+    Json(req): Json<LoginRequest>,
+) -> Result<Json<UserResponse>, ApiError> {
+    let unauthorized = || error(StatusCode::UNAUTHORIZED, "invalid username or password");
+
+    // same limit as register: a huge password would make argon2 very slow
+    if req.password.chars().count() > 128 {
+        return Err(unauthorized());
+    }
+
+    let row = sqlx::query_as::<_, (i64, String, Option<String>)>(
+        "SELECT id, username, password_hash FROM users WHERE lower(username) = lower($1)",
+    )
+    .bind(req.username.trim())
+    .fetch_optional(&pool)
+    .await
+    .map_err(|e| {
+        tracing::error!(error = %e, "login query failed");
+        error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
+    })?;
+
+    // unknown user, or Google-only account (no password): check the dummy hash anyway
+    let (user, stored_hash) = match row {
+        Some((id, username, Some(hash))) => (Some((id, username)), hash),
+        _ => (None, DUMMY_HASH.clone()),
+    };
+
+    let password = req.password;
+    let ok = tokio::task::spawn_blocking(move || password::verify_password(&password, &stored_hash))
+        .await
+        .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))?;
+
+    match user {
+        Some((id, username)) if ok => {
+            tracing::info!(user_id = id, "login success");
+            Ok(Json(UserResponse { id, username }))
+        }
+        _ => {
+            tracing::info!("login failed");
+            Err(unauthorized())
         }
     }
 }

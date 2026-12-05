@@ -1,29 +1,15 @@
-mod password;
-mod db;
 mod auth;
+mod db;
+mod password;
+
 use axum::{
-    Json, Router,
+    Router,
     extract::State,
     http::StatusCode,
     routing::{get, post},
 };
-use serde::Deserialize;
 use sqlx::PgPool;
 use std::env;
-
-/// body of POST /api/auth/login
-#[derive(Deserialize)]
-struct LoginRequest {
-    username: String,
-    password: String,
-}
-
-/// temporary handler: only proves the request reaches admin-server
-async fn login(Json(req): Json<LoginRequest>) -> &'static str {
-    // never log the password
-    tracing::info!(username = %req.username, password_len = req.password.len(), "login attempt");
-    "login received\n"
-}
 
 /// used by the docker healthcheck: healthy only if the database answers
 async fn health(State(pool): State<PgPool>) -> StatusCode {
@@ -48,7 +34,7 @@ async fn main() {
     let app = Router::new()
         .route("/health", get(health))
         .route("/api/auth/register", post(auth::register))
-        .route("/api/auth/login", post(login))
+        .route("/api/auth/login", post(auth::login))
         .with_state(pool);
 
     let addr = format!("0.0.0.0:{}", port);

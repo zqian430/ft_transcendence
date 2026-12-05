@@ -38,7 +38,14 @@ pub enum MatchmakingMsg {
 #[derive(Deserialize, Debug, Clone)]
 #[serde(tag = "type", content = "payload", deny_unknown_fields)]
 pub enum GameMsg {
+    // Basic commands
     Surrender {},
     GetMap {},
     ChoseElement { element: Element },
+
+    // Alliance commands
+    RequestAlliance { to_player: u8 },
+    AcceptAlliance { from_player: u8 },
+    RefuseAlliance { from_player: u8 },
+    BreakAlliance { with_player: u8 },
 }

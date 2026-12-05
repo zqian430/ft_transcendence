@@ -3,12 +3,12 @@
 use std::sync::Arc;
 
 use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor};
-use tracing::{info, warn};
+use tracing::{warn};
 
 use crate::card::CardDatabase;
 use game_protocol::{GameEvent, GameMsg};
 use crate::map::Map;
-use crate::player::{Team, PlayerId, Player};
+use crate::player::{Team, PlayerId, Player, Players};
 use crate::commands;
 
 /// a command sent by a player
@@ -31,10 +31,6 @@ pub struct OutgoingEvent {
     pub target: EventTarget,
     pub event: GameEvent,
 }
-
-///index = playerId
-#[derive(Resource)]
-struct Players(Vec<Entity>);
 
 /// commands waiting for the next tick
 #[derive(Resource, Default)]
@@ -75,6 +71,8 @@ impl Engine {
                 let player = Player {
                     team: Team(team as u8),
                     element: None,
+                    invitations: Vec::new(),
+                    alliances: Vec::new(),
                 };
 
                 // Save player
@@ -134,17 +132,20 @@ fn apply_commands(
             continue
         }
 
-        // Execute player command
-        match msg {
-            GameMsg::Surrender {} => info!("player {} surrenders", player.0),
-            GameMsg::GetMap {} => events.0.push(OutgoingEvent {
-                target: EventTarget::Player(player),
-                event: commands::get_map(&map),
-            }),
-            GameMsg::ChoseElement { element } => events.0.push(OutgoingEvent {
-                target: EventTarget::All,
-                event: commands::chose_element(player, &mut datas, element),
-            }),
+        // Execute player command and get response
+        let responses = match msg {
+            GameMsg::Surrender {} => vec![],
+            GameMsg::GetMap {} => vec![(EventTarget::Player(player), commands::get_map(&map))],
+            GameMsg::ChoseElement { element } => vec![(EventTarget::All, commands::chose_element(player, &mut datas, element))],
+            GameMsg::RequestAlliance { to_player } => commands::request_alliance(&players, &mut query, player, PlayerId(to_player)),
+            GameMsg::AcceptAlliance { from_player } => commands::accept_alliance(&players, player, PlayerId(from_player)),
+            GameMsg::RefuseAlliance { from_player } => commands::refuse_alliance(&players, player, PlayerId(from_player)),
+            GameMsg::BreakAlliance { with_player } => commands::break_alliance(&players, player, PlayerId(with_player)),
+        };
+
+        // Add response to events queue
+        for (target, event) in responses.iter() {
+            events.0.push(OutgoingEvent { target: *target, event: *event });
         }
     }
 }

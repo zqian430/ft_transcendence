@@ -1,5 +1,5 @@
 mod password;
-
+mod db;
 use axum::{
     Json, Router,
     routing::{get, post},
@@ -24,6 +24,9 @@ async fn login(Json(req): Json<LoginRequest>) -> &'static str {
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt::init();
+
+    let pool = db::connect().await;
+    tracing::info!("connected to PostgreSQL");
 
     let port = env::var("ADMIN_SERVER_PORT").unwrap_or_else(|_| "5000".to_string());
 

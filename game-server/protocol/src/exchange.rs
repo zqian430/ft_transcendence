@@ -1,6 +1,6 @@
 
 use serde::{Deserialize, Serialize};
-use crate::events::{ChatEvent, MatchmakingEvent};
+use crate::events::{ChatEvent, GameEvent, MatchmakingEvent};
 use crate::messages::{ChatMsg, MatchmakingMsg, GameMsg};
 
 /// msg sent by clients
@@ -18,5 +18,6 @@ pub enum ClientMsg {
 pub enum ServerMsg {
     Chat(ChatEvent),
     Matchmaking(MatchmakingEvent),
+    Game(GameEvent),
     Error { message: String },
 }

@@ -1,7 +1,7 @@
 //! account routes: register and login
 use axum::{
     Json,
-    extract::State,
+    extract::{State, rejection::JsonRejection},
     http::{StatusCode, header::SET_COOKIE},
     response::IntoResponse,
 };
@@ -35,6 +35,18 @@ fn error(status: StatusCode, message: &str) -> ApiError {
     (status, Json(json!({ "error": message })))
 }
 
+/// axum could not read the JSON body: answer in our {"error": ...} format
+fn bad_body(rejection: JsonRejection) -> ApiError {
+    tracing::info!(error = %rejection, "bad request body");
+    let message = match &rejection {
+        JsonRejection::MissingJsonContentType(_) => "Content-Type must be application/json",
+        JsonRejection::JsonSyntaxError(_) => "malformed JSON",
+        JsonRejection::JsonDataError(_) => "missing or invalid field",
+        _ => "invalid request body",
+    };
+    error(rejection.status(), message)
+}
+
 /// 3-20 characters: letters, digits, _ or -
 fn valid_username(name: &str) -> bool {
     (3..=20).contains(&name.len())
@@ -53,8 +65,9 @@ fn valid_email(email: &str) -> bool {
 
 pub async fn register(
     State(pool): State<PgPool>,
-    Json(req): Json<RegisterRequest>,
+    body: Result<Json<RegisterRequest>, JsonRejection>,
 ) -> Result<(StatusCode, Json<UserResponse>), ApiError> {
+    let Json(req) = body.map_err(bad_body)?;
     let username = req.username.trim();
     let email = req.email.trim();
 
@@ -86,9 +99,13 @@ pub async fn register(
 
     match result {
         Ok((id, username)) => Ok((StatusCode::CREATED, Json(UserResponse { id, username }))),
-        // the lower(username) / lower(email) unique index refused it
+        // a unique index refused it: its name tells which field is taken
         Err(sqlx::Error::Database(e)) if e.is_unique_violation() => {
-            Err(error(StatusCode::CONFLICT, "username or email already taken"))
+            let message = match e.constraint() {
+                Some("users_email_lower_key") => "email already taken",
+                _ => "username already taken",
+            };
+            Err(error(StatusCode::CONFLICT, message))
         }
         Err(e) => {
             tracing::error!(error = %e, "register failed");
@@ -112,8 +129,9 @@ static DUMMY_HASH: LazyLock<String> =
 
 pub async fn login(
     State(pool): State<PgPool>,
-    Json(req): Json<LoginRequest>,
+    body: Result<Json<LoginRequest>, JsonRejection>,
 ) -> Result<impl IntoResponse, ApiError> {
+    let Json(req) = body.map_err(bad_body)?;
     let unauthorized = || error(StatusCode::UNAUTHORIZED, "invalid username or password");
 
     // same limit as register: a huge password would make argon2 very slow

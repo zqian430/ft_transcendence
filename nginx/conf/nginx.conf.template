@@ -13,6 +13,9 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
+    # plain HTTP sent to this HTTPS port: redirect to HTTPS
+    error_page 497 =301 https://$host:$server_port$request_uri;
+
     # WebSocket Game-Server
     location /ws/game {
         proxy_pass http://${GAME_SERVER_HOST}:${GAME_SERVER_PORT};

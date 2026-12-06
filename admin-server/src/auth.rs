@@ -29,9 +29,9 @@ pub struct UserResponse {
 }
 
 /// every error is: status code + {"error": "..."}
-type ApiError = (StatusCode, Json<Value>);
+pub type ApiError = (StatusCode, Json<Value>);
 
-fn error(status: StatusCode, message: &str) -> ApiError {
+pub fn error(status: StatusCode, message: &str) -> ApiError {
     (status, Json(json!({ "error": message })))
 }
 

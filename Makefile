@@ -14,13 +14,17 @@ hooks:
 	@chmod +x $(HOOKS)/* 2>/dev/null || true
 
 # Force a rebuild and restart the containers
-build:
+build: secrets/google_client_secret.txt
 	$(COMPOSE) up --build -d
 
-
 # Start the containers in the background (detached)
-up:
+up: secrets/google_client_secret.txt
 	$(COMPOSE) up -d
+
+# Optional Google login secret: empty file if missing, so compose can start
+secrets/google_client_secret.txt:
+	@mkdir -p secrets
+	@touch $@
 
 # Stop and remove the containers and networks
 down:

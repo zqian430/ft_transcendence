@@ -1,5 +1,6 @@
 mod auth;
 mod db;
+mod oauth;
 mod password;
 mod session;
 
@@ -51,6 +52,8 @@ async fn main() {
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/me", get(auth::me))
         .route("/api/auth/logout", post(auth::logout))
+        .route("/api/auth/google", get(oauth::start))
+        .route("/api/auth/google/callback", get(oauth::callback))
         .with_state(pool);
 
     let addr = format!("0.0.0.0:{}", port);

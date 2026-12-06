@@ -4,7 +4,8 @@ services:
   # ----------------------------------------------------------------------------
   nginx:
     build:
-      context: ./nginx
+      context: .
+      dockerfile: nginx/Dockerfile
     container_name: nginx-proxy
     ports:
       - "${NGINX_HTTPS_PORT}:${NGINX_HTTPS_PORT}"
@@ -123,21 +124,6 @@ services:
     restart: unless-stopped
     networks:
       - db-net
-
-  # ----------------------------------------------------------------------------
-  # 5. Game file - The game compiled WASM
-  # ----------------------------------------------------------------------------
-  game_front:
-    build:
-      context: ./game-front
-    container_name: game-front
-    depends_on:
-      admin-server:
-        condition: service_healthy
-      game-server:
-        condition: service_healthy
-    networks:
-      - transcendence-net
 
 # ------------------------------------------------------------------------------
 # SECRETS, VOLUMES & NETWORKS

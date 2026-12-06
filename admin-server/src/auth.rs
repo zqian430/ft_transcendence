@@ -118,7 +118,7 @@ pub async fn register(
 /// body of POST /api/auth/login
 #[derive(Deserialize)]
 pub struct LoginRequest {
-    username: String,
+    email: String,
     password: String,
 }
 
@@ -132,7 +132,7 @@ pub async fn login(
     body: Result<Json<LoginRequest>, JsonRejection>,
 ) -> Result<impl IntoResponse, ApiError> {
     let Json(req) = body.map_err(bad_body)?;
-    let unauthorized = || error(StatusCode::UNAUTHORIZED, "invalid username or password");
+    let unauthorized = || error(StatusCode::UNAUTHORIZED, "invalid email or password");
 
     // same limit as register: a huge password would make argon2 very slow
     if req.password.chars().count() > 128 {
@@ -140,9 +140,9 @@ pub async fn login(
     }
 
     let row = sqlx::query_as::<_, (i64, String, Option<String>)>(
-        "SELECT id, username, password_hash FROM users WHERE lower(username) = lower($1)",
+        "SELECT id, username, password_hash FROM users WHERE lower(email) = lower($1)",
     )
-    .bind(req.username.trim())
+    .bind(req.email.trim())
     .fetch_optional(&pool)
     .await
     .map_err(|e| {
@@ -150,7 +150,7 @@ pub async fn login(
         error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
     })?;
 
-    // unknown user, or Google-only account (no password): check the dummy hash anyway
+    // unknown email, or Google-only account (no password): check the dummy hash anyway
     let (user, stored_hash) = match row {
         Some((id, username, Some(hash))) => (Some((id, username)), hash),
         _ => (None, DUMMY_HASH.clone()),

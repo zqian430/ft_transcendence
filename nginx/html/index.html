@@ -2,32 +2,189 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Login test admin</title>
+    <title>API test page</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 1100px; margin: 2em auto; padding: 0 1em; background: #f4f4f6; }
+        fieldset { background: #fff; border: 1px solid #ccc; border-radius: 6px; }
+        fieldset label { margin-right: 1em; }
+        h2 { margin-top: 1.5em; border-bottom: 2px solid #ccc; }
+        .warn { background: #fff3cd; border: 1px solid #e0c060; padding: .5em 1em; border-radius: 6px; }
+        .card { background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: .8em 1em; margin: .8em 0; }
+        .card header { display: flex; justify-content: space-between; align-items: center; }
+        .card .cols { display: grid; grid-template-columns: 2fr 1fr; gap: 1em; }
+        pre { background: #1e1e1e; color: #ddd; padding: .6em; border-radius: 4px; overflow-x: auto; font-size: 12px; margin: .3em 0; }
+        .expect { font-size: 14px; }
+        .result { font-family: monospace; font-size: 13px; white-space: pre-wrap; margin-top: .5em; }
+        .pass { color: #137333; }
+        .fail { color: #c5221f; }
+    </style>
 </head>
 <body>
-    <h1>Login test</h1>
+    <h1>API test page</h1>
 
-    <form id="login-form">
-        <label for="username">Username</label>
-        <input id="username" name="username" type="text"
-               autocomplete="username" required>
+    <fieldset>
+        <legend>Test account (random on each page load)</legend>
+        <label>username <input id="username"></label>
+        <label>email <input id="email" size="28"></label>
+        <label>password <input id="password" value="password123"></label>
+    </fieldset>
 
-        <label for="password">Password</label>
-        <input id="password" name="password" type="password"
-               autocomplete="current-password" required>
+    <p class="warn">login and register share the nginx limit (10 per minute, burst 5): if a test gets 429,
+        wait a few seconds and run it again.</p>
 
-        <button type="submit">Log in</button>
-    </form>
+    <p>Helpers used by the tests:</p>
+    <pre id="helpers"></pre>
+
+    <div id="tests"></div>
 
     <script>
-        document.getElementById("login-form").addEventListener("submit", (e) => {
-            e.preventDefault();
-            fetch("/api/auth/login", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ username: e.target.username.value, password: e.target.password.value }),
-            });
+        // ---- helpers (shown on the page) ----
+        const val = (id) => document.getElementById(id).value;
+        const postJson = (path, data) => fetch(path, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
         });
+        document.getElementById("helpers").textContent =
+            "const val = " + val.toString() + ";\nconst postJson = " + postJson.toString() + ";";
+
+        // random test account, so the tests can be run again without "already taken"
+        const n = Math.floor(Math.random() * 100000);
+        document.getElementById("username").value = "test" + n;
+        document.getElementById("email").value = "test" + n + "@example.com";
+
+        // ---- tests: the code shown is exactly the code that runs ----
+        // fn returns one Response or an array of Responses; ok() gets the list of status codes
+        const groups = [
+            ["Register  POST /api/auth/register", [
+                { title: "1. register", expect: "201 {id, username}",
+                  ok: (s) => s[0] === 201,
+                  fn: () => postJson("/api/auth/register", { username: val("username"), email: val("email"), password: val("password") }) },
+                { title: "2. invalid username", expect: "400 username: 3-20 characters...",
+                  ok: (s) => s[0] === 400,
+                  fn: () => postJson("/api/auth/register", { username: "a b", email: "x@example.com", password: "password123" }) },
+                { title: "3. invalid email", expect: "400 invalid email",
+                  ok: (s) => s[0] === 400,
+                  fn: () => postJson("/api/auth/register", { username: "valid_name", email: "not-an-email", password: "password123" }) },
+                { title: "4. password shorter than 8", expect: "400 password: 8-128 characters",
+                  ok: (s) => s[0] === 400,
+                  fn: () => postJson("/api/auth/register", { username: "valid_name", email: "x@example.com", password: "short" }) },
+                { title: "5. username taken (other case)", expect: "409 username already taken",
+                  ok: (s) => s.at(-1) === 409,
+                  fn: async () => [
+                      await postJson("/api/auth/register", { username: val("username"), email: val("email"), password: val("password") }),
+                      await postJson("/api/auth/register", { username: val("username").toUpperCase(), email: "other" + Date.now() + "@example.com", password: val("password") }),
+                  ] },
+                { title: "6. email taken", expect: "409 email already taken",
+                  ok: (s) => s.at(-1) === 409,
+                  fn: async () => [
+                      await postJson("/api/auth/register", { username: val("username"), email: val("email"), password: val("password") }),
+                      await postJson("/api/auth/register", { username: "u" + Date.now() % 1e8, email: val("email"), password: val("password") }),
+                  ] },
+            ]],
+            ["Login with email  POST /api/auth/login  (run 1 first)", [
+                { title: "7. login", expect: "200 {id, username} + session cookie (see DevTools > Application > Cookies)",
+                  ok: (s) => s[0] === 200,
+                  fn: () => postJson("/api/auth/login", { email: val("email"), password: val("password") }) },
+                { title: "8. wrong password", expect: "401 invalid email or password",
+                  ok: (s) => s[0] === 401,
+                  fn: () => postJson("/api/auth/login", { email: val("email"), password: "wrong-password" }) },
+                { title: "9. unknown email", expect: "401, exactly the same message as 8",
+                  ok: (s) => s[0] === 401,
+                  fn: () => postJson("/api/auth/login", { email: "nobody" + Date.now() + "@example.com", password: "wrong-password" }) },
+                { title: "10. password longer than 128", expect: "401 invalid email or password",
+                  ok: (s) => s[0] === 401,
+                  fn: () => postJson("/api/auth/login", { email: val("email"), password: "x".repeat(129) }) },
+            ]],
+            ["Session", [
+                { title: "11. /me logged in (run 7 first)", expect: "200 {id, username}",
+                  ok: (s) => s[0] === 200,
+                  fn: () => fetch("/api/auth/me") },
+                { title: "12. /me without cookie", expect: "401 not logged in",
+                  ok: (s) => s[0] === 401,
+                  fn: () => fetch("/api/auth/me", { credentials: "omit" }) },
+                { title: "13. logout, then /me", expect: "204, then 401 not logged in",
+                  ok: (s) => s[0] === 204 && s[1] === 401,
+                  fn: async () => [
+                      await fetch("/api/auth/logout", { method: "POST" }),
+                      await fetch("/api/auth/me"),
+                  ] },
+            ]],
+            ["Bad request body", [
+                { title: "14. no Content-Type", expect: "415 Content-Type must be application/json",
+                  ok: (s) => s[0] === 415,
+                  fn: () => fetch("/api/auth/login", { method: "POST", body: '{"email":"a@example.com","password":"b"}' }) },
+                { title: "15. malformed JSON", expect: "400 malformed JSON",
+                  ok: (s) => s[0] === 400,
+                  fn: () => fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{bad json" }) },
+                { title: "16. missing field", expect: "422 missing or invalid field",
+                  ok: (s) => s[0] === 422,
+                  fn: () => postJson("/api/auth/login", { password: "no-email-field" }) },
+            ]],
+            ["Rate limit (nginx)  run these LAST: login/register give 429 for about 1 minute after", [
+                { title: "17. 10 logins in the same second", expect: "about 6x 401, then 429 {\"error\": ...}",
+                  ok: (s) => s.includes(429),
+                  fn: () => Promise.all(Array.from({ length: 10 }, () =>
+                      postJson("/api/auth/login", { email: "nobody@example.com", password: "wrong-password" }))) },
+                { title: "18. /me while rate limited", expect: "/me is not limited: 200 or 401, never 429",
+                  ok: (s) => s.at(-1) !== 429,
+                  fn: async () => [
+                      ...await Promise.all(Array.from({ length: 10 }, () =>
+                          postJson("/api/auth/login", { email: "nobody@example.com", password: "wrong-password" }))),
+                      await fetch("/api/auth/me"),
+                  ] },
+            ]],
+        ];
+
+        // ---- page building: one card per test ----
+        const container = document.getElementById("tests");
+        const el = (tag, cls, text) => {
+            const e = document.createElement(tag);
+            if (cls) e.className = cls;
+            if (text) e.textContent = text;
+            return e;
+        };
+
+        for (const [groupTitle, tests] of groups) {
+            container.append(el("h2", null, groupTitle));
+            for (const test of tests) {
+                const card = el("div", "card");
+                const header = el("header");
+                const button = el("button", null, "Run");
+                header.append(el("strong", null, test.title), button);
+
+                const cols = el("div", "cols");
+                const code = el("pre", null, test.fn.toString());
+                const expect = el("div", "expect", "Expected: " + test.expect);
+                cols.append(code, expect);
+
+                const result = el("div", "result");
+                card.append(header, cols, result);
+                container.append(card);
+
+                button.addEventListener("click", () => run(test, result));
+            }
+        }
+
+        // run one test and show every response: status + body
+        async function run(test, result) {
+            result.className = "result";
+            result.textContent = "running...";
+            try {
+                const out = await test.fn();
+                const responses = Array.isArray(out) ? out : [out];
+                const lines = [];
+                for (const res of responses) {
+                    lines.push(res.status + " " + (await res.text()));
+                }
+                const passed = test.ok(responses.map((r) => r.status));
+                result.className = "result " + (passed ? "pass" : "fail");
+                result.textContent = (passed ? "PASS\n" : "FAIL\n") + lines.join("\n");
+            } catch (e) {
+                result.className = "result fail";
+                result.textContent = "FAIL (network error)\n" + e;
+            }
+        }
     </script>
 </body>
 </html>

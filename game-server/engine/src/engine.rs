@@ -171,7 +171,7 @@ fn apply_commands(
         // Execute player command and get response
         let responses = match msg {
             GameMsg::Surrender {} => vec![],
-            GameMsg::ChoseElement { element } => vec![(EventTarget::All, commands::chose_element(player, &mut datas, element))],
+            GameMsg::ChoseElement { element } => vec![(EventTarget::All, commands::chose_element(&names.0, player, &mut datas, element))],
             GameMsg::RequestAlliance { to_player } => commands::request_alliance(&players, &names.0, &mut query, player, &to_player),
             GameMsg::AcceptAlliance { from_player } => commands::accept_alliance(&players, &names.0, &mut query, player, &from_player),
             GameMsg::RejectAlliance { from_player } => commands::reject_alliance(&players, &names.0, &mut query, player, &from_player),

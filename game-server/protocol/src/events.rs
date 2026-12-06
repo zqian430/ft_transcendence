@@ -35,7 +35,7 @@ pub struct PlayerState {
 #[serde(tag = "type", content = "payload")]
 pub enum GameEvent {
     // Basic events
-    ElementChosen { player: u8, element: Element},
+    ElementChosen { player: String, element: Element},
     Error { message: String },
 
     Snapshot {

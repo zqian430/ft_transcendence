@@ -8,7 +8,7 @@ use tracing::{warn};
 use crate::card::CardDatabase;
 use game_protocol::{GameEvent, GameMsg};
 use crate::map::Map;
-use crate::player::{Team, PlayerId, Player, Players};
+use crate::player::{Team, PlayerId, Player, Players, PlayerNames, Names};
 use crate::commands;
 
 /// a command sent by a player
@@ -53,8 +53,8 @@ pub struct Engine {
 }
 
 impl Engine {
-    /// teams must list 0..nb_players in order, team 0 first
-    pub fn new(teams: &[Vec<PlayerId>; 2], cards: Arc<CardDatabase>) -> Self {
+    /// teams are lists of player names, PlayerIds are given in order, team 0 first
+    pub fn new(teams: &[Vec<String>; 2], cards: Arc<CardDatabase>) -> Self {
         let mut world = World::new();
         world.init_resource::<Tick>();
         world.init_resource::<PendingCommands>();
@@ -62,10 +62,11 @@ impl Engine {
         world.init_resource::<PendingEvents>();
 
         let mut players = Vec::new();
-        for (team, ids) in teams.iter().enumerate() {
-            for &id in ids {
-                // Check order
-                debug_assert_eq!(id.0 as usize, players.len(), "PlayerIds must be in order");
+        let mut names = Vec::new();
+        for (team, users) in teams.iter().enumerate() {
+            for name in users {
+                let id = PlayerId(players.len() as u8);
+                names.push(name.clone());
 
                 // Init player
                 let player = Player {
@@ -81,6 +82,7 @@ impl Engine {
         }
         let nb_players = players.len() as u8;
         world.insert_resource(Players(players));
+        world.insert_resource(Names(Arc::new(PlayerNames(names))));
         world.insert_resource(Map::new(48, 48, nb_players));
 
         let mut schedule = Schedule::default();
@@ -88,6 +90,11 @@ impl Engine {
         schedule.add_systems((advance_tick, apply_commands).chain());
 
         Self { world, schedule }
+    }
+
+    ///return every player name in this game
+    pub fn player_names(&self) -> Arc<PlayerNames> {
+        Arc::clone(&self.world.resource::<Names>().0)
     }
 
     /// add this command to the pending commands
@@ -111,6 +118,7 @@ fn apply_commands(
     mut pending: ResMut<PendingCommands>,
     mut events: ResMut<PendingEvents>,
     players: Res<Players>,
+    names: Res<Names>,
     map: Res<Map>,
     mut query: Query<&mut Player>,
 ) {
@@ -137,10 +145,10 @@ fn apply_commands(
             GameMsg::Surrender {} => vec![],
             GameMsg::GetMap {} => vec![(EventTarget::Player(player), commands::get_map(&map))],
             GameMsg::ChoseElement { element } => vec![(EventTarget::All, commands::chose_element(player, &mut datas, element))],
-            GameMsg::RequestAlliance { to_player } => commands::request_alliance(&players, &mut query, player, PlayerId(to_player)),
-            GameMsg::AcceptAlliance { from_player } => commands::accept_alliance(&players, &mut query, player, PlayerId(from_player)),
-            GameMsg::RejectAlliance { from_player } => commands::reject_alliance(&players, &mut query, player, PlayerId(from_player)),
-            GameMsg::BreakAlliance { with_player } => commands::break_alliance(&players, &mut query, player, PlayerId(with_player)),
+            GameMsg::RequestAlliance { to_player } => commands::request_alliance(&players, &names.0, &mut query, player, &to_player),
+            GameMsg::AcceptAlliance { from_player } => commands::accept_alliance(&players, &names.0, &mut query, player, &from_player),
+            GameMsg::RejectAlliance { from_player } => commands::reject_alliance(&players, &names.0, &mut query, player, &from_player),
+            GameMsg::BreakAlliance { with_player } => commands::break_alliance(&players, &names.0, &mut query, player, &with_player),
         };
 
         // Add response to events queue

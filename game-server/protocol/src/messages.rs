@@ -44,8 +44,8 @@ pub enum GameMsg {
     ChoseElement { element: Element },
 
     // Alliance commands
-    RequestAlliance { to_player: u8 },
-    AcceptAlliance { from_player: u8 },
-    RejectAlliance { from_player: u8 },
-    BreakAlliance { with_player: u8 },
+    RequestAlliance { to_player: String },
+    AcceptAlliance { from_player: String },
+    RejectAlliance { from_player: String },
+    BreakAlliance { with_player: String },
 }

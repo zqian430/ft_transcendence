@@ -53,11 +53,11 @@ pub async fn run(
         teams[0], teams[1]
     );
 
-    let (player_ids, player_teams_as_player_ids) = get_player_ids_from_match(&teams);
-    let mut engine = Engine::new(&player_teams_as_player_ids, cards);
-    let player_senders: HashMap<PlayerId, ClientMsgSender> = player_ids
-        .iter()
-        .filter_map(|(user, &pid)| user_senders.get(user).map(|s| (pid, s.clone())))
+    let mut engine = Engine::new(&teams, cards);
+    let names = engine.player_names();
+    let player_senders: HashMap<PlayerId, ClientMsgSender> = user_senders
+        .into_iter()
+        .filter_map(|(user, sender)| names.id_of(&user).map(|player| (player, sender)))
         .collect();
 
     let mut tick = interval(GAME_TICK);
@@ -73,8 +73,8 @@ pub async fn run(
             _ = tick.tick() => dispatch_events(&player_senders, engine.tick()),
 
             // a player sent a command
-            Some(input) = inputs.recv() => match player_ids.get(&input.from) {
-                Some(&player) => engine.push_command(GameCommand { player, msg: input.msg }),
+            Some(input) = inputs.recv() => match names.id_of(&input.from) {
+                Some(player) => engine.push_command(GameCommand { player, msg: input.msg }),
                 None => warn!("game {id}: command from {} who is not a player", input.from),
             },
 
@@ -102,21 +102,4 @@ fn dispatch_events(
             }
         }
     }
-}
-
-fn get_player_ids_from_match(
-    teams: &[Vec<UserId>; 2],
-) -> (HashMap<UserId, PlayerId>, [Vec<PlayerId>; 2]) {
-    let mut cur_player_id: u8 = 0;
-    let mut player_ids = HashMap::new();
-    let mut teams_as_ids: [Vec<PlayerId>; 2] = Default::default();
-    for (team, users) in teams.iter().enumerate() {
-        for user in users {
-            let id = PlayerId(cur_player_id);
-            player_ids.insert(user.clone(), id);
-            teams_as_ids[team].push(id);
-            cur_player_id += 1;
-        }
-    }
-    (player_ids, teams_as_ids)
 }

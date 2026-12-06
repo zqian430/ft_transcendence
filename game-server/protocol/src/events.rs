@@ -33,8 +33,8 @@ pub enum GameEvent {
     Error { message: String },
 
     // Alliance events
-    AllianceRequest { from: u8 },
-    AllianceAccepted { with: u8 },
-    AllianceRejected { with: u8 },
-    AllianceBroke { from: u8 },
+    AllianceRequest { from: String },
+    AllianceAccepted { with: String },
+    AllianceRejected { with: String },
+    AllianceBroke { from: String },
 }

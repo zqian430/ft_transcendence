@@ -10,7 +10,7 @@ use axum::{
     routing::{get, post},
 };
 use sqlx::PgPool;
-use std::env;
+use std::{env, time::Duration};
 
 /// used by the docker healthcheck: healthy only if the database answers
 async fn health(State(pool): State<PgPool>) -> StatusCode {
@@ -29,6 +29,19 @@ async fn main() {
 
     let pool = db::connect().await;
     tracing::info!("connected to PostgreSQL");
+
+    // background task: every hour, remove expired sessions from the database
+    let cleanup_pool = pool.clone();
+    tokio::spawn(async move {
+        let mut timer = tokio::time::interval(Duration::from_secs(60 * 60));
+        loop {
+            timer.tick().await;
+            match session::delete_expired(&cleanup_pool).await {
+                Ok(count) => tracing::info!("session cleanup: {count} expired sessions deleted"),
+                Err(e) => tracing::warn!(error = %e, "session cleanup failed"),
+            }
+        }
+    });
 
     let port = env::var("ADMIN_SERVER_PORT").unwrap_or_else(|_| "5000".to_string());
 

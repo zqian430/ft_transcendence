@@ -8,7 +8,7 @@ use tracing::{warn};
 use crate::card::CardDatabase;
 use game_protocol::{GameEvent, GameMsg};
 use crate::map::Map;
-use crate::player::{Team, PlayerId, Player, Players};
+use crate::player::{Team, PlayerId, Player, Players, PlayerNames, Names};
 use crate::commands;
 
 /// a command sent by a player
@@ -40,6 +40,10 @@ struct PendingCommands(Vec<GameCommand>);
 #[derive(Resource, Default)]
 struct PendingEvents(Vec<OutgoingEvent>);
 
+/// players who must receive a snapshot at the end of the tick
+#[derive(Resource, Default)]
+struct PendingSnapshots(Vec<PlayerId>);
+
 #[derive(Resource, Default)]
 struct Tick(u64);
 
@@ -53,19 +57,21 @@ pub struct Engine {
 }
 
 impl Engine {
-    /// teams must list 0..nb_players in order, team 0 first
-    pub fn new(teams: &[Vec<PlayerId>; 2], cards: Arc<CardDatabase>) -> Self {
+    /// teams are lists of player names, PlayerIds are given in order, team 0 first
+    pub fn new(teams: &[Vec<String>; 2], cards: Arc<CardDatabase>) -> Self {
         let mut world = World::new();
         world.init_resource::<Tick>();
         world.init_resource::<PendingCommands>();
         world.insert_resource(Cards(cards));
         world.init_resource::<PendingEvents>();
+        world.init_resource::<PendingSnapshots>();
 
         let mut players = Vec::new();
-        for (team, ids) in teams.iter().enumerate() {
-            for &id in ids {
-                // Check order
-                debug_assert_eq!(id.0 as usize, players.len(), "PlayerIds must be in order");
+        let mut names = Vec::new();
+        for (team, users) in teams.iter().enumerate() {
+            for name in users {
+                let id = PlayerId(players.len() as u8);
+                names.push(name.clone());
 
                 // Init player
                 let player = Player {
@@ -81,6 +87,7 @@ impl Engine {
         }
         let nb_players = players.len() as u8;
         world.insert_resource(Players(players));
+        world.insert_resource(Names(Arc::new(PlayerNames(names))));
         world.insert_resource(Map::new(48, 48, nb_players));
 
         let mut schedule = Schedule::default();
@@ -88,6 +95,24 @@ impl Engine {
         schedule.add_systems((advance_tick, apply_commands).chain());
 
         Self { world, schedule }
+    }
+
+    ///return every player name in this game
+    pub fn player_names(&self) -> Arc<PlayerNames> {
+        Arc::clone(&self.world.resource::<Names>().0)
+    }
+
+    /// everything this player must know when he gets in the game
+    pub fn get_snapshot(&self, player: PlayerId) -> Option<GameEvent> {
+        let all: Vec<&Player> = self
+            .world
+            .resource::<Players>()
+            .0
+            .iter()
+            .filter_map(|&entity| self.world.get::<Player>(entity))
+            .collect();
+        let names = &self.world.resource::<Names>().0;
+        commands::generate_snapshot(player, &all, names, self.world.resource::<Map>())
     }
 
     /// add this command to the pending commands
@@ -99,7 +124,15 @@ impl Engine {
     pub fn tick(&mut self) -> Vec<OutgoingEvent> {
         self.schedule.run(&mut self.world);
         self.world.clear_trackers();
-        std::mem::take(&mut self.world.resource_mut::<PendingEvents>().0)
+        let snapshot_players = std::mem::take(&mut self.world.resource_mut::<PendingSnapshots>().0);
+        let mut events = std::mem::take(&mut self.world.resource_mut::<PendingEvents>().0);
+        // after the other events, so the snapshot sees the state of the end of the tick
+        for player in snapshot_players {
+            if let Some(snapshot) = self.get_snapshot(player) {
+                events.push(OutgoingEvent { target: EventTarget::Player(player), event: snapshot });
+            }
+        }
+        events
     }
 }
 
@@ -110,8 +143,9 @@ fn advance_tick(mut tick: ResMut<Tick>) {
 fn apply_commands(
     mut pending: ResMut<PendingCommands>,
     mut events: ResMut<PendingEvents>,
+    mut snapshots: ResMut<PendingSnapshots>,
     players: Res<Players>,
-    map: Res<Map>,
+    names: Res<Names>,
     mut query: Query<&mut Player>,
 ) {
     for GameCommand { player, msg } in pending.0.drain(..) {
@@ -132,20 +166,25 @@ fn apply_commands(
             continue
         }
 
+        let chose_element = matches!(msg, GameMsg::ChoseElement { .. });
+
         // Execute player command and get response
         let responses = match msg {
             GameMsg::Surrender {} => vec![],
-            GameMsg::GetMap {} => vec![(EventTarget::Player(player), commands::get_map(&map))],
-            GameMsg::ChoseElement { element } => vec![(EventTarget::All, commands::chose_element(player, &mut datas, element))],
-            GameMsg::RequestAlliance { to_player } => commands::request_alliance(&players, &mut query, player, PlayerId(to_player)),
-            GameMsg::AcceptAlliance { from_player } => commands::accept_alliance(&players, &mut query, player, PlayerId(from_player)),
-            GameMsg::RejectAlliance { from_player } => commands::reject_alliance(&players, &mut query, player, PlayerId(from_player)),
-            GameMsg::BreakAlliance { with_player } => commands::break_alliance(&players, &mut query, player, PlayerId(with_player)),
+            GameMsg::ChoseElement { element } => vec![(EventTarget::All, commands::chose_element(&names.0, player, &mut datas, element))],
+            GameMsg::RequestAlliance { to_player } => commands::request_alliance(&players, &names.0, &mut query, player, &to_player),
+            GameMsg::AcceptAlliance { from_player } => commands::accept_alliance(&players, &names.0, &mut query, player, &from_player),
+            GameMsg::RejectAlliance { from_player } => commands::reject_alliance(&players, &names.0, &mut query, player, &from_player),
+            GameMsg::BreakAlliance { with_player } => commands::break_alliance(&players, &names.0, &mut query, player, &with_player),
         };
 
-        // Add response to events queue
         for (target, event) in responses {
             events.0.push(OutgoingEvent { target: target, event: event });
+        }
+
+        // send a snapshot if he chose an element
+        if chose_element {
+            snapshots.0.push(player);
         }
     }
 }

@@ -4,7 +4,9 @@ mod id_counter;
 
 use std::{collections::HashMap, fmt, sync::Arc};
 
-use game_engine::{CardDatabase, Engine, GameCommand, PlayerId, EventTarget, OutgoingEvent};
+use game_engine::{
+    CardDatabase, Engine, EventTarget, GameCommand, OutgoingEvent, PlayerId, PlayerNames,
+};
 use game_protocol::{GameMsg, ServerMsg, TeamMode};
 use tokio::{
     sync::mpsc,
@@ -20,11 +22,20 @@ use crate::{
 
 pub use id_counter::GameIdCounter;
 
-/// a game command sent by a client to its game
-#[derive(Debug)]
-pub struct GameInput {
-    pub from: UserId,
-    pub msg: GameMsg,
+/// sent by a client task to its game
+pub enum GameInput {
+    // similar to the lobby FromClient command
+    FromClient {
+        from: UserId,
+        msg: GameMsg,
+    },
+    Reconnected {
+        user: UserId,
+        msg_sender: ClientMsgSender,
+    },
+    Disconnected {
+        user: UserId,
+    },
 }
 
 pub type GameSender = mpsc::Sender<GameInput>;
@@ -53,11 +64,11 @@ pub async fn run(
         teams[0], teams[1]
     );
 
-    let (player_ids, player_teams_as_player_ids) = get_player_ids_from_match(&teams);
-    let mut engine = Engine::new(&player_teams_as_player_ids, cards);
-    let player_senders: HashMap<PlayerId, ClientMsgSender> = player_ids
-        .iter()
-        .filter_map(|(user, &pid)| user_senders.get(user).map(|s| (pid, s.clone())))
+    let mut engine = Engine::new(&teams, cards);
+    let names = engine.player_names();
+    let mut player_senders: HashMap<PlayerId, ClientMsgSender> = user_senders
+        .into_iter()
+        .filter_map(|(user, sender)| names.id_of(&user).map(|player| (player, sender)))
         .collect();
 
     let mut tick = interval(GAME_TICK);
@@ -72,16 +83,50 @@ pub async fn run(
         tokio::select! {
             _ = tick.tick() => dispatch_events(&player_senders, engine.tick()),
 
-            // a player sent a command
-            Some(input) = inputs.recv() => match player_ids.get(&input.from) {
-                Some(&player) => engine.push_command(GameCommand { player, msg: input.msg }),
-                None => warn!("game {id}: command from {} who is not a player", input.from),
-            },
+            // a player sent a message
+            Some(input) = inputs.recv() => {
+                handle_input(id, input, &names, &mut player_senders, &mut engine)
+            }
 
             _ = &mut game_over => break,
         }
     }
     id
+}
+
+fn send_snapshot(engine: &Engine, player: PlayerId, sender: &ClientMsgSender) {
+    if let Some(snapshot) = engine.get_snapshot(player) {
+        sender.send(ServerMsg::Game(snapshot));
+    }
+}
+
+fn handle_input(
+    id: GameId,
+    input: GameInput,
+    names: &PlayerNames,
+    player_senders: &mut HashMap<PlayerId, ClientMsgSender>,
+    engine: &mut Engine,
+) {
+    let user = match &input {
+        GameInput::FromClient { from, .. } => from,
+        GameInput::Reconnected { user, .. } | GameInput::Disconnected { user } => user,
+    };
+    let Some(player) = names.id_of(user) else {
+        warn!("game {id}: input from {user} who is not a player");
+        return;
+    };
+    match input {
+        GameInput::FromClient { msg, .. } => engine.push_command(GameCommand { player, msg }),
+        GameInput::Reconnected { user, msg_sender } => {
+            info!("game {id}: player {user} reconnected");
+            send_snapshot(engine, player, &msg_sender);
+            player_senders.insert(player, msg_sender);
+        }
+        GameInput::Disconnected { user } => {
+            info!("game {id}: player {user} disconnected");
+            player_senders.remove(&player);
+        }
+    }
 }
 
 fn dispatch_events(
@@ -102,21 +147,4 @@ fn dispatch_events(
             }
         }
     }
-}
-
-fn get_player_ids_from_match(
-    teams: &[Vec<UserId>; 2],
-) -> (HashMap<UserId, PlayerId>, [Vec<PlayerId>; 2]) {
-    let mut cur_player_id: u8 = 0;
-    let mut player_ids = HashMap::new();
-    let mut teams_as_ids: [Vec<PlayerId>; 2] = Default::default();
-    for (team, users) in teams.iter().enumerate() {
-        for user in users {
-            let id = PlayerId(cur_player_id);
-            player_ids.insert(user.clone(), id);
-            teams_as_ids[team].push(id);
-            cur_player_id += 1;
-        }
-    }
-    (player_ids, teams_as_ids)
 }

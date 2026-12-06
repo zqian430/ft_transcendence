@@ -1,4 +1,6 @@
 
+use std::sync::Arc;
+
 use bevy_ecs::prelude::{Entity, Component, Resource};
 use game_protocol::Element;
 
@@ -19,3 +21,20 @@ pub struct Player {
 ///index = playerId
 #[derive(Resource)]
 pub struct Players(pub Vec<Entity>);
+
+#[derive(Debug)]
+pub struct PlayerNames(pub(crate) Vec<String>);
+
+impl PlayerNames {
+    pub fn name_of(&self, id: PlayerId) -> Option<&str> {
+        self.0.get(id.0 as usize).map(String::as_str)
+    }
+
+    pub fn id_of(&self, name: &str) -> Option<PlayerId> {
+        self.0.iter().position(|n| n == name).map(|i| PlayerId(i as u8))
+    }
+}
+
+/// names shared with the game task
+#[derive(Resource)]
+pub struct Names(pub Arc<PlayerNames>);

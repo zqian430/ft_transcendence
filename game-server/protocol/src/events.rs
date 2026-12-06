@@ -24,17 +24,32 @@ pub enum MatchmakingEvent {
 }
 
 // Game
+/// what a player knows about another player
+#[derive(Serialize, Debug, Clone)]
+pub struct PlayerState {
+    pub name: String,
+    pub element: Option<Element>,
+}
+
 #[derive(Serialize, Debug, Clone)]
 #[serde(tag = "type", content = "payload")]
 pub enum GameEvent {
     // Basic events
-    ElementChosen { player: u8, element: Element},
-    MapData { map: Map },
+    ElementChosen { player: String, element: Element},
     Error { message: String },
 
+    Snapshot {
+        element: Option<Element>,
+        teammates: Vec<PlayerState>,
+        opponents: Vec<PlayerState>,
+        invitations: Vec<String>,
+        alliances: Vec<String>,
+        map: Option<Map>,
+    },
+
     // Alliance events
-    AllianceRequest { from: u8 },
-    AllianceAccepted { with: u8 },
-    AllianceRejected { with: u8 },
-    AllianceBroke { from: u8 },
+    AllianceRequest { from: String },
+    AllianceAccepted { with: String },
+    AllianceRejected { with: String },
+    AllianceBroke { from: String },
 }

@@ -73,8 +73,12 @@ services:
       - POSTGRES_DB=${POSTGRES_DB}
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_PASSWORD_FILE=/run/secrets/db_password
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - GOOGLE_REDIRECT_URI=${GOOGLE_REDIRECT_URI}
+      - GOOGLE_CLIENT_SECRET_FILE=/run/secrets/google_client_secret
     secrets:
       - db_password
+      - google_client_secret
     depends_on:
       database:
         condition: service_healthy
@@ -88,6 +92,7 @@ services:
     networks:
       - app-net
       - db-net
+      - egress
 
   # ----------------------------------------------------------------------------
   # 4. Database (PostgreSQL)
@@ -120,6 +125,8 @@ services:
 secrets:
   db_password:
     file: ./secrets/db_password.txt
+  google_client_secret:
+    file: ./secrets/google_client_secret.txt
 
 volumes:
   postgres_data:
@@ -134,3 +141,6 @@ networks:
   db-net:
     driver: bridge
     internal: true
+  # outgoing internet only (admin-server -> Google OAuth); no port is published
+  egress:
+    driver: bridge

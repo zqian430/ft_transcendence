@@ -20,7 +20,7 @@ RUN apk update && apk add --no-cache openssl curl
 
 RUN mkdir -p /etc/nginx/ssl /usr/share/nginx/html
 
-COPY html/ /usr/share/nginx/html/
+COPY nginx/html/ /usr/share/nginx/html/
 
 RUN rm -f /etc/nginx/conf.d/default.conf
 

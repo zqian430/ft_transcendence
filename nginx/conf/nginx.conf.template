@@ -44,7 +44,7 @@ server {
     }
 
     # Administration Server REST API
-    location /api {
+    location /api/ {
         proxy_pass http://${ADMIN_SERVER_HOST}:${ADMIN_SERVER_PORT};
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;

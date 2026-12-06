@@ -1,10 +1,16 @@
 //! account routes: register and login
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{
+    Json,
+    extract::State,
+    http::{StatusCode, header::SET_COOKIE},
+    response::IntoResponse,
+};
+use axum_extra::extract::cookie::CookieJar;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::password;
+use crate::{password, session};
 use std::sync::LazyLock;
 
 /// body of POST /api/auth/register
@@ -107,7 +113,7 @@ static DUMMY_HASH: LazyLock<String> =
 pub async fn login(
     State(pool): State<PgPool>,
     Json(req): Json<LoginRequest>,
-) -> Result<Json<UserResponse>, ApiError> {
+) -> Result<impl IntoResponse, ApiError> {
     let unauthorized = || error(StatusCode::UNAUTHORIZED, "invalid username or password");
 
     // same limit as register: a huge password would make argon2 very slow
@@ -139,12 +145,43 @@ pub async fn login(
 
     match user {
         Some((id, username)) if ok => {
+            let cookie = session::create(&pool, id).await.map_err(|e| {
+                tracing::error!(error = %e, "cannot create session");
+                error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
+            })?;
             tracing::info!(user_id = id, "login success");
-            Ok(Json(UserResponse { id, username }))
+            Ok(([(SET_COOKIE, cookie)], Json(UserResponse { id, username })))
         }
         _ => {
             tracing::info!("login failed");
             Err(unauthorized())
         }
     }
+}
+
+/// GET /api/auth/me: who is logged in with this cookie?
+pub async fn me(
+    State(pool): State<PgPool>,
+    jar: CookieJar,
+) -> Result<Json<UserResponse>, ApiError> {
+    match session::current_user(&pool, &jar).await {
+        Ok(Some((id, username))) => Ok(Json(UserResponse { id, username })),
+        Ok(None) => Err(error(StatusCode::UNAUTHORIZED, "not logged in")),
+        Err(e) => {
+            tracing::error!(error = %e, "session lookup failed");
+            Err(error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))
+        }
+    }
+}
+
+/// POST /api/auth/logout: deletes the session and the cookie
+pub async fn logout(
+    State(pool): State<PgPool>,
+    jar: CookieJar,
+) -> Result<impl IntoResponse, ApiError> {
+    session::delete(&pool, &jar).await.map_err(|e| {
+        tracing::error!(error = %e, "logout failed");
+        error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
+    })?;
+    Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, session::clear_cookie())]))
 }

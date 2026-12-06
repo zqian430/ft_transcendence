@@ -1,6 +1,7 @@
 mod auth;
 mod db;
 mod password;
+mod session;
 
 use axum::{
     Router,
@@ -35,6 +36,8 @@ async fn main() {
         .route("/health", get(health))
         .route("/api/auth/register", post(auth::register))
         .route("/api/auth/login", post(auth::login))
+        .route("/api/auth/me", get(auth::me))
+        .route("/api/auth/logout", post(auth::logout))
         .with_state(pool);
 
     let addr = format!("0.0.0.0:{}", port);

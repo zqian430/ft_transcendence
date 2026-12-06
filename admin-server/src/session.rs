@@ -1,0 +1,65 @@
+//! login sessions: a random token in an HttpOnly cookie, only its SHA-256 hash in the database
+use axum_extra::extract::cookie::CookieJar;
+use sha2::{Digest, Sha256};
+use sqlx::PgPool;
+
+/// name of the cookie that holds the session token
+const COOKIE_NAME: &str = "session";
+
+/// 7 days, in seconds (same duration as in the SQL below)
+const MAX_AGE: u32 = 7 * 24 * 60 * 60;
+
+/// the database stores only this hash: a stolen database gives no usable token
+fn hash(token: &str) -> Vec<u8> {
+    Sha256::digest(token.as_bytes()).to_vec()
+}
+
+/// creates a session for this user and returns the Set-Cookie header value
+pub async fn create(pool: &PgPool, user_id: i64) -> Result<String, sqlx::Error> {
+    // 32 random bytes = 64 hex characters, impossible to guess
+    let token = hex::encode(rand::random::<[u8; 32]>());
+
+    sqlx::query(
+        "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + interval '7 days')",
+    )
+    .bind(hash(&token))
+    .bind(user_id)
+    .execute(pool)
+    .await?;
+
+    Ok(format!(
+        "{COOKIE_NAME}={token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age={MAX_AGE}"
+    ))
+}
+
+/// returns (id, username) if the request has a valid, not expired session cookie
+pub async fn current_user(pool: &PgPool, jar: &CookieJar) -> Result<Option<(i64, String)>, sqlx::Error> {
+    let Some(cookie) = jar.get(COOKIE_NAME) else {
+        return Ok(None); // no cookie: not logged in
+    };
+
+    sqlx::query_as::<_, (i64, String)>(
+        "SELECT users.id, users.username FROM sessions \
+         JOIN users ON users.id = sessions.user_id \
+         WHERE sessions.token_hash = $1 AND sessions.expires_at > now()",
+    )
+    .bind(hash(cookie.value()))
+    .fetch_optional(pool)
+    .await
+}
+
+/// deletes the session of this cookie (if any)
+pub async fn delete(pool: &PgPool, jar: &CookieJar) -> Result<(), sqlx::Error> {
+    if let Some(cookie) = jar.get(COOKIE_NAME) {
+        sqlx::query("DELETE FROM sessions WHERE token_hash = $1")
+            .bind(hash(cookie.value()))
+            .execute(pool)
+            .await?;
+    }
+    Ok(())
+}
+
+/// Set-Cookie value that makes the browser forget the cookie
+pub fn clear_cookie() -> String {
+    format!("{COOKIE_NAME}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0")
+}

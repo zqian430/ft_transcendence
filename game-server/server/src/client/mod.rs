@@ -21,7 +21,7 @@ use crate::{
     client::{heartbeat::Heartbeat, tokens::Tokens},
     constants::{CLIENT_CHANNEL_SIZE, CLIENT_SEND_TIMEOUT, ERR_ALREADY_CONNECTED},
     game::{GameInput, GameSender},
-    lobby::{InnerCommand, UserId},
+    lobby::{InnerCommand, JoinResult, UserId},
 };
 
 enum ToClient {
@@ -69,31 +69,66 @@ impl Client {
         if !self.join_lobby().await {
             return;
         }
+        self.rejoin_game().await;
+        
         self.event_loop().await;
+        
+        self.leave_game().await;
         self.leave_lobby().await;
     }
 
-    /// returns whether the lobby accepted the client
+    /// returns whether the lobby accepted the client,
     async fn join_lobby(&mut self) -> bool {
-        let (client_accepted_sender, client_accepted_receiver) = oneshot::channel();
+        let (join_result_sender, join_result_receiver) = oneshot::channel();
         let connect = InnerCommand::Connect {
             user: self.user.clone(),
             msg_sender: self.msg_sender.clone(),
-            client_accepted_sender,
+            join_result_sender,
         };
         if self.lobby.send(connect).await.is_err() {
             return false; // lobby is dead
         }
 
-        if client_accepted_receiver.await != Ok(true) {
-            let close = Message::Close(Some(CloseFrame {
-                code: ERR_ALREADY_CONNECTED,
-                reason: "user already connected".into(),
-            }));
-            send_websocket_msg(&mut self.socket, close).await;
-            return false; // the lobby refused
+        match join_result_receiver.await {
+            Ok(JoinResult::Accepted { game }) => {
+                self.game = game;
+                true
+            }
+            Ok(JoinResult::Refused) => {
+                let close = Message::Close(Some(CloseFrame {
+                    code: ERR_ALREADY_CONNECTED,
+                    reason: "user already connected".into(),
+                }));
+                send_websocket_msg(&mut self.socket, close).await;
+                false
+            }
+            Err(_) => false, // lobby is dead
         }
-        true
+    }
+
+    async fn rejoin_game(&mut self) {
+        let Some(game) = &self.game else {
+            return;
+        };
+        let reconnected = GameInput::Reconnected {
+            user: self.user.clone(),
+            msg_sender: self.msg_sender.clone(),
+        };
+
+        //if the game ended
+        if game.send(reconnected).await.is_err() {
+            self.game = None;
+        }
+    }
+
+    async fn leave_game(&mut self) {
+        let Some(game) = self.game.take() else {
+            return;
+        };
+        let disconnected = GameInput::Disconnected {
+            user: self.user.clone(),
+        };
+        let _ = game.send(disconnected).await;
     }
 
     async fn leave_lobby(self) {
@@ -174,7 +209,7 @@ impl Client {
             self.msg_sender.send_error("not in game");
             return;
         };
-        let input = GameInput {
+        let input = GameInput::FromClient {
             from: self.user.clone(),
             msg,
         };

@@ -40,7 +40,6 @@ pub enum MatchmakingMsg {
 pub enum GameMsg {
     // Basic commands
     Surrender {},
-    GetMap {},
     ChoseElement { element: Element },
 
     // Alliance commands

@@ -26,13 +26,20 @@ use crate::{
 pub type UserId = String;
 type Players = HashMap<UserId, ClientMsgSender>;
 type InGame = HashMap<UserId, GameId>;
+type Games = HashMap<GameId, GameSender>;
+
+// sent to the client when he connects
+pub enum JoinResult {
+    Refused,
+    Accepted { game: Option<GameSender> },
+}
 
 /// commands sent to the lobby
 pub enum InnerCommand {
     Connect {
         user: UserId,
         msg_sender: ClientMsgSender,
-        client_accepted_sender: oneshot::Sender<bool>,
+        join_result_sender: oneshot::Sender<JoinResult>,
     },
     Disconnect {
         user: UserId,
@@ -51,6 +58,7 @@ pub struct Lobby {
     players: Players,
     matchmaking: Matchmaking,
     in_game: InGame,
+    games: Games, // keeps the senders of every game in case a player reconnects
     game_ids: GameIdCounter,
     running_games: JoinSet<GameId>,
     cards: Arc<CardDatabase>,
@@ -63,6 +71,7 @@ impl Lobby {
             players: Players::new(),
             matchmaking: Matchmaking::new(),
             in_game: InGame::new(),
+            games: Games::new(),
             game_ids: GameIdCounter::new(),
             running_games: JoinSet::new(),
             cards,
@@ -90,30 +99,36 @@ impl Lobby {
             InnerCommand::Connect {
                 user,
                 msg_sender,
-                client_accepted_sender,
+                join_result_sender,
             } => {
-                let accepted = self.on_connect(user, msg_sender);
-                let _ = client_accepted_sender.send(accepted);
+                let join_result = self.on_connect(user, msg_sender);
+                let _ = join_result_sender.send(join_result);
             }
             InnerCommand::Disconnect { user } => self.on_disconnect(user),
             InnerCommand::FromClient { from, msg } => self.on_client_msg(from, msg),
         }
     }
 
-    /// returns whether the client is accepted
-    fn on_connect(&mut self, user: UserId, msg_sender: ClientMsgSender) -> bool {
+    fn on_connect(&mut self, user: UserId, msg_sender: ClientMsgSender) -> JoinResult {
         match self.players.entry(user) {
             Entry::Vacant(entry) => {
-                info!("player {} connected", entry.key());
+                let game_id = self.in_game.get(entry.key());
+                let game_msg_sender = game_id.and_then(|id| self.games.get(id)).cloned();
+                match game_id {
+                    Some(id) if game_msg_sender.is_some() => {
+                        info!("player {} reconnected to game {id}", entry.key())
+                    }
+                    _ => info!("player {} connected", entry.key()),
+                }
                 entry.insert(msg_sender);
-                true
+                JoinResult::Accepted { game: game_msg_sender }
             }
             Entry::Occupied(entry) => {
                 info!(
                     "connection to user {} refused: player already connected",
                     entry.key()
                 );
-                false
+                JoinResult::Refused
             }
         }
     }
@@ -145,6 +160,7 @@ impl Lobby {
             Ok(game_id) => {
                 info!("game {game_id} ended");
                 self.in_game.retain(|_, id| *id != game_id);
+                self.games.remove(&game_id);
             }
             Err(err) => error!("a game crashed, its players are stuck in game: {err}"),
         }
@@ -180,6 +196,7 @@ impl Lobby {
             game_receiver,
             Arc::clone(&self.cards),
         ));
+        self.games.insert(game_id, game_sender);
     }
 
     /// sends MatchFound and the game sender to every player of the team

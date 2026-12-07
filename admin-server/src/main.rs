@@ -1,5 +1,6 @@
 mod auth;
 mod db;
+mod game_token;
 mod oauth;
 mod password;
 mod session;
@@ -11,7 +12,7 @@ use axum::{
     routing::{get, post},
 };
 use sqlx::PgPool;
-use std::{env, time::Duration};
+use std::{env, sync::LazyLock, time::Duration};
 
 /// used by the docker healthcheck: healthy only if the database answers
 async fn health(State(pool): State<PgPool>) -> StatusCode {
@@ -30,6 +31,10 @@ async fn main() {
 
     let pool = db::connect().await;
     tracing::info!("connected to PostgreSQL");
+
+    // load the game token key now: a missing or broken key stops the server at startup
+    LazyLock::force(&game_token::SIGNING_KEY);
+    tracing::info!("game token signing key loaded");
 
     // background task: every hour, remove expired sessions from the database
     let cleanup_pool = pool.clone();

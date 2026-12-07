@@ -14,17 +14,26 @@ hooks:
 	@chmod +x $(HOOKS)/* 2>/dev/null || true
 
 # Force a rebuild and restart the containers
-build: secrets/google_client_secret.txt
+build: secrets/google_client_secret.txt secrets/jwt_private.pem secrets/jwt_public.pem
 	$(COMPOSE) up --build -d
 
 # Start the containers in the background (detached)
-up: secrets/google_client_secret.txt
+up: secrets/google_client_secret.txt secrets/jwt_private.pem secrets/jwt_public.pem
 	$(COMPOSE) up -d
 
 # Optional Google login secret: empty file if missing, so compose can start
 secrets/google_client_secret.txt:
 	@mkdir -p secrets
 	@touch $@
+
+# Game login tokens: key pair generated once per machine (never shared)
+secrets/jwt_private.pem:
+	@mkdir -p secrets
+	openssl genpkey -algorithm ed25519 -out $@
+	@chmod 644 $@
+
+secrets/jwt_public.pem: secrets/jwt_private.pem
+	openssl pkey -in $< -pubout -out $@
 
 # Stop and remove the containers and networks
 down:

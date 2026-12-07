@@ -86,8 +86,6 @@ impl Map {
             bases: Vec::new(),
         };
 
-        temp_map.display("first_map.png");
-
         // Setup desert parts
         for _ in 0..3 {
             let mud_cell = get_cell_of_type(&cells, CellTerrain::Mud);
@@ -101,21 +99,29 @@ impl Map {
         }
 
         // Setup players base
+        let limit: usize = 5;
+        let max_attempts = nb_players as usize + limit;
+        let candidates = temp_map.get_base_candidates();
         let mut bases: Vec<Hex> = Vec::new();
-        for _ in 0..nb_players {
-            let base = temp_map.get_player_base(&cells, &bases, MIN_BASE_DISTANCE);
-            let Some(pos) = base else {
-                continue;
-            };
-            bases.push(pos);
+        let mut attempts = 0;
+        while bases.len() != nb_players as usize && attempts < max_attempts {
+            attempts += 1;
+            match Self::pick_base(&candidates, &bases, MIN_BASE_DISTANCE) {
+                Some(pos) => bases.push(pos),
+                // Dead end: restart placement from scratch
+                None => bases.clear(),
+            }
         }
 
-        Map {
+        let map = Map {
             cells,
             width,
             height,
             bases,
-        }
+        };
+        map.display("map.png");
+
+        map
     }
 
     fn transform_zone_into(
@@ -147,29 +153,33 @@ impl Map {
         }
     }
 
-    fn get_player_base(
-        &self,
-        cells: &HashMap<Hex, Cell>,
-        bases: &[Hex],
-        min_distance: u8,
-    ) -> Option<Hex> {
-        cells
-	        .iter()
-	        .filter(|(pos, cell)| {
-				// Keep Plain Cells
-	            matches!(cell.get_terrain(), CellTerrain::Plain)
-	                && bases.iter().all(|b| {
-					    let dist = (**pos).unsigned_distance_to(*b);
-					    dist >= min_distance as u32
-					})
-					// With only Plain neighbours
-					&& self.neighbours(**pos).all(|n| self.get_cell(n).is_some_and(|c| matches!(c.get_terrain(), CellTerrain::Plain)))
+    /// Plain cells, not on a border, whose neighbours are all Plain
+    fn get_base_candidates(&self) -> Vec<Hex> {
+        self.cells
+            .iter()
+            .filter(|(pos, cell)| {
+                matches!(cell.get_terrain(), CellTerrain::Plain)
+                    && self.neighbours(**pos).count() == 6
+                    && self.neighbours(**pos).all(|n| {
+                        self.get_cell(n)
+                            .is_some_and(|c| matches!(c.get_terrain(), CellTerrain::Plain))
+                    })
+            })
+            .map(|(pos, _)| *pos)
+            .collect()
+    }
 
-					// Not at on a border
-					&& self.neighbours(**pos).count() == 6
-	        })
-	        .map(|(pos, _)| *pos)
-	        .choose(&mut rand::rng())
+    /// Random candidate at least `min_distance` away from every existing base
+    fn pick_base(candidates: &[Hex], bases: &[Hex], min_distance: u8) -> Option<Hex> {
+        candidates
+            .iter()
+            .filter(|pos| {
+                bases
+                    .iter()
+                    .all(|b| pos.unsigned_distance_to(*b) >= min_distance as u32)
+            })
+            .copied()
+            .choose(&mut rand::rng())
     }
 
     // Helpers

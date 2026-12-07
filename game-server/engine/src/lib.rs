@@ -8,6 +8,12 @@ pub use player::{Team, PlayerId, Player, PlayerNames};
 pub mod card;
 pub use card::{Card, CardDatabase, CardId, CardType};
 
+pub mod deck;
+pub use deck::Deck;
+
+pub mod deployed;
+pub use deployed::Occupancy;
+
 pub mod map;
 pub mod commands;
 pub mod constants;

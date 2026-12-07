@@ -9,6 +9,8 @@ use crate::card::CardDatabase;
 use game_protocol::{GameEvent, GameMsg};
 use crate::map::Map;
 use crate::player::{Team, PlayerId, Player, Players, PlayerNames, Names};
+use crate::Deck;
+use crate::deployed::Occupancy;
 use crate::commands;
 use crate::constants::{ELIXIR_REGEN_AMOUNT, ELIXIR_REGEN_INTERVAL, MAX_ELIXIR, STARTING_ELIXIR};
 
@@ -71,6 +73,7 @@ impl Engine {
         world.init_resource::<PendingEvents>();
         world.init_resource::<PendingSnapshots>();
         world.insert_resource(LastElixirRegen(Instant::now()));
+        world.init_resource::<Occupancy>();
 
         let mut players = Vec::new();
         let mut names = Vec::new();
@@ -86,6 +89,7 @@ impl Engine {
                     invitations: Vec::new(),
                     alliances: Vec::new(),
                     elixir: STARTING_ELIXIR,
+                    deck: Deck::new(vec![]),
                 };
 
                 // Save player

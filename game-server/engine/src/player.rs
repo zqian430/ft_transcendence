@@ -16,6 +16,7 @@ pub struct Player {
     pub element: Option<Element>,
     pub invitations: Vec<PlayerId>,
     pub alliances: Vec<PlayerId>,
+    pub elixir: u32,
 }
 
 ///index = playerId

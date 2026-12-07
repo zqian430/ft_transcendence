@@ -1,6 +1,6 @@
 //! simulation of one game
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Instant};
 
 use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor};
 use tracing::{warn};
@@ -10,6 +10,7 @@ use game_protocol::{GameEvent, GameMsg};
 use crate::map::Map;
 use crate::player::{Team, PlayerId, Player, Players, PlayerNames, Names};
 use crate::commands;
+use crate::constants::{ELIXIR_REGEN_AMOUNT, ELIXIR_REGEN_INTERVAL, MAX_ELIXIR, STARTING_ELIXIR};
 
 /// a command sent by a player
 #[derive(Debug, Clone)]
@@ -47,6 +48,10 @@ struct PendingSnapshots(Vec<PlayerId>);
 #[derive(Resource, Default)]
 struct Tick(u64);
 
+/// when the elixir was last regenerated
+#[derive(Resource)]
+struct LastElixirRegen(Instant);
+
 /// cards shared by every game
 #[derive(Resource)]
 pub struct Cards(pub Arc<CardDatabase>);
@@ -65,6 +70,7 @@ impl Engine {
         world.insert_resource(Cards(cards));
         world.init_resource::<PendingEvents>();
         world.init_resource::<PendingSnapshots>();
+        world.insert_resource(LastElixirRegen(Instant::now()));
 
         let mut players = Vec::new();
         let mut names = Vec::new();
@@ -79,6 +85,7 @@ impl Engine {
                     element: None,
                     invitations: Vec::new(),
                     alliances: Vec::new(),
+                    elixir: STARTING_ELIXIR,
                 };
 
                 // Save player
@@ -92,7 +99,7 @@ impl Engine {
 
         let mut schedule = Schedule::default();
         schedule.set_executor(SingleThreadedExecutor::new());
-        schedule.add_systems((advance_tick, apply_commands).chain());
+        schedule.add_systems((advance_tick, regen_elixir, apply_commands).chain());
 
         Self { world, schedule }
     }
@@ -138,6 +145,17 @@ impl Engine {
 
 fn advance_tick(mut tick: ResMut<Tick>) {
     tick.0 += 1;
+}
+
+/// gives elixir to player every ELIXIR_REGEN_INTERVAL
+fn regen_elixir(mut last_regen: ResMut<LastElixirRegen>, mut query: Query<&mut Player>) {
+    let current_time = Instant::now();
+    while current_time.duration_since(last_regen.0) >= ELIXIR_REGEN_INTERVAL {
+        last_regen.0 += ELIXIR_REGEN_INTERVAL;
+        for mut player in &mut query {
+            player.elixir = player.elixir.saturating_add(ELIXIR_REGEN_AMOUNT).min(MAX_ELIXIR);
+        }
+    }
 }
 
 fn apply_commands(

@@ -18,5 +18,5 @@ pub const HEARTBEAT_TIMEOUT: Duration = Duration::from_secs(10);
 pub const LOBBY_CHANNEL_SIZE: usize = 1024;
 pub const GAME_CHANNEL_SIZE: usize = 512;
 pub const GAME_TICK: Duration = Duration::from_millis(16); // ~60 ticks per sec
-pub const GAME_TEMP_DURATION: Duration = Duration::from_secs(20); //temporary
+pub const GAME_TEMP_DURATION: Duration = Duration::from_secs(2000); //temporary
 pub const ERR_ALREADY_CONNECTED: u16 = 4001;

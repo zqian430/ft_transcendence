@@ -1,10 +1,9 @@
 
-use hexx::{hex, Hex};
+use hexx::Vec2;
 use image::{Rgb, RgbImage};
 use game_protocol::CellTerrain;
 use super::map::Map;
-
-const SQRT3: f32 = 1.732_050_8;
+use super::coords::{hex_norm, hex_to_world, world_to_hex, SQRT3};
 
 impl Map {
     pub fn display(&self, filename: &str) {
@@ -20,16 +19,13 @@ impl Map {
                 let x = px as f32 - size * SQRT3 / 2.0;
                 let y = py as f32 - size;
 
-                let h = pixel_to_hex(x, y, size);
+                let h = world_to_hex(Vec2::new(x, y) / size);
                 let Some(cell) = self.cells.get(&h) else {
                     continue;
                 };
 
                 // Centre de cet hexagone, puis position locale dans l'hexagone
-                let hx = size * SQRT3 * (h.x as f32 + 0.5 * (h.y & 1) as f32);
-                let hy = size * 1.5 * h.y as f32;
-                let lx = (x - hx) / size;
-                let ly = (y - hy) / size;
+                let local = Vec2::new(x, y) / size - hex_to_world(h);
 
                 let mut color = if self.bases.contains(&h) {
                     Rgb([220, 30, 30])
@@ -38,7 +34,7 @@ impl Map {
                 };
 
                 // Contour de l'hexagone
-                if hex_norm(lx, ly) > 0.93 {
+                if hex_norm(local) > 0.93 {
                     color = darken(color, 0.65);
                 }
 
@@ -48,32 +44,6 @@ impl Map {
 
         img.save(filename).unwrap();
     }
-}
-
-fn pixel_to_hex(x: f32, y: f32, size: f32) -> Hex {
-    let q = (SQRT3 / 3.0 * x - y / 3.0) / size;
-    let r = (2.0 / 3.0 * y) / size;
-    let s = -q - r;
-
-    let (mut rq, mut rr, rs) = (q.round(), r.round(), s.round());
-    let (dq, dr, ds) = ((rq - q).abs(), (rr - r).abs(), (rs - s).abs());
-    if dq > dr && dq > ds {
-        rq = -rr - rs;
-    } else if dr > ds {
-        rr = -rq - rs;
-    }
-
-    let row = rr as i32;
-    let col = rq as i32 + (row - (row & 1)) / 2;
-
-    hex(col, row)
-}
-
-fn hex_norm(lx: f32, ly: f32) -> f32 {
-    let a = lx.abs();
-    let b = (0.5 * lx + 0.866 * ly).abs();
-    let c = (0.5 * lx - 0.866 * ly).abs();
-    a.max(b).max(c) / 0.866
 }
 
 fn darken(c: Rgb<u8>, f: f32) -> Rgb<u8> {

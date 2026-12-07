@@ -9,6 +9,8 @@ use crate::card::CardDatabase;
 use game_protocol::{GameEvent, GameMsg};
 use crate::map::Map;
 use crate::player::{Team, PlayerId, Player, Players};
+use crate::Deck;
+use crate::deployed::Occupancy;
 use crate::commands;
 
 /// a command sent by a player
@@ -60,6 +62,7 @@ impl Engine {
         world.init_resource::<PendingCommands>();
         world.insert_resource(Cards(cards));
         world.init_resource::<PendingEvents>();
+        world.init_resource::<Occupancy>();
 
         let mut players = Vec::new();
         for (team, ids) in teams.iter().enumerate() {
@@ -73,6 +76,7 @@ impl Engine {
                     element: None,
                     invitations: Vec::new(),
                     alliances: Vec::new(),
+                    deck: Deck::new(vec![]),
                 };
 
                 // Save player

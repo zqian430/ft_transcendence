@@ -6,7 +6,8 @@ use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor};
 use tracing::{warn};
 
 use crate::card::CardDatabase;
-use game_protocol::{GameEvent, GameMsg};
+use game_protocol::{Error, GameEvent, GameMsg};
+use hexx::Vec2;
 use crate::map::Map;
 use crate::player::{Team, PlayerId, Player, Players, PlayerNames, Names};
 use crate::Deck;
@@ -168,45 +169,97 @@ fn apply_commands(
     mut snapshots: ResMut<PendingSnapshots>,
     players: Res<Players>,
     names: Res<Names>,
+    map: Res<Map>,
+    cards: Res<Cards>,
+    mut occupancy: ResMut<Occupancy>,
+    mut ecs_commands: Commands,
     mut query: Query<&mut Player>,
 ) {
     for GameCommand { player, msg } in pending.0.drain(..) {
-        // Check player is valid
-        let Some(&entity) = players.0.get(player.0 as usize) else {
-            warn!("command from unknown player {}", player.0);
-            continue;
-        };
-
-        // Get player datas
-        let Ok(mut datas) = query.get_mut(entity) else {
-            warn!("player entity {:?} missing Player component", entity);
-            continue;
+        // Get player datas, plus the other player's for alliance commands
+        let (mut datas, other) = match get_datas(&players, &names.0, &mut query, player, alliance_target(&msg)) {
+            Ok(datas) => datas,
+            Err(err) => {
+                events.0.push(error_event(player, err));
+                continue;
+            }
         };
 
         if datas.element.is_none() && !matches!(msg, GameMsg::ChoseElement { .. }) {
             warn!("player must chose an element first");
-            continue
+            continue;
         }
 
         let chose_element = matches!(msg, GameMsg::ChoseElement { .. });
 
         // Execute player command and get response
-        let responses = match msg {
-            GameMsg::Surrender {} => vec![],
-            GameMsg::ChoseElement { element } => vec![(EventTarget::All, commands::chose_element(&names.0, player, &mut datas, element))],
-            GameMsg::RequestAlliance { to_player } => commands::request_alliance(&players, &names.0, &mut query, player, &to_player),
-            GameMsg::AcceptAlliance { from_player } => commands::accept_alliance(&players, &names.0, &mut query, player, &from_player),
-            GameMsg::RejectAlliance { from_player } => commands::reject_alliance(&players, &names.0, &mut query, player, &from_player),
-            GameMsg::BreakAlliance { with_player } => commands::break_alliance(&players, &names.0, &mut query, player, &with_player),
+        let result = match (msg, other) {
+            (GameMsg::Surrender {}, _) => Ok(vec![]),
+            (GameMsg::ChoseElement { element }, _) => Ok(vec![(EventTarget::All, commands::chose_element(&names.0, player, &mut datas, element))]),
+            (GameMsg::PlayCard { card, x, y }, _) => commands::play_card(player, &mut datas, card, Vec2::new(x, y), &cards.0, &map, &mut occupancy, &mut ecs_commands, &names.0),
+
+            (GameMsg::RequestAlliance { .. }, Some((other, mut other_datas))) => commands::request_alliance(&names.0, player, &datas, other, &mut other_datas),
+            (GameMsg::AcceptAlliance { .. }, Some((other, mut other_datas))) => commands::accept_alliance(&names.0, player, &mut datas, other, &mut other_datas),
+            (GameMsg::RejectAlliance { .. }, Some((other, _))) => commands::reject_alliance(&names.0, player, &mut datas, other),
+            (GameMsg::BreakAlliance { .. }, Some((other, mut other_datas))) => commands::break_alliance(&names.0, player, &mut datas, other, &mut other_datas),
+            (_, None) => unreachable!("alliance commands always get the other player datas"),
         };
 
-        for (target, event) in responses {
-            events.0.push(OutgoingEvent { target: target, event: event });
+        // Add responses to events queue
+        match result {
+            Ok(responses) => events.0.extend(responses.into_iter().map(|(target, event)| OutgoingEvent { target, event })),
+            Err(err) => events.0.push(error_event(player, err)),
         }
 
         // send a snapshot if he chose an element
         if chose_element {
             snapshots.0.push(player);
         }
+    }
+}
+
+/// name of the player targeted by an alliance command
+fn alliance_target(msg: &GameMsg) -> Option<&str> {
+    match msg {
+        GameMsg::RequestAlliance { to_player: name }
+        | GameMsg::AcceptAlliance { from_player: name }
+        | GameMsg::RejectAlliance { from_player: name }
+        | GameMsg::BreakAlliance { with_player: name } => Some(name),
+        _ => None,
+    }
+}
+
+/// datas of `player`, plus the id and datas of the player named `other` if given
+fn get_datas<'a>(
+    players: &Players,
+    names: &PlayerNames,
+    query: &'a mut Query<&mut Player>,
+    player: PlayerId,
+    other: Option<&str>,
+) -> Result<(Mut<'a, Player>, Option<(PlayerId, Mut<'a, Player>)>), Error> {
+    let unknown = |id: PlayerId| Error::UnknownPlayer(names.name_of(id).unwrap_or_default().to_string());
+    let entity_of = |id: PlayerId| players.0.get(id.0 as usize).copied().ok_or_else(|| unknown(id));
+    let entity = entity_of(player)?;
+
+    let Some(other_name) = other else {
+        let datas = query.get_mut(entity).map_err(|_| unknown(player))?;
+        return Ok((datas, None));
+    };
+
+    let other = names.id_of(other_name).ok_or_else(|| Error::UnknownPlayer(other_name.to_string()))?;
+    if other == player {
+        return Err(Error::TargetIsSelf);
+    }
+    let other_entity = entity_of(other)?;
+    let [datas, other_datas] = query
+        .get_many_mut([entity, other_entity])
+        .map_err(|_| unknown(other))?;
+    Ok((datas, Some((other, other_datas))))
+}
+
+fn error_event(player: PlayerId, err: Error) -> OutgoingEvent {
+    OutgoingEvent {
+        target: EventTarget::Player(player),
+        event: GameEvent::Error { message: err.to_string() },
     }
 }

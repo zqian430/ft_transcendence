@@ -36,6 +36,7 @@ pub struct PlayerState {
 pub enum GameEvent {
     // Basic events
     ElementChosen { player: String, element: Element},
+    CardPlayed { player: String, card: String, x: f32, y: f32 },
     Error { message: String },
 
     Snapshot {

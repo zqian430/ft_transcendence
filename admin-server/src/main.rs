@@ -57,6 +57,7 @@ async fn main() {
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/me", get(auth::me))
         .route("/api/auth/logout", post(auth::logout))
+        .route("/api/auth/game-token", get(game_token::create))
         .route("/api/auth/google", get(oauth::start))
         .route("/api/auth/google/callback", get(oauth::callback))
         .with_state(pool);

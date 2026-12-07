@@ -21,6 +21,7 @@ pub fn generate_snapshot(player: PlayerId, players: &[&Player], players_names: &
 
     Some(GameEvent::Snapshot {
         element: player_data.element,
+        elixir: player_data.elixir,
         teammates,
         opponents,
         invitations: get_names_from_ids(players_names, &player_data.invitations),

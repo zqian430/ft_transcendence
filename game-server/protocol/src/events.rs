@@ -40,6 +40,7 @@ pub enum GameEvent {
 
     Snapshot {
         element: Option<Element>,
+        elixir: u32,
         teammates: Vec<PlayerState>,
         opponents: Vec<PlayerState>,
         invitations: Vec<String>,

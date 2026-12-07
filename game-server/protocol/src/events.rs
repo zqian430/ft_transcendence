@@ -30,6 +30,7 @@ pub enum GameEvent {
     // Basic events
     ElementChosen { player: u8, element: Element},
     MapData { map: Map },
+    CardPlayed { player: u8, card: String, x: f32, y: f32 },
     Error { message: String },
 
     // Alliance events

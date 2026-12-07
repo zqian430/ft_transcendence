@@ -42,6 +42,8 @@ pub enum GameMsg {
     Surrender {},
     GetMap {},
     ChoseElement { element: Element },
+    /// `card` = card name, (`x`, `y`) = world position (unit = hex radius, origin = center of hex (0, 0))
+    PlayCard { card: String, x: f32, y: f32 },
 
     // Alliance commands
     RequestAlliance { to_player: u8 },

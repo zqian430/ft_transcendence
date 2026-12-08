@@ -4,7 +4,13 @@ use super::Responses;
 use super::utils::get_player_name;
 use crate::{EventTarget, Player, PlayerId, PlayerNames};
 
-pub fn request_alliance(names: &PlayerNames, player: PlayerId, datas: &Player, to_player: PlayerId, to_datas: &mut Player) -> Result<Responses, Error> {
+pub fn request_alliance(
+    names: &PlayerNames,
+    player: PlayerId,
+    datas: &Player,
+    to_player: PlayerId,
+    to_datas: &mut Player,
+) -> Result<Responses, Error> {
     // Check player alliances/invitations
     if datas.alliances.contains(&to_player) {
         return Err(Error::PlayerAlreadyAlly(get_player_name(names, to_player)));
@@ -16,13 +22,27 @@ pub fn request_alliance(names: &PlayerNames, player: PlayerId, datas: &Player, t
     // Update datas
     to_datas.invitations.push(player);
 
-    Ok(vec![(EventTarget::Player(to_player), GameEvent::AllianceRequest { from: get_player_name(names, player) })])
+    Ok(vec![(
+        EventTarget::Player(to_player),
+        GameEvent::AllianceRequest {
+            from: get_player_name(names, player),
+        },
+    )])
 }
 
-pub fn accept_alliance(names: &PlayerNames, player: PlayerId, datas: &mut Player, from_player: PlayerId, from_datas: &mut Player) -> Result<Responses, Error> {
+pub fn accept_alliance(
+    names: &PlayerNames,
+    player: PlayerId,
+    datas: &mut Player,
+    from_player: PlayerId,
+    from_datas: &mut Player,
+) -> Result<Responses, Error> {
     // Check player alliances/invitations
     if datas.alliances.contains(&from_player) {
-        return Err(Error::PlayerAlreadyAlly(get_player_name(names, from_player)));
+        return Err(Error::PlayerAlreadyAlly(get_player_name(
+            names,
+            from_player,
+        )));
     }
     if !datas.invitations.contains(&from_player) {
         return Err(Error::RequestNotSend(get_player_name(names, from_player)));
@@ -33,13 +53,26 @@ pub fn accept_alliance(names: &PlayerNames, player: PlayerId, datas: &mut Player
     datas.alliances.push(from_player);
     from_datas.alliances.push(player);
 
-    Ok(vec![(EventTarget::Player(from_player), GameEvent::AllianceAccepted { with: get_player_name(names, player) })])
+    Ok(vec![(
+        EventTarget::Player(from_player),
+        GameEvent::AllianceAccepted {
+            with: get_player_name(names, player),
+        },
+    )])
 }
 
-pub fn reject_alliance(names: &PlayerNames, player: PlayerId, datas: &mut Player, from_player: PlayerId) -> Result<Responses, Error> {
+pub fn reject_alliance(
+    names: &PlayerNames,
+    player: PlayerId,
+    datas: &mut Player,
+    from_player: PlayerId,
+) -> Result<Responses, Error> {
     // Check player alliances/invitations
     if datas.alliances.contains(&from_player) {
-        return Err(Error::PlayerAlreadyAlly(get_player_name(names, from_player)));
+        return Err(Error::PlayerAlreadyAlly(get_player_name(
+            names,
+            from_player,
+        )));
     }
     if !datas.invitations.contains(&from_player) {
         return Err(Error::RequestNotSend(get_player_name(names, from_player)));
@@ -48,10 +81,21 @@ pub fn reject_alliance(names: &PlayerNames, player: PlayerId, datas: &mut Player
     // Update datas
     datas.invitations.retain(|&p| p != from_player);
 
-    Ok(vec![(EventTarget::Player(from_player), GameEvent::AllianceRejected { with: get_player_name(names, player) })])
+    Ok(vec![(
+        EventTarget::Player(from_player),
+        GameEvent::AllianceRejected {
+            with: get_player_name(names, player),
+        },
+    )])
 }
 
-pub fn break_alliance(names: &PlayerNames, player: PlayerId, datas: &mut Player, with_player: PlayerId, with_datas: &mut Player) -> Result<Responses, Error> {
+pub fn break_alliance(
+    names: &PlayerNames,
+    player: PlayerId,
+    datas: &mut Player,
+    with_player: PlayerId,
+    with_datas: &mut Player,
+) -> Result<Responses, Error> {
     // Check player alliances
     if !datas.alliances.contains(&with_player) {
         return Err(Error::PlayerIsNotAlly(get_player_name(names, with_player)));
@@ -61,5 +105,10 @@ pub fn break_alliance(names: &PlayerNames, player: PlayerId, datas: &mut Player,
     datas.alliances.retain(|&p| p != with_player);
     with_datas.alliances.retain(|&p| p != player);
 
-    Ok(vec![(EventTarget::Player(with_player), GameEvent::AllianceBroke { from: get_player_name(names, player) })])
+    Ok(vec![(
+        EventTarget::Player(with_player),
+        GameEvent::AllianceBroke {
+            from: get_player_name(names, player),
+        },
+    )])
 }

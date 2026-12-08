@@ -1,6 +1,5 @@
-
-use crate::{CardRarity, Card};
 use crate::constants::HAND_SIZE;
+use crate::{Card, CardRarity};
 
 #[derive(Debug, Clone)]
 pub struct Deck {
@@ -11,10 +10,13 @@ pub struct Deck {
 impl Deck {
     pub fn new(cards: Vec<Card>) -> Result<Self, String> {
         if cards.len() != 2 * HAND_SIZE {
-            return Err(format!("deck must contain {} cards", 2*HAND_SIZE));
+            return Err(format!("deck must contain {} cards", 2 * HAND_SIZE));
         }
 
-        let mut deck = Deck { all_cards: cards, current_cards: Vec::new() };
+        let mut deck = Deck {
+            all_cards: cards,
+            current_cards: Vec::new(),
+        };
         deck.refresh();
 
         Ok(deck)

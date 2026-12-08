@@ -1,6 +1,5 @@
-
-use serde::Deserialize;
 use crate::utils::Element;
+use serde::Deserialize;
 
 // Chat
 #[derive(Deserialize, Debug)]
@@ -40,13 +39,27 @@ pub enum MatchmakingMsg {
 pub enum GameMsg {
     // Basic commands
     Surrender {},
-    ChoseElement { element: Element },
+    ChoseElement {
+        element: Element,
+    },
     /// `card` = card name, (`x`, `y`) = world position (unit = hex radius, origin = center of hex (0, 0))
-    PlayCard { card: String, x: f32, y: f32 },
+    PlayCard {
+        card: String,
+        x: f32,
+        y: f32,
+    },
 
     // Alliance commands
-    RequestAlliance { to_player: String },
-    AcceptAlliance { from_player: String },
-    RejectAlliance { from_player: String },
-    BreakAlliance { with_player: String },
+    RequestAlliance {
+        to_player: String,
+    },
+    AcceptAlliance {
+        from_player: String,
+    },
+    RejectAlliance {
+        from_player: String,
+    },
+    BreakAlliance {
+        with_player: String,
+    },
 }

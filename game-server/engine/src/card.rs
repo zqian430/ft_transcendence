@@ -1,8 +1,8 @@
 //! cards definitions
 
-use std::collections::HashMap;
+use crate::constants::{RARITY_COMMON, RARITY_EPIC, RARITY_LEGENDARY, RARITY_RARE};
 use serde::{Deserialize, Serialize};
-use crate::constants::{RARITY_COMMON, RARITY_RARE, RARITY_EPIC, RARITY_LEGENDARY};
+use std::collections::HashMap;
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
 #[serde(tag = "type", content = "specs", deny_unknown_fields)]
@@ -31,7 +31,7 @@ pub enum CardRarity {
     Common,
     Rare,
     Epic,
-    Legendary
+    Legendary,
 }
 
 impl CardRarity {

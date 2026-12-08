@@ -1,11 +1,10 @@
-
 use bevy_ecs::prelude::Resource;
 use fastnoise_lite::*;
 use hexx::{Hex, algorithms::a_star, hex};
 use rand::seq::IteratorRandom;
 use std::collections::HashMap;
 
-use crate::constants::{RATIO_TERRAIN, MIN_BASE_DISTANCE};
+use crate::constants::{MIN_BASE_DISTANCE, RATIO_TERRAIN};
 use game_protocol::{Cell, CellKind, CellTerrain};
 
 #[derive(Resource, Debug, Clone)]
@@ -209,7 +208,11 @@ impl Map {
 
     pub fn to_protocol(&self) -> game_protocol::Map {
         game_protocol::Map {
-            cells: self.cells.iter().map(|(&pos, cell)| (pos, cell.clone())).collect(),
+            cells: self
+                .cells
+                .iter()
+                .map(|(&pos, cell)| (pos, cell.clone()))
+                .collect(),
             bases: self.bases.clone(),
             width: self.width,
             height: self.height,

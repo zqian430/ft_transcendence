@@ -1,4 +1,3 @@
-
 use std::fmt;
 
 #[derive(Debug)]
@@ -29,8 +28,12 @@ impl fmt::Display for Error {
             Error::TargetIsSelf => write!(f, "you cannot target yourself"),
 
             // Alliance
-            Error::RequestAlreadySend(name) => write!(f, "alliance request already send to player {}", name),
-            Error::RequestNotSend(name) => write!(f, "alliance request not send by player {}", name),
+            Error::RequestAlreadySend(name) => {
+                write!(f, "alliance request already send to player {}", name)
+            }
+            Error::RequestNotSend(name) => {
+                write!(f, "alliance request not send by player {}", name)
+            }
 
             // Cards
             Error::UnknownCard(name) => write!(f, "unknown card {}", name),

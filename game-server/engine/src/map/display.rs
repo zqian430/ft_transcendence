@@ -1,9 +1,8 @@
-
+use super::coords::{SQRT3, hex_norm, hex_to_world, world_to_hex};
+use super::map::Map;
+use game_protocol::CellTerrain;
 use hexx::Vec2;
 use image::{Rgb, RgbImage};
-use game_protocol::CellTerrain;
-use super::map::Map;
-use super::coords::{hex_norm, hex_to_world, world_to_hex, SQRT3};
 
 impl Map {
     pub fn display(&self, filename: &str) {

@@ -1,5 +1,4 @@
-
-use hexx::{hex, Hex, Vec2};
+use hexx::{Hex, Vec2, hex};
 
 pub const SQRT3: f32 = 1.732_050_8;
 

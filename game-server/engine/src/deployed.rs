@@ -1,12 +1,11 @@
-
 use std::collections::HashMap;
 
 use bevy_ecs::prelude::*;
 use hexx::{Hex, Vec2};
 
 use crate::card::{CardId, CardType};
-use crate::map::coords::{hex_norm, hex_to_world, world_to_hex};
 use crate::map::Map;
+use crate::map::coords::{hex_norm, hex_to_world, world_to_hex};
 use crate::player::PlayerId;
 
 /// precise position of a deployed card, plus the hex that contains it
@@ -20,12 +19,18 @@ pub struct Position {
 impl Position {
     /// center of `hex`
     pub fn at_center(hex: Hex) -> Self {
-        Self { hex, world: hex_to_world(hex) }
+        Self {
+            hex,
+            world: hex_to_world(hex),
+        }
     }
 
     /// any world position, the hex is computed from it
     pub fn from_world(world: Vec2) -> Self {
-        Self { hex: world_to_hex(world), world }
+        Self {
+            hex: world_to_hex(world),
+            world,
+        }
     }
 
     pub fn hex(&self) -> Hex {
@@ -105,10 +110,24 @@ impl Occupancy {
         let base = (pos, Owner(owner), CardRef(card_id));
         let entity = match *card_type {
             CardType::Spell { .. } => return None,
-            CardType::Unit { health, damage, range, speed } => commands
-                .spawn((base, Health(health), Attack { damage, range }, Unit { speed }))
+            CardType::Unit {
+                health,
+                damage,
+                range,
+                speed,
+            } => commands
+                .spawn((
+                    base,
+                    Health(health),
+                    Attack { damage, range },
+                    Unit { speed },
+                ))
                 .id(),
-            CardType::Building { health, damage, range } => commands
+            CardType::Building {
+                health,
+                damage,
+                range,
+            } => commands
                 .spawn((base, Health(health), Attack { damage, range }, Building))
                 .id(),
         };

@@ -7,5 +7,7 @@ pub(crate) fn get_player_name(players_names: &PlayerNames, id: PlayerId) -> Stri
 
 /// converts a list of player ids into a list of names.
 pub(crate) fn get_names_from_ids(players_names: &PlayerNames, ids: &[PlayerId]) -> Vec<String> {
-    ids.iter().map(|&id| get_player_name(players_names, id)).collect()
+    ids.iter()
+        .map(|&id| get_player_name(players_names, id))
+        .collect()
 }

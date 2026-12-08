@@ -1,10 +1,9 @@
-
 use bevy_ecs::prelude::Commands;
 use game_protocol::{Error, GameEvent};
 use hexx::Vec2;
 
-use super::utils::get_player_name;
 use super::Responses;
+use super::utils::get_player_name;
 use crate::card::{CardDatabase, CardType};
 use crate::deployed::{Occupancy, Position};
 use crate::map::Map;
@@ -50,12 +49,27 @@ pub fn play_card(
         // TODO: apply the spell effect around `position`
         CardType::Spell { .. } => {}
         CardType::Unit { .. } | CardType::Building { .. } => {
-            occupancy.deploy(ecs_commands, map, player, card_id, &card_datas.card_type, position);
+            occupancy.deploy(
+                ecs_commands,
+                map,
+                player,
+                card_id,
+                &card_datas.card_type,
+                position,
+            );
         }
     }
 
     // Played card goes back to the end of the deck
     datas.deck.cycle(card.clone());
 
-    Ok(vec![(EventTarget::All, GameEvent::CardPlayed { player: get_player_name(names, player), card, x: pos.x, y: pos.y })])
+    Ok(vec![(
+        EventTarget::All,
+        GameEvent::CardPlayed {
+            player: get_player_name(names, player),
+            card,
+            x: pos.x,
+            y: pos.y,
+        },
+    )])
 }

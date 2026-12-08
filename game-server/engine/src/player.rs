@@ -1,9 +1,8 @@
-
 use std::sync::Arc;
 
-use bevy_ecs::prelude::{Entity, Component, Resource};
-use game_protocol::Element;
 use crate::Deck;
+use bevy_ecs::prelude::{Component, Entity, Resource};
+use game_protocol::Element;
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Team(pub u8);
@@ -34,7 +33,10 @@ impl PlayerNames {
     }
 
     pub fn id_of(&self, name: &str) -> Option<PlayerId> {
-        self.0.iter().position(|n| n == name).map(|i| PlayerId(i as u8))
+        self.0
+            .iter()
+            .position(|n| n == name)
+            .map(|i| PlayerId(i as u8))
     }
 }
 

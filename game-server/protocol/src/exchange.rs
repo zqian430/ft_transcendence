@@ -1,7 +1,6 @@
-
-use serde::{Deserialize, Serialize};
 use crate::events::{ChatEvent, GameEvent, MatchmakingEvent};
-use crate::messages::{ChatMsg, MatchmakingMsg, GameMsg};
+use crate::messages::{ChatMsg, GameMsg, MatchmakingMsg};
+use serde::{Deserialize, Serialize};
 
 /// msg sent by clients
 #[derive(Deserialize, Debug)]

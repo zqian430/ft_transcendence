@@ -3,17 +3,17 @@
 use std::{sync::Arc, time::Instant};
 
 use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor};
-use tracing::{warn};
+use tracing::warn;
 
-use crate::card::CardDatabase;
-use game_protocol::{Error, GameEvent, GameMsg};
-use hexx::Vec2;
-use crate::map::Map;
-use crate::player::{Team, PlayerId, Player, Players, PlayerNames, Names};
 use crate::Deck;
-use crate::deployed::Occupancy;
+use crate::card::CardDatabase;
 use crate::commands;
 use crate::constants::{ELIXIR_REGEN_AMOUNT, ELIXIR_REGEN_INTERVAL, MAX_ELIXIR, STARTING_ELIXIR};
+use crate::deployed::Occupancy;
+use crate::map::Map;
+use crate::player::{Names, Player, PlayerId, PlayerNames, Players, Team};
+use game_protocol::{Error, GameEvent, GameMsg};
+use hexx::Vec2;
 
 /// a command sent by a player
 #[derive(Debug, Clone)]
@@ -91,7 +91,10 @@ impl Engine {
                     alliances: Vec::new(),
                     elixir: STARTING_ELIXIR,
                     // TODO: use the deck chosen by the player
-                    deck: Deck { all_cards: Vec::new(), current_cards: Vec::new() },
+                    deck: Deck {
+                        all_cards: Vec::new(),
+                        current_cards: Vec::new(),
+                    },
                 };
 
                 // Save player
@@ -142,7 +145,10 @@ impl Engine {
         // after the other events, so the snapshot sees the state of the end of the tick
         for player in snapshot_players {
             if let Some(snapshot) = self.get_snapshot(player) {
-                events.push(OutgoingEvent { target: EventTarget::Player(player), event: snapshot });
+                events.push(OutgoingEvent {
+                    target: EventTarget::Player(player),
+                    event: snapshot,
+                });
             }
         }
         events
@@ -159,7 +165,10 @@ fn regen_elixir(mut last_regen: ResMut<LastElixirRegen>, mut query: Query<&mut P
     while current_time.duration_since(last_regen.0) >= ELIXIR_REGEN_INTERVAL {
         last_regen.0 += ELIXIR_REGEN_INTERVAL;
         for mut player in &mut query {
-            player.elixir = player.elixir.saturating_add(ELIXIR_REGEN_AMOUNT).min(MAX_ELIXIR);
+            player.elixir = player
+                .elixir
+                .saturating_add(ELIXIR_REGEN_AMOUNT)
+                .min(MAX_ELIXIR);
         }
     }
 }
@@ -178,7 +187,13 @@ fn apply_commands(
 ) {
     for GameCommand { player, msg } in pending.0.drain(..) {
         // Get player datas, plus the other player's for alliance commands
-        let (mut datas, other) = match get_datas(&players, &names.0, &mut query, player, alliance_target(&msg)) {
+        let (mut datas, other) = match get_datas(
+            &players,
+            &names.0,
+            &mut query,
+            player,
+            alliance_target(&msg),
+        ) {
             Ok(datas) => datas,
             Err(err) => {
                 events.0.push(error_event(player, err));
@@ -196,19 +211,44 @@ fn apply_commands(
         // Execute player command and get response
         let result = match (msg, other) {
             (GameMsg::Surrender {}, _) => Ok(vec![]),
-            (GameMsg::ChoseElement { element }, _) => Ok(vec![(EventTarget::All, commands::chose_element(&names.0, player, &mut datas, element))]),
-            (GameMsg::PlayCard { card, x, y }, _) => commands::play_card(player, &mut datas, card, Vec2::new(x, y), &cards.0, &map, &mut occupancy, &mut ecs_commands, &names.0),
+            (GameMsg::ChoseElement { element }, _) => Ok(vec![(
+                EventTarget::All,
+                commands::chose_element(&names.0, player, &mut datas, element),
+            )]),
+            (GameMsg::PlayCard { card, x, y }, _) => commands::play_card(
+                player,
+                &mut datas,
+                card,
+                Vec2::new(x, y),
+                &cards.0,
+                &map,
+                &mut occupancy,
+                &mut ecs_commands,
+                &names.0,
+            ),
 
-            (GameMsg::RequestAlliance { .. }, Some((other, mut other_datas))) => commands::request_alliance(&names.0, player, &datas, other, &mut other_datas),
-            (GameMsg::AcceptAlliance { .. }, Some((other, mut other_datas))) => commands::accept_alliance(&names.0, player, &mut datas, other, &mut other_datas),
-            (GameMsg::RejectAlliance { .. }, Some((other, _))) => commands::reject_alliance(&names.0, player, &mut datas, other),
-            (GameMsg::BreakAlliance { .. }, Some((other, mut other_datas))) => commands::break_alliance(&names.0, player, &mut datas, other, &mut other_datas),
+            (GameMsg::RequestAlliance { .. }, Some((other, mut other_datas))) => {
+                commands::request_alliance(&names.0, player, &datas, other, &mut other_datas)
+            }
+            (GameMsg::AcceptAlliance { .. }, Some((other, mut other_datas))) => {
+                commands::accept_alliance(&names.0, player, &mut datas, other, &mut other_datas)
+            }
+            (GameMsg::RejectAlliance { .. }, Some((other, _))) => {
+                commands::reject_alliance(&names.0, player, &mut datas, other)
+            }
+            (GameMsg::BreakAlliance { .. }, Some((other, mut other_datas))) => {
+                commands::break_alliance(&names.0, player, &mut datas, other, &mut other_datas)
+            }
             (_, None) => unreachable!("alliance commands always get the other player datas"),
         };
 
         // Add responses to events queue
         match result {
-            Ok(responses) => events.0.extend(responses.into_iter().map(|(target, event)| OutgoingEvent { target, event })),
+            Ok(responses) => events.0.extend(
+                responses
+                    .into_iter()
+                    .map(|(target, event)| OutgoingEvent { target, event }),
+            ),
             Err(err) => events.0.push(error_event(player, err)),
         }
 
@@ -238,8 +278,15 @@ fn get_datas<'a>(
     player: PlayerId,
     other: Option<&str>,
 ) -> Result<(Mut<'a, Player>, Option<(PlayerId, Mut<'a, Player>)>), Error> {
-    let unknown = |id: PlayerId| Error::UnknownPlayer(names.name_of(id).unwrap_or_default().to_string());
-    let entity_of = |id: PlayerId| players.0.get(id.0 as usize).copied().ok_or_else(|| unknown(id));
+    let unknown =
+        |id: PlayerId| Error::UnknownPlayer(names.name_of(id).unwrap_or_default().to_string());
+    let entity_of = |id: PlayerId| {
+        players
+            .0
+            .get(id.0 as usize)
+            .copied()
+            .ok_or_else(|| unknown(id))
+    };
     let entity = entity_of(player)?;
 
     let Some(other_name) = other else {
@@ -247,7 +294,9 @@ fn get_datas<'a>(
         return Ok((datas, None));
     };
 
-    let other = names.id_of(other_name).ok_or_else(|| Error::UnknownPlayer(other_name.to_string()))?;
+    let other = names
+        .id_of(other_name)
+        .ok_or_else(|| Error::UnknownPlayer(other_name.to_string()))?;
     if other == player {
         return Err(Error::TargetIsSelf);
     }
@@ -261,6 +310,8 @@ fn get_datas<'a>(
 fn error_event(player: PlayerId, err: Error) -> OutgoingEvent {
     OutgoingEvent {
         target: EventTarget::Player(player),
-        event: GameEvent::Error { message: err.to_string() },
+        event: GameEvent::Error {
+            message: err.to_string(),
+        },
     }
 }

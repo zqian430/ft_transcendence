@@ -70,9 +70,9 @@ impl Client {
             return;
         }
         self.rejoin_game().await;
-        
+
         self.event_loop().await;
-        
+
         self.leave_game().await;
         self.leave_lobby().await;
     }

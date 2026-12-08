@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use axum::{
     Router,
@@ -9,7 +9,7 @@ use axum::{
 };
 use game_engine::CardDatabase;
 use game_server::{
-    client,
+    auth, client,
     constants::{
         CARDS_PATH_ENV, CLIENT_MAX_MSG_SIZE, DEFAULT_CARDS_PATH, LOBBY_CHANNEL_SIZE,
         SERVER_LISTEN_HOST, SERVER_PORT_ENV,
@@ -42,13 +42,17 @@ async fn main() {
     );
     let cards = Arc::new(cards);
 
+    // load the public key from env
+    LazyLock::force(&auth::PUBLIC_KEY);
+    tracing::info!("JWT public key loaded");
+
     let (lobby_msg_sender, lobby_msg_receiver) = mpsc::channel(LOBBY_CHANNEL_SIZE);
     // start the lobby
     tokio::spawn(Lobby::new(lobby_msg_receiver, cards).run());
 
     let app = Router::new()
         .route("/health", get(|| async { "ok\n" }))
-        .route("/ws", get(websocket_upgrade))
+        .route("/ws/game", get(websocket_upgrade))
         .with_state(lobby_msg_sender);
 
     let listener = tokio::net::TcpListener::bind(&address)
@@ -62,22 +66,21 @@ async fn main() {
     axum::serve(listener, app).await.expect("server closed");
 }
 
-/// temporary struct waiting for the admin server
+// ?token=
 #[derive(Deserialize)]
 struct ConnectParams {
-    user: String,
+    token: String,
 }
 
 /// received an http upgrade to websocket
 async fn websocket_upgrade(
     ws: WebSocketUpgrade,
-    Query(params): Query<ConnectParams>, // ?arg= ... in the browser
+    Query(params): Query<ConnectParams>, // ?token=
     State(lobby): State<mpsc::Sender<InnerCommand>>, // given by the server
 ) -> Response {
-    let user = params.user;
-    if user.is_empty() || user.len() > 20 {
-        return StatusCode::BAD_REQUEST.into_response();
-    }
+    let Some(user) = auth::verify(&params.token) else {
+        return StatusCode::UNAUTHORIZED.into_response(); // bad signature or expired
+    };
     ws.max_message_size(CLIENT_MAX_MSG_SIZE)
         .on_upgrade(move |socket| client::handle_client(socket, user, lobby))
 }

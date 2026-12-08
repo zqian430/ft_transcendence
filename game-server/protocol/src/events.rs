@@ -1,7 +1,6 @@
-
-use serde::{Serialize};
-use crate::utils::Element;
 use crate::map::Map;
+use crate::utils::Element;
+use serde::Serialize;
 
 // Chat
 #[derive(Serialize, Debug)]
@@ -35,8 +34,19 @@ pub struct PlayerState {
 #[serde(tag = "type", content = "payload")]
 pub enum GameEvent {
     // Basic events
-    ElementChosen { player: String, element: Element},
-    Error { message: String },
+    ElementChosen {
+        player: String,
+        element: Element,
+    },
+    CardPlayed {
+        player: String,
+        card: String,
+        x: f32,
+        y: f32,
+    },
+    Error {
+        message: String,
+    },
 
     Snapshot {
         element: Option<Element>,
@@ -49,8 +59,16 @@ pub enum GameEvent {
     },
 
     // Alliance events
-    AllianceRequest { from: String },
-    AllianceAccepted { with: String },
-    AllianceRejected { with: String },
-    AllianceBroke { from: String },
+    AllianceRequest {
+        from: String,
+    },
+    AllianceAccepted {
+        with: String,
+    },
+    AllianceRejected {
+        with: String,
+    },
+    AllianceBroke {
+        from: String,
+    },
 }

@@ -121,7 +121,9 @@ impl Lobby {
                     _ => info!("player {} connected", entry.key()),
                 }
                 entry.insert(msg_sender);
-                JoinResult::Accepted { game: game_msg_sender }
+                JoinResult::Accepted {
+                    game: game_msg_sender,
+                }
             }
             Entry::Occupied(entry) => {
                 info!(

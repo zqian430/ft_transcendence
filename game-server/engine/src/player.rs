@@ -1,7 +1,7 @@
-
 use std::sync::Arc;
 
-use bevy_ecs::prelude::{Entity, Component, Resource};
+use crate::Deck;
+use bevy_ecs::prelude::{Component, Entity, Resource};
 use game_protocol::Element;
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
@@ -10,13 +10,14 @@ pub struct Team(pub u8);
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PlayerId(pub u8);
 
-#[derive(Component, Debug, Clone, PartialEq, Eq)]
+#[derive(Component, Debug, Clone)]
 pub struct Player {
     pub team: Team,
     pub element: Option<Element>,
     pub invitations: Vec<PlayerId>,
     pub alliances: Vec<PlayerId>,
     pub elixir: u32,
+    pub deck: Deck,
 }
 
 ///index = playerId
@@ -32,7 +33,10 @@ impl PlayerNames {
     }
 
     pub fn id_of(&self, name: &str) -> Option<PlayerId> {
-        self.0.iter().position(|n| n == name).map(|i| PlayerId(i as u8))
+        self.0
+            .iter()
+            .position(|n| n == name)
+            .map(|i| PlayerId(i as u8))
     }
 }
 

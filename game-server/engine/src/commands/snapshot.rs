@@ -1,9 +1,14 @@
+use super::utils::{get_names_from_ids, get_player_name};
+use crate::{Player, PlayerId, PlayerNames, map::Map};
 use game_protocol::{GameEvent, PlayerState};
-use crate::{map::Map, Player, PlayerId, PlayerNames};
-use super::utils::{get_player_name, get_names_from_ids};
 
 /// everything this player must know about the game.
-pub fn generate_snapshot(player: PlayerId, players: &[&Player], players_names: &PlayerNames, map: &Map) -> Option<GameEvent> {
+pub fn generate_snapshot(
+    player: PlayerId,
+    players: &[&Player],
+    players_names: &PlayerNames,
+    map: &Map,
+) -> Option<GameEvent> {
     let player_data = players.get(player.0 as usize)?;
     let mut teammates = Vec::new();
     let mut opponents = Vec::new();
@@ -11,7 +16,10 @@ pub fn generate_snapshot(player: PlayerId, players: &[&Player], players_names: &
         if id == player.0 as usize {
             continue;
         }
-        let state = PlayerState { name: get_player_name(players_names, PlayerId(id as u8)), element: other.element };
+        let state = PlayerState {
+            name: get_player_name(players_names, PlayerId(id as u8)),
+            element: other.element,
+        };
         if other.team == player_data.team {
             teammates.push(state);
         } else {

@@ -1,5 +1,4 @@
-
-use serde::{Serialize, Deserialize};
+use serde::{Deserialize, Serialize};
 
 // Element
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]

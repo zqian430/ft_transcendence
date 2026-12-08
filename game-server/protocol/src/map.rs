@@ -1,6 +1,5 @@
-
-use serde::{Serialize};
 use hexx::Hex;
+use serde::Serialize;
 
 // Map
 #[derive(Serialize, Debug, Clone)]

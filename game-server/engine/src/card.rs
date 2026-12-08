@@ -1,8 +1,8 @@
 //! cards definitions
 
 use std::collections::HashMap;
-
 use serde::{Deserialize, Serialize};
+use crate::constants::{RARITY_COMMON, RARITY_RARE, RARITY_EPIC, RARITY_LEGENDARY};
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
 #[serde(tag = "type", content = "specs", deny_unknown_fields)]
@@ -25,12 +25,33 @@ pub enum CardType {
     },
 }
 
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub enum CardRarity {
+    Common,
+    Rare,
+    Epic,
+    Legendary
+}
+
+impl CardRarity {
+    pub fn get_proba_ratio(&self) -> f64 {
+        match self {
+            CardRarity::Common => RARITY_COMMON,
+            CardRarity::Rare => RARITY_RARE,
+            CardRarity::Epic => RARITY_EPIC,
+            _ => RARITY_LEGENDARY,
+        }
+    }
+}
+
 #[derive(Deserialize, Serialize, Debug, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct Card {
     pub name: String,
     pub cost: u32,
     pub card_type: CardType,
+    pub rarity: CardRarity,
 }
 
 /// index of a card in the CardDatabase

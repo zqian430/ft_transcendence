@@ -1,20 +1,27 @@
 
-use crate::Card;
+use crate::{CardRarity, Card};
 use crate::constants::HAND_SIZE;
 
 #[derive(Debug, Clone)]
 pub struct Deck {
-    cards: Vec<Card>,
+    pub all_cards: Vec<Card>,
+    pub current_cards: Vec<Card>,
 }
 
 impl Deck {
-    pub fn new(cards: Vec<Card>) -> Self {
-        Deck { cards }
+    pub fn new(cards: Vec<Card>) -> Result<Self, String> {
+        if cards.len() != 2 * HAND_SIZE {
+            return Err(format!("deck must contain {} cards", 2*HAND_SIZE));
+        }
+
+        let mut deck = Deck { all_cards: cards, current_cards: Vec::new() };
+        deck.refresh();
+
+        Ok(deck)
     }
 
-    /// playable cards: the first `HAND_SIZE` of the deck
     pub fn hand(&self) -> &[Card] {
-        &self.cards[..self.cards.len().min(HAND_SIZE)]
+        &self.current_cards
     }
 
     /// index of the card named `name` in the hand, if it is there
@@ -22,11 +29,77 @@ impl Deck {
         self.hand().iter().position(|c| c.name == name)
     }
 
-    /// remove the card at `index` and put it back at the end of the deck
-    pub fn cycle(&mut self, index: usize) {
-        if index < self.cards.len() {
-            let card = self.cards.remove(index);
-            self.cards.push(card);
+    pub fn cycle(&mut self, card_name: String) {
+        self.current_cards.retain(|c| c.name != card_name);
+    }
+
+    // refresh deck
+    pub fn refresh(&mut self) {
+        let mut new_cards = Vec::new();
+        let mut possible_new_cards = self.all_cards.clone();
+
+        // Get new hand cards
+        for _ in 0..HAND_SIZE {
+            let new_card = get_new_refresh_card(possible_new_cards.clone());
+
+            // Delete new card from possible cards
+            possible_new_cards.retain(|card| card.name != new_card.name);
+
+            // Add new card to hand
+            new_cards.push(new_card);
+        }
+
+        self.current_cards = new_cards;
+    }
+}
+
+fn get_new_refresh_card(possible_new_cards: Vec<Card>) -> Card {
+    // Get possible rarity choices
+    let (ratio_cards, proba_max) = get_ratios_rarity_cards(possible_new_cards);
+    let proba = rand::random_range(0.0..proba_max);
+
+    let mut index = 0;
+    let mut cur_ratio = ratio_cards[index].0;
+
+    // Get chosen rarity cards
+    while proba >= cur_ratio && index + 1 < ratio_cards.len() {
+        index += 1;
+        cur_ratio += ratio_cards[index].0;
+    }
+
+    // Chose new card
+    let cards = ratio_cards[index].1.clone();
+    let card_index = rand::random_range(0..cards.len());
+
+    cards[card_index].clone()
+}
+
+fn get_ratios_rarity_cards(cards: Vec<Card>) -> (Vec<(f64, Vec<Card>)>, f64) {
+    let mut ratio_cards = Vec::new();
+    let mut proba_max = 0.0;
+
+    let all_rarity = [
+        CardRarity::Common,
+        CardRarity::Rare,
+        CardRarity::Epic,
+        CardRarity::Legendary,
+    ];
+
+    for rarity in all_rarity.iter() {
+        // Get rarity apparition cards
+        let apparition: Vec<Card> = cards
+            .iter()
+            .filter(|card| &card.rarity == rarity)
+            .cloned()
+            .collect();
+
+        // Add cards if some are present
+        if apparition.len() != 0 {
+            let ratio = rarity.get_proba_ratio();
+            ratio_cards.push((ratio, apparition));
+            proba_max += ratio;
         }
     }
+
+    (ratio_cards, proba_max)
 }

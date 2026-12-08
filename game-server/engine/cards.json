@@ -2,16 +2,19 @@
   {
     "name": "Fireball",
     "cost": 3,
-    "card_type": { "type": "Spell", "specs": { "damage": 40, "radius": 1, "range": 5 } }
+    "card_type": { "type": "Spell", "specs": { "damage": 40, "radius": 1, "range": 5 } },
+    "rarity": "Common"
   },
   {
     "name": "Archer",
     "cost": 2,
-    "card_type": { "type": "Unit", "specs": { "health": 50, "damage": 8, "range": 3, "speed": 1 } }
+    "card_type": { "type": "Unit", "specs": { "health": 50, "damage": 8, "range": 3, "speed": 1 } },
+    "rarity": "Common"
   },
   {
     "name": "Tower",
     "cost": 4,
-    "card_type": { "type": "Building", "specs": { "health": 200, "damage": 12, "range": 4 } }
+    "card_type": { "type": "Building", "specs": { "health": 200, "damage": 12, "range": 4 } },
+    "rarity": "Common"
   }
 ]

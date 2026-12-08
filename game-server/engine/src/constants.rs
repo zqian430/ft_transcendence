@@ -9,3 +9,8 @@ pub const STARTING_ELIXIR: u32 = 10;
 pub const MAX_ELIXIR: u32 = 10;
 pub const ELIXIR_REGEN_AMOUNT: u32 = 1;
 pub const ELIXIR_REGEN_INTERVAL: Duration = Duration::from_secs(1);
+
+pub const RARITY_COMMON: f64 = 0.78;
+pub const RARITY_RARE: f64 = 0.17;
+pub const RARITY_EPIC: f64 = 0.04;
+pub const RARITY_LEGENDARY: f64 = 0.01;

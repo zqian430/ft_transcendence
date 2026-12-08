@@ -77,7 +77,8 @@ impl Engine {
                     element: None,
                     invitations: Vec::new(),
                     alliances: Vec::new(),
-                    deck: Deck::new(vec![]),
+                    // TODO: use the deck chosen by the player
+                    deck: Deck { all_cards: Vec::new(), current_cards: Vec::new() },
                 };
 
                 // Save player

@@ -6,7 +6,7 @@ pub mod player;
 pub use player::{Team, PlayerId, Player};
 
 pub mod card;
-pub use card::{Card, CardDatabase, CardId, CardType};
+pub use card::{Card, CardDatabase, CardId, CardType, CardRarity};
 
 pub mod deck;
 pub use deck::Deck;

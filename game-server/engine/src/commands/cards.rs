@@ -1,3 +1,4 @@
+
 use bevy_ecs::prelude::Commands;
 use game_protocol::{Error, GameEvent};
 use hexx::Vec2;
@@ -21,7 +22,7 @@ pub fn play_card(
     ecs_commands: &mut Commands,
 ) -> Result<Responses, Error> {
     // Check the card is one of the first cards of the deck
-    let hand_index = datas
+    datas
         .deck
         .hand_index(&card)
         .ok_or_else(|| Error::CardNotInHand(card.clone()))?;
@@ -52,7 +53,7 @@ pub fn play_card(
     }
 
     // Played card goes back to the end of the deck
-    datas.deck.cycle(hand_index);
+    datas.deck.cycle(card.clone());
 
     Ok(vec![(EventTarget::All, GameEvent::CardPlayed { player: player.0, card, x: pos.x, y: pos.y })])
 }

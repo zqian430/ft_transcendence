@@ -55,7 +55,7 @@ pub fn play_card(
             occupancy.deploy(
                 ecs_commands,
                 map,
-                player,
+                Some(player),
                 card_id,
                 &card_datas.card_type,
                 position,

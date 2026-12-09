@@ -93,12 +93,13 @@ impl Occupancy {
     }
 
     /// spawn the entity of a card at `pos`
+    /// `owner` is None for neutral entities (game events), they get no `Owner` component
     /// returns None for spells (never deployed) and positions outside the map
     pub fn deploy(
         &mut self,
         commands: &mut Commands,
         map: &Map,
-        owner: PlayerId,
+        owner: Option<PlayerId>,
         card_id: CardId,
         card_type: &CardType,
         pos: Position,
@@ -107,7 +108,7 @@ impl Occupancy {
             return None;
         }
 
-        let base = (pos, Owner(owner), CardRef(card_id));
+        let base = (pos, CardRef(card_id));
         let entity = match *card_type {
             CardType::Spell { .. } => return None,
             CardType::Unit {
@@ -131,6 +132,10 @@ impl Occupancy {
                 .spawn((base, Health(health), Attack { damage, range }, Building))
                 .id(),
         };
+
+        if let Some(owner) = owner {
+            commands.entity(entity).insert(Owner(owner));
+        }
 
         self.insert(pos.hex, entity);
         Some(entity)

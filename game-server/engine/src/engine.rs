@@ -1,6 +1,6 @@
 //! simulation of one game
 
-use std::{sync::Arc, time::Instant};
+use std::{sync::Arc, time::{Instant, Duration}};
 use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor};
 use tracing::warn;
 use hexx::Vec2;
@@ -8,16 +8,24 @@ use hexx::Vec2;
 use crate::Deck;
 use crate::card::CardDatabase;
 use crate::commands;
-use crate::constants::{ELIXIR_REGEN_AMOUNT, ELIXIR_REGEN_INTERVAL, MAX_ELIXIR, STARTING_ELIXIR, HAND_REGEN_INTERVAL};
+use crate::constants::{
+    ELIXIR_REGEN_AMOUNT, ELIXIR_REGEN_INTERVAL, MAX_ELIXIR, STARTING_ELIXIR,
+    HAND_REGEN_INTERVAL, START_GAME_EVENTS_AT, CHECK_EVENT_INTERVAL, EVENT_PROBA
+};
 use crate::deployed::Occupancy;
 use crate::map::Map;
 use crate::player::{Names, Player, PlayerId, PlayerNames, Players, Team};
 use crate::engine_struct::*;
 use game_protocol::{Error, GameEvent, GameMsg};
+use crate::events::{event_robber_goblin, event_picolo_delete_card};
 
 pub struct Engine {
     world: World,
     schedule: Schedule,
+}
+
+fn after(delay: Duration) -> impl FnMut(Res<GameStart>) -> bool + Clone {
+    move |start: Res<GameStart>| start.0.elapsed() >= delay
 }
 
 fn init_world(cards: Arc<CardDatabase>) -> World {
@@ -27,8 +35,10 @@ fn init_world(cards: Arc<CardDatabase>) -> World {
     world.insert_resource(Cards(cards));
     world.init_resource::<PendingEvents>();
     world.init_resource::<PendingSnapshots>();
+    world.insert_resource(GameStart(Instant::now()));
     world.insert_resource(LastElixirRegen(Instant::now()));
     world.insert_resource(LastHandRefresh(Instant::now()));
+    world.insert_resource(LastEventCheck(Instant::now() + START_GAME_EVENTS_AT - CHECK_EVENT_INTERVAL));
     world.init_resource::<Occupancy>();
 
     world
@@ -82,7 +92,15 @@ impl Engine {
         // Set automatic executed functions (= systems)
         let mut schedule = Schedule::default();
         schedule.set_executor(SingleThreadedExecutor::new());
-        schedule.add_systems((advance_tick, regen_elixir, refresh_hand, apply_commands).chain());
+        schedule.add_systems(
+            (
+                advance_tick,
+                regen_elixir,
+                refresh_hand,
+                apply_commands,
+                handle_events.run_if(after(START_GAME_EVENTS_AT))
+            ).chain()
+        );
 
         Self { world, schedule }
     }
@@ -246,6 +264,40 @@ fn apply_commands(
         // send a snapshot if he chose an element
         if chose_element {
             snapshots.0.push(player);
+        }
+    }
+}
+
+/// check game events every CHECK_EVENT_INTERVAL
+fn handle_events(
+    mut events: ResMut<PendingEvents>,
+    mut last_check: ResMut<LastEventCheck>,
+    mut players: Query<&mut Player>,
+    cards: Res<Cards>,
+    map: Res<Map>,
+    mut occupancy: ResMut<Occupancy>,
+    mut ecs_commands: Commands,
+) {
+    let current_time = Instant::now();
+    while current_time.duration_since(last_check.0) >= CHECK_EVENT_INTERVAL {
+        last_check.0 += CHECK_EVENT_INTERVAL;
+
+        // Check to start event or not
+        let proba = rand::random_range(0.0..=1.0);
+        if proba <= EVENT_PROBA {
+            // Get new event
+            let new_events: Vec<(EventTarget, GameEvent)> = match rand::random_range(0..3) {
+                p if p < 1 => event_robber_goblin(&cards.0, &map, &mut occupancy, &mut ecs_commands),
+                p if p < 2 => event_picolo_delete_card(&mut players),
+
+                // TODO: other/last event
+                _ => event_robber_goblin(&cards.0, &map, &mut occupancy, &mut ecs_commands),
+            };
+
+            // Broadcast new event
+            for (target, event) in new_events.into_iter() {
+                events.0.push(OutgoingEvent { target, event });
+            }
         }
     }
 }

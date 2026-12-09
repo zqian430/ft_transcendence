@@ -20,8 +20,8 @@ COPY . .
 # BuildKit cache mounts keep the cargo registry and the target/ directory between
 # builds, so only changed crates are recompiled. No dummy main.rs needed, so it
 # does not depend on where the sources live.
-RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
-    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+RUN --mount=type=cache,id=admin-registry,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,id=admin-git,target=/usr/local/cargo/git,sharing=locked \
     --mount=type=cache,id=admin-target,target=/usr/src/app/target \
     set -eu; \
     cargo build --release --locked; \

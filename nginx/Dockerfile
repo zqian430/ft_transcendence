@@ -1,8 +1,18 @@
 FROM rust:1-alpine AS game-front-builder
 
+# trunk: prebuilt binary from the official GitHub release (no compile, pinned + verified)
+ARG TRUNK_VERSION=0.22.2
+ARG TRUNK_SHA256=4a90216d93c553f3d8b7401fce0dee588e0fb1eb1c6a379ebac81fabe820f25b
+
 RUN apk add --no-cache musl-dev pkgconfig openssl-dev \
- && rustup target add wasm32-unknown-unknown \
- && cargo install --locked trunk
+ && rustup target add wasm32-unknown-unknown
+
+RUN wget -q -O /tmp/trunk.tar.gz \
+      "https://github.com/trunk-rs/trunk/releases/download/v${TRUNK_VERSION}/trunk-x86_64-unknown-linux-musl.tar.gz" \
+ && echo "${TRUNK_SHA256}  /tmp/trunk.tar.gz" | sha256sum -c - \
+ && tar -xzf /tmp/trunk.tar.gz -C /usr/local/bin trunk \
+ && rm /tmp/trunk.tar.gz \
+ && trunk --version
 
 WORKDIR /src
 

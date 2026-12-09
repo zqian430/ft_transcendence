@@ -38,12 +38,6 @@ pub enum GameEvent {
         player: String,
         element: Element,
     },
-    CardPlayed {
-        player: String,
-        card: String,
-        x: f32,
-        y: f32,
-    },
     Error {
         message: String,
     },
@@ -70,5 +64,17 @@ pub enum GameEvent {
     },
     AllianceBroke {
         from: String,
+    },
+
+    // Deck
+    CardPlayed {
+        player: String,
+        card: String,
+        x: f32,
+        y: f32,
+    },
+    NewHand {
+        player: String,
+        cards: Vec<String>,
     },
 }

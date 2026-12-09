@@ -26,6 +26,15 @@ impl Deck {
         &self.current_cards
     }
 
+    pub fn get_hand_names(&self) -> Vec<String> {
+        let mut res = Vec::new();
+        for card in self.current_cards.iter() {
+            res.push(card.name.clone());
+        }
+
+        res
+    }
+
     /// index of the card named `name` in the hand, if it is there
     pub fn hand_index(&self, name: &str) -> Option<usize> {
         self.hand().iter().position(|c| c.name == name)

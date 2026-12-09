@@ -16,6 +16,7 @@ pub enum Error {
     UnknownCard(String),
     CardNotInHand(String),
     OutOfMap(f32, f32),
+    NotEnoughElixir(u32, u32, String),
 }
 
 impl fmt::Display for Error {
@@ -39,6 +40,7 @@ impl fmt::Display for Error {
             Error::UnknownCard(name) => write!(f, "unknown card {}", name),
             Error::CardNotInHand(name) => write!(f, "card {} is not in your hand", name),
             Error::OutOfMap(x, y) => write!(f, "position ({}, {}) is outside the map", x, y),
+            Error::NotEnoughElixir(p_elixir, c_elixir, c_name) => write!(f, "not enough elixir (has {} and '{}' card need {})", p_elixir, c_name, c_elixir),
         }
     }
 }

@@ -1,114 +1,88 @@
 //! simulation of one game
 
 use std::{sync::Arc, time::Instant};
-
 use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor};
 use tracing::warn;
+use hexx::Vec2;
 
 use crate::Deck;
 use crate::card::CardDatabase;
 use crate::commands;
-use crate::constants::{ELIXIR_REGEN_AMOUNT, ELIXIR_REGEN_INTERVAL, MAX_ELIXIR, STARTING_ELIXIR};
+use crate::constants::{ELIXIR_REGEN_AMOUNT, ELIXIR_REGEN_INTERVAL, MAX_ELIXIR, STARTING_ELIXIR, HAND_REGEN_INTERVAL};
 use crate::deployed::Occupancy;
 use crate::map::Map;
 use crate::player::{Names, Player, PlayerId, PlayerNames, Players, Team};
+use crate::engine_struct::*;
 use game_protocol::{Error, GameEvent, GameMsg};
-use hexx::Vec2;
-
-/// a command sent by a player
-#[derive(Debug, Clone)]
-pub struct GameCommand {
-    pub player: PlayerId,
-    pub msg: GameMsg,
-}
-
-/// recipient(s) of an outgoing engine event
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EventTarget {
-    Player(PlayerId),
-    All,
-}
-
-/// an event produced by the engine during a tick
-#[derive(Debug, Clone)]
-pub struct OutgoingEvent {
-    pub target: EventTarget,
-    pub event: GameEvent,
-}
-
-/// commands waiting for the next tick
-#[derive(Resource, Default)]
-struct PendingCommands(Vec<GameCommand>);
-
-/// events produced during the current tick
-#[derive(Resource, Default)]
-struct PendingEvents(Vec<OutgoingEvent>);
-
-/// players who must receive a snapshot at the end of the tick
-#[derive(Resource, Default)]
-struct PendingSnapshots(Vec<PlayerId>);
-
-#[derive(Resource, Default)]
-struct Tick(u64);
-
-/// when the elixir was last regenerated
-#[derive(Resource)]
-struct LastElixirRegen(Instant);
-
-/// cards shared by every game
-#[derive(Resource)]
-pub struct Cards(pub Arc<CardDatabase>);
 
 pub struct Engine {
     world: World,
     schedule: Schedule,
 }
 
+fn init_world(cards: Arc<CardDatabase>) -> World {
+    let mut world = World::new();
+    world.init_resource::<Tick>();
+    world.init_resource::<PendingCommands>();
+    world.insert_resource(Cards(cards));
+    world.init_resource::<PendingEvents>();
+    world.init_resource::<PendingSnapshots>();
+    world.insert_resource(LastElixirRegen(Instant::now()));
+    world.insert_resource(LastHandRefresh(Instant::now()));
+    world.init_resource::<Occupancy>();
+
+    world
+}
+
+fn init_players(world: &mut World, teams: &[Vec<String>; 2]) -> (Vec<Entity>, Vec<String>, u8) {
+    let mut players = Vec::new();
+    let mut names = Vec::new();
+    for (team, users) in teams.iter().enumerate() {
+        for name in users {
+            let id = PlayerId(players.len() as u8);
+            names.push(name.clone());
+
+            // Init player
+            let player = Player {
+                id: id,
+                name: name.clone(),
+                team: Team(team as u8),
+                element: None,
+                invitations: Vec::new(),
+                alliances: Vec::new(),
+                elixir: STARTING_ELIXIR,
+                // TODO: use the deck chosen by the player
+                deck: Deck {
+                    all_cards: Vec::new(),
+                    current_cards: Vec::new(),
+                },
+            };
+
+            // Save player
+            players.push(world.spawn((id, player)).id());
+        }
+    }
+    let nb_players = players.len() as u8;
+
+    (players, names, nb_players)
+}
+
 impl Engine {
     /// teams are lists of player names, PlayerIds are given in order, team 0 first
     pub fn new(teams: &[Vec<String>; 2], cards: Arc<CardDatabase>) -> Self {
-        let mut world = World::new();
-        world.init_resource::<Tick>();
-        world.init_resource::<PendingCommands>();
-        world.insert_resource(Cards(cards));
-        world.init_resource::<PendingEvents>();
-        world.init_resource::<PendingSnapshots>();
-        world.insert_resource(LastElixirRegen(Instant::now()));
-        world.init_resource::<Occupancy>();
+        // Init world/players
+        let mut world = init_world(cards);
+        let (players, names, nb_players) = init_players(&mut world, teams);
 
-        let mut players = Vec::new();
-        let mut names = Vec::new();
-        for (team, users) in teams.iter().enumerate() {
-            for name in users {
-                let id = PlayerId(players.len() as u8);
-                names.push(name.clone());
-
-                // Init player
-                let player = Player {
-                    team: Team(team as u8),
-                    element: None,
-                    invitations: Vec::new(),
-                    alliances: Vec::new(),
-                    elixir: STARTING_ELIXIR,
-                    // TODO: use the deck chosen by the player
-                    deck: Deck {
-                        all_cards: Vec::new(),
-                        current_cards: Vec::new(),
-                    },
-                };
-
-                // Save player
-                players.push(world.spawn((id, player)).id());
-            }
-        }
-        let nb_players = players.len() as u8;
+        // Add entities
         world.insert_resource(Players(players));
         world.insert_resource(Names(Arc::new(PlayerNames(names))));
         world.insert_resource(Map::new(48, 48, nb_players));
 
+        // Set automatic executed functions (= systems)
         let mut schedule = Schedule::default();
         schedule.set_executor(SingleThreadedExecutor::new());
-        schedule.add_systems((advance_tick, regen_elixir, apply_commands).chain());
+        schedule.add_systems((advance_tick, regen_elixir, refresh_hand, apply_commands).chain());
 
         Self { world, schedule }
     }
@@ -169,6 +143,23 @@ fn regen_elixir(mut last_regen: ResMut<LastElixirRegen>, mut query: Query<&mut P
                 .elixir
                 .saturating_add(ELIXIR_REGEN_AMOUNT)
                 .min(MAX_ELIXIR);
+        }
+    }
+}
+
+/// gives new hand to player every HAND_REGEN_INTERVAL
+fn refresh_hand(mut events: ResMut<PendingEvents>, mut last_regen: ResMut<LastHandRefresh>, mut query: Query<&mut Player>) {
+    let current_time = Instant::now();
+    while current_time.duration_since(last_regen.0) >= HAND_REGEN_INTERVAL {
+        last_regen.0 += HAND_REGEN_INTERVAL;
+        for mut player in &mut query {
+            player.deck.refresh();
+
+            // Notify player
+            let target = EventTarget::Player(player.id);
+            let event = GameEvent::NewHand { player: player.name.clone(), cards: player.deck.get_hand_names() };
+
+            events.0.push(OutgoingEvent { target, event });
         }
     }
 }

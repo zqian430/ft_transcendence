@@ -118,7 +118,6 @@ impl Map {
             height,
             bases,
         };
-        map.display("map.png");
 
         map
     }

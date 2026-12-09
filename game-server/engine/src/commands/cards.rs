@@ -34,7 +34,10 @@ pub fn play_card(
         .and_then(|id| cards.get_card(id).map(|c| (id, c)))
         .ok_or_else(|| Error::UnknownCard(card.clone()))?;
 
-    // TODO: check the player has enough elixir for `card_datas.cost`, then remove it
+    // Check player elixir capacity
+    if datas.elixir < card_datas.cost {
+        return Err(Error::NotEnoughElixir(datas.elixir, card_datas.cost, card_datas.name.clone()));
+    }
 
     // Check the position is on the map
     let position = Position::from_world(pos);
@@ -60,8 +63,9 @@ pub fn play_card(
         }
     }
 
-    // Played card goes back to the end of the deck
+    // Update player datas
     datas.deck.cycle(card.clone());
+    datas.elixir -= card_datas.cost;
 
     Ok(vec![(
         EventTarget::All,

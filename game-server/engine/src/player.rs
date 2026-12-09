@@ -12,6 +12,8 @@ pub struct PlayerId(pub u8);
 
 #[derive(Component, Debug, Clone)]
 pub struct Player {
+    pub id: PlayerId,
+    pub name: String,
     pub team: Team,
     pub element: Option<Element>,
     pub invitations: Vec<PlayerId>,

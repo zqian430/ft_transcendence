@@ -1,6 +1,6 @@
 //! simulation of one game
 
-use std::{sync::Arc, time::Instant};
+use std::{sync::Arc, time::{Instant, Duration}};
 use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor};
 use tracing::warn;
 use hexx::Vec2;
@@ -8,16 +8,25 @@ use hexx::Vec2;
 use crate::Deck;
 use crate::card::CardDatabase;
 use crate::commands;
-use crate::constants::{ELIXIR_REGEN_AMOUNT, ELIXIR_REGEN_INTERVAL, MAX_ELIXIR, STARTING_ELIXIR, HAND_REGEN_INTERVAL};
+use crate::constants::{
+    ELIXIR_REGEN_AMOUNT, ELIXIR_REGEN_INTERVAL, MAX_ELIXIR, STARTING_ELIXIR,
+    HAND_REGEN_INTERVAL, START_GAME_EVENTS_AT, CHECK_EVENT_INTERVAL, EVENT_PROBA,
+    ELIXIR_BOOST_COEFF
+};
 use crate::deployed::Occupancy;
 use crate::map::Map;
 use crate::player::{Names, Player, PlayerId, PlayerNames, Players, Team};
 use crate::engine_struct::*;
 use game_protocol::{Error, GameEvent, GameMsg};
+use crate::events::{event_robber_goblin, event_picolo_delete_card, event_elixir_boost};
 
 pub struct Engine {
     world: World,
     schedule: Schedule,
+}
+
+fn after(delay: Duration) -> impl FnMut(Res<GameStart>) -> bool + Clone {
+    move |start: Res<GameStart>| start.0.elapsed() >= delay
 }
 
 fn init_world(cards: Arc<CardDatabase>) -> World {
@@ -27,8 +36,11 @@ fn init_world(cards: Arc<CardDatabase>) -> World {
     world.insert_resource(Cards(cards));
     world.init_resource::<PendingEvents>();
     world.init_resource::<PendingSnapshots>();
+    world.insert_resource(GameStart(Instant::now()));
+    world.init_resource::<ElixirBoostEnd>();
     world.insert_resource(LastElixirRegen(Instant::now()));
     world.insert_resource(LastHandRefresh(Instant::now()));
+    world.insert_resource(LastEventCheck(Instant::now() + START_GAME_EVENTS_AT - CHECK_EVENT_INTERVAL));
     world.init_resource::<Occupancy>();
 
     world
@@ -82,7 +94,15 @@ impl Engine {
         // Set automatic executed functions (= systems)
         let mut schedule = Schedule::default();
         schedule.set_executor(SingleThreadedExecutor::new());
-        schedule.add_systems((advance_tick, regen_elixir, refresh_hand, apply_commands).chain());
+        schedule.add_systems(
+            (
+                advance_tick,
+                regen_elixir,
+                refresh_hand,
+                apply_commands,
+                handle_events.run_if(after(START_GAME_EVENTS_AT))
+            ).chain()
+        );
 
         Self { world, schedule }
     }
@@ -134,10 +154,23 @@ fn advance_tick(mut tick: ResMut<Tick>) {
 }
 
 /// gives elixir to player every ELIXIR_REGEN_INTERVAL
-fn regen_elixir(mut last_regen: ResMut<LastElixirRegen>, mut query: Query<&mut Player>) {
+fn regen_elixir(
+    mut last_regen: ResMut<LastElixirRegen>,
+    boost_end: Res<ElixirBoostEnd>,
+    mut query: Query<&mut Player>,
+) {
     let current_time = Instant::now();
-    while current_time.duration_since(last_regen.0) >= ELIXIR_REGEN_INTERVAL {
-        last_regen.0 += ELIXIR_REGEN_INTERVAL;
+
+    // Faster regen during an elixir boost
+    let boosted = boost_end.0.is_some_and(|end| current_time < end);
+    let interval = if boosted {
+        ELIXIR_REGEN_INTERVAL.div_f64(ELIXIR_BOOST_COEFF)
+    } else {
+        ELIXIR_REGEN_INTERVAL
+    };
+
+    while current_time.duration_since(last_regen.0) >= interval {
+        last_regen.0 += interval;
         for mut player in &mut query {
             player.elixir = player
                 .elixir
@@ -246,6 +279,40 @@ fn apply_commands(
         // send a snapshot if he chose an element
         if chose_element {
             snapshots.0.push(player);
+        }
+    }
+}
+
+/// check game events every CHECK_EVENT_INTERVAL
+fn handle_events(
+    mut events: ResMut<PendingEvents>,
+    mut last_check: ResMut<LastEventCheck>,
+    mut players: Query<&mut Player>,
+    cards: Res<Cards>,
+    map: Res<Map>,
+    mut occupancy: ResMut<Occupancy>,
+    mut ecs_commands: Commands,
+    game_start: Res<GameStart>,
+    mut boost_end: ResMut<ElixirBoostEnd>,
+) {
+    let current_time = Instant::now();
+    while current_time.duration_since(last_check.0) >= CHECK_EVENT_INTERVAL {
+        last_check.0 += CHECK_EVENT_INTERVAL;
+
+        // Check to start event or not
+        let proba = rand::random_range(0.0..=1.0);
+        if proba <= EVENT_PROBA {
+            // Get new event
+            let new_events: Vec<(EventTarget, GameEvent)> = match rand::random_range(0..3) {
+                p if p < 1 => event_robber_goblin(&cards.0, &map, &mut occupancy, &mut ecs_commands),
+                p if p < 2 => event_picolo_delete_card(&mut players),
+                _ => event_elixir_boost(game_start.0.elapsed(), &mut boost_end),
+            };
+
+            // Broadcast new event
+            for (target, event) in new_events.into_iter() {
+                events.0.push(OutgoingEvent { target, event });
+            }
         }
     }
 }

@@ -17,3 +17,6 @@ pub use deployed::Occupancy;
 pub mod commands;
 pub mod constants;
 pub mod map;
+
+pub mod events;
+pub use events::*;

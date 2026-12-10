@@ -50,6 +50,19 @@ pub struct LastElixirRegen(pub Instant);
 #[derive(Resource)]
 pub struct LastHandRefresh(pub Instant);
 
+/// when the event was last checked
+#[derive(Resource)]
+pub struct LastEventCheck(pub Instant);
+
+/// moment où la partie a commencé
+#[derive(Resource)]
+pub struct GameStart(pub Instant);
+
+/// end of the current elixir boost, if any
+#[derive(Resource, Default)]
+pub struct ElixirBoostEnd(pub Option<Instant>);
+
+
 /// cards shared by every game
 #[derive(Resource)]
 pub struct Cards(pub Arc<CardDatabase>);

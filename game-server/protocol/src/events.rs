@@ -32,6 +32,14 @@ pub struct PlayerState {
 
 #[derive(Serialize, Debug, Clone)]
 #[serde(tag = "type", content = "payload")]
+pub enum SpecialGameEvent {
+    RobberGoblin,
+    PicoloDeleteCard(u8),
+    ElixirBoost(u8),
+}
+
+#[derive(Serialize, Debug, Clone)]
+#[serde(tag = "type", content = "payload")]
 pub enum GameEvent {
     // Basic events
     ElementChosen {
@@ -77,4 +85,7 @@ pub enum GameEvent {
         player: String,
         cards: Vec<String>,
     },
+
+    // Special events
+    SpecialGameEvent(SpecialGameEvent)
 }

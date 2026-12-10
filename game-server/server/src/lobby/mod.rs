@@ -1,5 +1,6 @@
 //! all connected players are stored here, even the ones in a game
 
+mod deck;
 mod chat;
 mod matchmaking;
 
@@ -8,8 +9,8 @@ use std::{
     sync::Arc,
 };
 
-use game_engine::CardDatabase;
-use game_protocol::{ClientMsg, MatchmakingEvent, ServerMsg};
+use game_engine::{CardDatabase, constants::HAND_SIZE};
+use game_protocol::{ClientMsg, MatchmakingMsg, MatchmakingEvent, ServerMsg};
 use tokio::{
     sync::{mpsc, oneshot},
     task::{JoinError, JoinSet},
@@ -27,6 +28,7 @@ pub type UserId = String;
 type Players = HashMap<UserId, ClientMsgSender>;
 type InGame = HashMap<UserId, GameId>;
 type Games = HashMap<GameId, GameSender>;
+type Decks = HashMap<UserId, Vec<String>>;
 
 // sent to the client when he connects
 pub enum JoinResult {
@@ -62,6 +64,7 @@ pub struct Lobby {
     game_ids: GameIdCounter,
     running_games: JoinSet<GameId>,
     cards: Arc<CardDatabase>,
+    decks: Decks,
 }
 
 impl Lobby {
@@ -75,6 +78,7 @@ impl Lobby {
             game_ids: GameIdCounter::new(),
             running_games: JoinSet::new(),
             cards,
+            decks: Decks::new(),
         }
     }
 
@@ -143,8 +147,25 @@ impl Lobby {
 
     fn on_client_msg(&mut self, from: UserId, msg: ClientMsg) {
         match msg {
+            ClientMsg::Deck(cmd) => {
+                if self.matchmaking.is_in_queue(&from) || self.in_game.contains_key(&from) {
+                    if let Some(sender) = self.players.get(&from) {
+                        sender.send_error("can't edit deck while in queue or in game");
+                    }
+                    return;
+                }
+
+                deck::handle(&self.players, &mut self.decks, &self.cards, from, cmd)
+            },
             ClientMsg::Chat(msg) => chat::handle(&self.players, from, msg),
             ClientMsg::Matchmaking(msg) => {
+                if matches!(msg, MatchmakingMsg::JoinQueue { .. }) && !self.has_valid_deck(&from) {
+                    if let Some(sender) = self.players.get(&from) {
+                        sender.send_error(format!("deck must contain {} cards", 2 * HAND_SIZE));
+                    }
+                    return;
+                }
+
                 if let Some(match_info) =
                     self.matchmaking
                         .handle(&self.players, &self.in_game, from, msg)
@@ -190,11 +211,20 @@ impl Lobby {
             })
             .collect();
 
+        // each game gets its own copy of the decks
+        let decks: HashMap<UserId, Vec<String>> = match_info
+            .teams
+            .iter()
+            .flatten()
+            .filter_map(|user| self.decks.get(user).map(|deck| (user.clone(), deck.clone())))
+            .collect();
+
         self.running_games.spawn(game::run(
             game_id,
             match_info.team_mode,
             match_info.teams,
             player_senders,
+            decks,
             game_receiver,
             Arc::clone(&self.cards),
         ));
@@ -214,5 +244,9 @@ impl Lobby {
             });
             msg_sender.send_game_started(game.clone(), match_found);
         }
+    }
+
+    fn has_valid_deck(&self, user: &UserId) -> bool {
+        self.decks.get(user).is_some_and(|deck| deck.len() == 2 * HAND_SIZE)
     }
 }

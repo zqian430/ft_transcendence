@@ -16,5 +16,59 @@
     "cost": 4,
     "card_type": { "type": "Building", "specs": { "health": 200, "damage": 12, "range": 4 } },
     "rarity": "Common"
+  },
+  {
+    "name": "Fireball2",
+    "cost": 3,
+    "card_type": { "type": "Spell", "specs": { "damage": 40, "radius": 1, "range": 5 } },
+    "rarity": "Common"
+  },
+  {
+    "name": "Archer2",
+    "cost": 2,
+    "card_type": { "type": "Unit", "specs": { "health": 50, "damage": 8, "range": 3, "speed": 1 } },
+    "rarity": "Common"
+  },
+  {
+    "name": "Tower2",
+    "cost": 4,
+    "card_type": { "type": "Building", "specs": { "health": 200, "damage": 12, "range": 4 } },
+    "rarity": "Common"
+  },
+  {
+    "name": "Fireball3",
+    "cost": 3,
+    "card_type": { "type": "Spell", "specs": { "damage": 40, "radius": 1, "range": 5 } },
+    "rarity": "Common"
+  },
+  {
+    "name": "Archer3",
+    "cost": 2,
+    "card_type": { "type": "Unit", "specs": { "health": 50, "damage": 8, "range": 3, "speed": 1 } },
+    "rarity": "Common"
+  },
+  {
+    "name": "Tower3",
+    "cost": 4,
+    "card_type": { "type": "Building", "specs": { "health": 200, "damage": 12, "range": 4 } },
+    "rarity": "Common"
+  },
+  {
+    "name": "Fireball4",
+    "cost": 3,
+    "card_type": { "type": "Spell", "specs": { "damage": 40, "radius": 1, "range": 5 } },
+    "rarity": "Common"
+  },
+  {
+    "name": "Archer4",
+    "cost": 2,
+    "card_type": { "type": "Unit", "specs": { "health": 50, "damage": 8, "range": 3, "speed": 1 } },
+    "rarity": "Common"
+  },
+  {
+    "name": "Tower4",
+    "cost": 4,
+    "card_type": { "type": "Building", "specs": { "health": 200, "damage": 12, "range": 4 } },
+    "rarity": "Common"
   }
 ]

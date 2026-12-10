@@ -128,7 +128,7 @@ impl Engine {
         // Init world/map/players
         let mut world = init_world(Arc::clone(&cards));
         let nb_players = teams.iter().map(|users| users.len()).sum::<usize>() as u8;
-        let map = Map::new(48, 48, nb_players);
+        let map = Map::new(48, 48, nb_players)?;
         let team_visions = init_team_visions(teams, &map);
         let (players, names) = init_players(&mut world, teams, &team_visions, decks, &cards)?;
 

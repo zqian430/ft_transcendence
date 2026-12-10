@@ -282,10 +282,19 @@ fn apply_commands(
         // Execute player command and get response
         let result = match (msg, other) {
             (GameMsg::Surrender {}, _) => Ok(vec![]),
-            (GameMsg::ChoseElement { element }, _) => Ok(vec![(
-                EventTarget::All,
-                commands::chose_element(&names.0, player, &mut datas, element),
-            )]),
+            (GameMsg::ChoseElement { element }, _) => {
+                // Check Element is not already chosen
+                if datas.element.is_some() {
+                    Err(Error::ElementAlreadyChose)
+
+                } else {
+                    // Set player Element
+                    Ok(vec![(
+                        EventTarget::All,
+                        commands::chose_element(&names.0, player, &mut datas, element),
+                    )])
+                }
+            },
             (GameMsg::PlayCard { card, x, y }, _) => commands::play_card(
                 player,
                 &mut datas,

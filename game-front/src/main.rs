@@ -4,9 +4,11 @@ use bevy::prelude::*;
 
 mod game_state;
 mod state;
+mod UI;
 
 use game_state::AppState;
 use state::main_menu::AirChief;
+use UI::intro_screen::intro_ui;
 
 fn main() {
     App::new()
@@ -27,6 +29,7 @@ fn main() {
         )
         .init_state::<AppState>()
         .add_systems(Startup, perspective_setup)
+        .add_systems(Startup, intro_ui)
         .run();
 }
 

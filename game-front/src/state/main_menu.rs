@@ -12,4 +12,3 @@ pub struct WaterChief;
 #[derive(Component)]
 pub struct EarthChief;
 
-

@@ -7,6 +7,7 @@ pub enum Error {
     PlayerAlreadyAlly(String),
     PlayerIsNotAlly(String),
     TargetIsSelf,
+    ElementAlreadyChose,
 
     // Alliance
     RequestAlreadySend(String),
@@ -27,6 +28,7 @@ impl fmt::Display for Error {
             Error::PlayerAlreadyAlly(name) => write!(f, "player {} is already an ally", name),
             Error::PlayerIsNotAlly(name) => write!(f, "player {} is not an ally", name),
             Error::TargetIsSelf => write!(f, "you cannot target yourself"),
+            Error::ElementAlreadyChose => write!(f, "element is already chose"),
 
             // Alliance
             Error::RequestAlreadySend(name) => {

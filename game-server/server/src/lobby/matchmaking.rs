@@ -67,7 +67,7 @@ impl Matchmaking {
         before != self.solo_queue.len() + self.duo_queue.len()
     }
 
-    fn is_in_queue(&self, user: &UserId) -> bool {
+    pub fn is_in_queue(&self, user: &UserId) -> bool {
         self.solo_queue.contains(user) || self.duo_queue.contains(user)
     }
 

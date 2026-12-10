@@ -1,11 +1,11 @@
 use bevy_ecs::prelude::Resource;
 use fastnoise_lite::*;
 use hexx::{Hex, algorithms::a_star, hex};
-use rand::seq::IteratorRandom;
+use rand::seq::{IndexedRandom, IteratorRandom};
 use std::collections::{HashMap, HashSet};
 
 use super::coords::hex_at_grid;
-use crate::constants::{MIN_BASE_DISTANCE, RATIO_TERRAIN};
+use crate::constants::{MIN_BASE_DISTANCE, MAX_MAP_GENERATIONS, RATIO_TERRAIN};
 use game_protocol::{Cell, CellKind, CellTerrain};
 
 #[derive(Resource, Debug, Clone)]
@@ -68,7 +68,22 @@ fn get_cell_of_type(cells: &HashMap<Hex, Cell>, cell_type: CellTerrain) -> Hex {
 }
 
 impl Map {
-    pub fn new(width: u8, height: u8, nb_players: u8) -> Self {
+    /// generates terrains until every player can get a base
+    pub fn new(width: u8, height: u8, nb_players: u8) -> Result<Self, String> {
+        for _ in 0..MAX_MAP_GENERATIONS {
+            let mut map = Self::generate_terrain(width, height);
+            if let Some(bases) = Self::place_bases(&map.get_base_candidates(), nb_players as usize) {
+                map.bases = bases;
+                return Ok(map);
+            }
+        }
+        Err(format!(
+            "could not place {nb_players} bases after {MAX_MAP_GENERATIONS} map generations"
+        ))
+    }
+
+    /// random terrain, without bases
+    fn generate_terrain(width: u8, height: u8) -> Self {
         // Init noise
         let seed: i32 = rand::random();
         let mut noise = FastNoiseLite::with_seed(seed);
@@ -78,9 +93,8 @@ impl Map {
         noise.set_fractal_octaves(Some(2));
 
         // Setup map
-        let mut cells = init_map(noise, width, height);
-        let mut temp_map = Map {
-            cells: cells.clone(),
+        let mut map = Map {
+            cells: init_map(noise, width, height),
             width,
             height,
             bases: Vec::new(),
@@ -88,37 +102,14 @@ impl Map {
 
         // Setup desert parts
         for _ in 0..3 {
-            let mud_cell = get_cell_of_type(&cells, CellTerrain::Mud);
-            temp_map.transform_zone_into(
+            let mud_cell = get_cell_of_type(&map.cells, CellTerrain::Mud);
+            map.transform_zone_into(
                 mud_cell,
                 CellTerrain::Desert,
                 CellTerrain::Mud,
                 CellTerrain::Water,
             );
-            cells = temp_map.cells.clone();
         }
-
-        // Setup players base
-        let limit: usize = 5;
-        let max_attempts = nb_players as usize + limit;
-        let candidates = temp_map.get_base_candidates();
-        let mut bases: Vec<Hex> = Vec::new();
-        let mut attempts = 0;
-        while bases.len() != nb_players as usize && attempts < max_attempts {
-            attempts += 1;
-            match Self::pick_base(&candidates, &bases, MIN_BASE_DISTANCE) {
-                Some(pos) => bases.push(pos),
-                // Dead end: restart placement from scratch
-                None => bases.clear(),
-            }
-        }
-
-        let map = Map {
-            cells,
-            width,
-            height,
-            bases,
-        };
 
         map
     }
@@ -168,17 +159,28 @@ impl Map {
             .collect()
     }
 
-    /// Random candidate at least `min_distance` away from every existing base
-    fn pick_base(candidates: &[Hex], bases: &[Hex], min_distance: u8) -> Option<Hex> {
-        candidates
-            .iter()
-            .filter(|pos| {
-                bases
-                    .iter()
-                    .all(|b| pos.unsigned_distance_to(*b) >= min_distance as u32)
-            })
-            .copied()
-            .choose(&mut rand::rng())
+    /// Farthest point sampling: the first base is random, each next one is the
+    /// candidate farthest from the bases already placed.
+    /// None if there are not enough candidates or if two bases are closer than MIN_BASE_DISTANCE
+    fn place_bases(candidates: &[Hex], nb_players: usize) -> Option<Vec<Hex>> {
+        if candidates.len() < nb_players {
+            return None;
+        }
+        let mut bases = vec![*candidates.choose(&mut rand::rng())?];
+        while bases.len() < nb_players {
+            let next = candidates
+                .iter()
+                .filter(|c| !bases.contains(c))
+                .max_by_key(|c| bases.iter().map(|b| c.unsigned_distance_to(*b)).min().unwrap_or(0))?;
+            bases.push(*next);
+        }
+
+        let far_enough = bases.iter().enumerate().all(|(i, a)| {
+            bases[i + 1..]
+                .iter()
+                .all(|b| a.unsigned_distance_to(*b) >= MIN_BASE_DISTANCE as u32)
+        });
+        far_enough.then_some(bases)
     }
 
     // Helpers

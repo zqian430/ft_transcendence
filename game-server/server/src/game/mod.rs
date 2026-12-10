@@ -56,6 +56,7 @@ pub async fn run(
     team_mode: TeamMode,
     teams: [Vec<UserId>; 2],
     user_senders: HashMap<UserId, ClientMsgSender>,
+    decks: HashMap<UserId, Vec<String>>,
     mut inputs: mpsc::Receiver<GameInput>,
     cards: Arc<CardDatabase>,
 ) -> GameId {
@@ -64,7 +65,14 @@ pub async fn run(
         teams[0], teams[1]
     );
 
-    let mut engine = Engine::new(&teams, cards);
+    let mut engine = match Engine::new(&teams, &decks, cards) {
+        Ok(engine) => engine,
+        Err(err) => {
+            warn!("game {id} could not start: {err}");
+            // the lobby frees the players in on_game_finished
+            return id;
+        }
+    };
     let names = engine.player_names();
     let mut player_senders: HashMap<PlayerId, ClientMsgSender> = user_senders
         .into_iter()

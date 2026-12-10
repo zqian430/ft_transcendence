@@ -1,12 +1,12 @@
 //! simulation of one game
 
-use std::{collections::HashSet, sync::Arc, time::{Instant, Duration}};
+use std::{collections::{HashSet, HashMap}, sync::Arc, time::{Instant, Duration}};
 use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor};
 use tracing::warn;
 use hexx::{Hex, Vec2};
 
 use crate::Deck;
-use crate::card::CardDatabase;
+use crate::card::{Card, CardDatabase};
 use crate::commands;
 use crate::constants::{
     ELIXIR_REGEN_AMOUNT, ELIXIR_REGEN_INTERVAL, MAX_ELIXIR, STARTING_ELIXIR,
@@ -65,11 +65,31 @@ fn init_team_visions(teams: &[Vec<String>; 2], map: &Map) -> Vec<HashSet<Hex>> {
     team_visions
 }
 
+/// converts the card names chosen in the lobby into a Deck
+fn build_deck(name: &str, decks: &HashMap<String, Vec<String>>, cards: &CardDatabase) -> Result<Deck, String> {
+    let deck_cards: Vec<Card> = decks
+        .get(name)
+        .ok_or(format!("{name} has no deck"))?
+        .iter()
+        .map(|card| {
+            cards
+                .get_id_of(card)
+                .and_then(|id| cards.get_card(id))
+                .cloned()
+                .ok_or(format!("unknown card {card}"))
+        })
+        .collect::<Result<_, _>>()?;
+
+    Deck::new(deck_cards).map_err(|err| format!("{name}: {err}"))
+}
+
 fn init_players(
     world: &mut World,
     teams: &[Vec<String>; 2],
     team_visions: &[HashSet<Hex>],
-) -> (Vec<Entity>, Vec<String>) {
+    decks: &HashMap<String, Vec<String>>,
+    cards: &CardDatabase,
+) -> Result<(Vec<Entity>, Vec<String>), String> {
     let mut players = Vec::new();
     let mut names = Vec::new();
     for (team, users) in teams.iter().enumerate() {
@@ -86,12 +106,8 @@ fn init_players(
                 invitations: Vec::new(),
                 alliances: Vec::new(),
                 elixir: STARTING_ELIXIR,
-                // TODO: use the deck chosen by the player
-                deck: Deck {
-                    all_cards: Vec::new(),
-                    current_cards: Vec::new(),
-                },
                 explored: team_visions[team].clone(),
+                deck: build_deck(name, decks, cards)?,
             };
 
             // Save player
@@ -99,18 +115,22 @@ fn init_players(
         }
     }
 
-    (players, names)
+    Ok((players, names))
 }
 
 impl Engine {
     /// teams are lists of player names, PlayerIds are given in order, team 0 first
-    pub fn new(teams: &[Vec<String>; 2], cards: Arc<CardDatabase>) -> Self {
+    pub fn new(
+        teams: &[Vec<String>; 2],
+        decks: &HashMap<String, Vec<String>>,
+        cards: Arc<CardDatabase>,
+    ) -> Result<Self, String> {
         // Init world/map/players
-        let mut world = init_world(cards);
+        let mut world = init_world(Arc::clone(&cards));
         let nb_players = teams.iter().map(|users| users.len()).sum::<usize>() as u8;
-        let map = Map::new(48, 48, nb_players);
+        let map = Map::new(48, 48, nb_players)?;
         let team_visions = init_team_visions(teams, &map);
-        let (players, names) = init_players(&mut world, teams, &team_visions);
+        let (players, names) = init_players(&mut world, teams, &team_visions, decks, &cards)?;
 
         // Add entities
         world.insert_resource(Players(players));
@@ -131,7 +151,7 @@ impl Engine {
             ).chain()
         );
 
-        Self { world, schedule }
+        Ok(Self { world, schedule })
     }
 
     ///return every player name in this game
@@ -262,10 +282,19 @@ fn apply_commands(
         // Execute player command and get response
         let result = match (msg, other) {
             (GameMsg::Surrender {}, _) => Ok(vec![]),
-            (GameMsg::ChoseElement { element }, _) => Ok(vec![(
-                EventTarget::All,
-                commands::chose_element(&names.0, player, &mut datas, element),
-            )]),
+            (GameMsg::ChoseElement { element }, _) => {
+                // Check Element is not already chosen
+                if datas.element.is_some() {
+                    Err(Error::ElementAlreadyChose)
+
+                } else {
+                    // Set player Element
+                    Ok(vec![(
+                        EventTarget::All,
+                        commands::chose_element(&names.0, player, &mut datas, element),
+                    )])
+                }
+            },
             (GameMsg::PlayCard { card, x, y }, _) => commands::play_card(
                 player,
                 &mut datas,

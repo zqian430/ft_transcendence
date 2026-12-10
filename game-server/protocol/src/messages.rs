@@ -1,6 +1,16 @@
 use crate::utils::Element;
 use serde::Deserialize;
 
+// Deck
+#[derive(Deserialize, Debug)]
+#[serde(tag = "type", content = "payload", deny_unknown_fields)]
+pub enum DeckMsg {
+    AddCard { name: String },
+    RemoveCard { name: String },
+    ReplaceCard { prev: String, new: String },
+    ResetDeck,
+}
+
 // Chat
 #[derive(Deserialize, Debug)]
 #[serde(tag = "type", content = "payload", deny_unknown_fields)]

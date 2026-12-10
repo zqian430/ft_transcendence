@@ -2,8 +2,9 @@ use bevy_ecs::prelude::Resource;
 use fastnoise_lite::*;
 use hexx::{Hex, algorithms::a_star, hex};
 use rand::seq::IteratorRandom;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
+use super::coords::hex_at_grid;
 use crate::constants::{MIN_BASE_DISTANCE, RATIO_TERRAIN};
 use game_protocol::{Cell, CellKind, CellTerrain};
 
@@ -45,7 +46,7 @@ fn init_map(noise: FastNoiseLite, width: u8, height: u8) -> HashMap<Hex, Cell> {
             };
 
             // Insert cell inside map
-            cells.insert(hex(x as i32, y as i32), Cell::new(CellKind::Basic, terrain));
+            cells.insert(hex_at_grid(x as i32, y as i32), Cell::new(CellKind::Basic, terrain));
         }
     }
 
@@ -187,6 +188,14 @@ impl Map {
             .filter(|h| self.contains(*h))
     }
 
+    /// every cell of the map at radius distance of center
+    pub fn cells_around(&self, center: Hex, radius: u32) -> Vec<Hex> {
+        center
+            .range(radius)
+            .filter(|cell| self.contains(*cell))
+            .collect()
+    }
+
     pub fn path(&self, from: Hex, to: Hex) -> Option<Vec<Hex>> {
         a_star(from, to, |_, next| {
             self.get_cell(next).and_then(|_| Some(1))
@@ -205,22 +214,23 @@ impl Map {
         (self.width, self.height)
     }
 
-    pub fn to_protocol(&self) -> game_protocol::Map {
+    /// the part of the map a player knows
+    pub fn to_protocol(&self, explored: &HashSet<Hex>) -> game_protocol::Map {
         game_protocol::Map {
             cells: self
                 .cells
                 .iter()
+                .filter(|(pos, _)| explored.contains(pos))
                 .map(|(&pos, cell)| (pos, cell.clone()))
                 .collect(),
-            bases: self.bases.clone(),
+            bases: self
+                .bases
+                .iter()
+                .filter(|base| explored.contains(base))
+                .copied()
+                .collect(),
             width: self.width,
             height: self.height,
         }
-    }
-}
-
-impl From<&Map> for game_protocol::Map {
-    fn from(map: &Map) -> Self {
-        map.to_protocol()
     }
 }

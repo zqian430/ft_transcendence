@@ -1,8 +1,10 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::Deck;
 use bevy_ecs::prelude::{Component, Entity, Resource};
 use game_protocol::Element;
+use hexx::Hex;
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Team(pub u8);
@@ -20,6 +22,8 @@ pub struct Player {
     pub alliances: Vec<PlayerId>,
     pub elixir: u32,
     pub deck: Deck,
+    /// cells already seen by the player, the rest of the map is black
+    pub explored: HashSet<Hex>,
 }
 
 ///index = playerId

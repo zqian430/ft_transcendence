@@ -34,7 +34,9 @@ pub fn generate_snapshot(
         opponents,
         invitations: get_names_from_ids(players_names, &player_data.invitations),
         alliances: get_names_from_ids(players_names, &player_data.alliances),
-        // the map is hidden until the player chose an element
-        map: player_data.element.map(|_| map.to_protocol()),
+        // the map is hidden until the player chose an element, then only explored cells are sent
+        map: player_data
+            .element
+            .map(|_| map.to_protocol(&player_data.explored)),
     })
 }

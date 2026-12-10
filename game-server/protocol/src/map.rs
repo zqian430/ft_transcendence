@@ -54,6 +54,8 @@ impl Cell {
 #[derive(Serialize, Debug, Clone)]
 pub struct Map {
     /// Stored as a Vec instead of HashMap<Hex, Cell> so serde_json can serialize it
+    /// Hex = axial coordinates of pointy-topped hexagons, center of a cell on screen:
+    /// x = sqrt(3) * (hex.x + hex.y / 2), y = 1.5 * hex.y (unit = radius of a hexagon)
     pub cells: Vec<(Hex, Cell)>,
     pub bases: Vec<Hex>,
     pub width: u8,

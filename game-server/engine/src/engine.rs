@@ -1,9 +1,9 @@
 //! simulation of one game
 
-use std::{sync::Arc, time::{Instant, Duration}};
+use std::{collections::HashSet, sync::Arc, time::{Instant, Duration}};
 use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor};
 use tracing::warn;
-use hexx::Vec2;
+use hexx::{Hex, Vec2};
 
 use crate::Deck;
 use crate::card::CardDatabase;
@@ -11,12 +11,13 @@ use crate::commands;
 use crate::constants::{
     ELIXIR_REGEN_AMOUNT, ELIXIR_REGEN_INTERVAL, MAX_ELIXIR, STARTING_ELIXIR,
     HAND_REGEN_INTERVAL, START_GAME_EVENTS_AT, CHECK_EVENT_INTERVAL, EVENT_PROBA,
-    ELIXIR_BOOST_COEFF
+    ELIXIR_BOOST_COEFF, BASE_VISION_RADIUS
 };
 use crate::deployed::Occupancy;
 use crate::map::Map;
 use crate::player::{Names, Player, PlayerId, PlayerNames, Players, Team};
 use crate::engine_struct::*;
+use crate::vision;
 use game_protocol::{Error, GameEvent, GameMsg};
 use crate::events::{event_robber_goblin, event_picolo_delete_card, event_elixir_boost};
 
@@ -46,7 +47,29 @@ fn init_world(cards: Arc<CardDatabase>) -> World {
     world
 }
 
-fn init_players(world: &mut World, teams: &[Vec<String>; 2]) -> (Vec<Entity>, Vec<String>, u8) {
+/// cells each team sees at the start: around the bases of its players (base of player i = bases[i])
+fn init_team_visions(teams: &[Vec<String>; 2], map: &Map) -> Vec<HashSet<Hex>> {
+    let mut team_visions = Vec::new();
+    let mut first_id = 0;
+    for users in teams {
+        let mut vision = HashSet::new();
+        for id in first_id..first_id + users.len() {
+            if let Some(&base) = map.bases.get(id) {
+                vision.extend(map.cells_around(base, BASE_VISION_RADIUS));
+            }
+        }
+        team_visions.push(vision);
+        first_id += users.len();
+    }
+
+    team_visions
+}
+
+fn init_players(
+    world: &mut World,
+    teams: &[Vec<String>; 2],
+    team_visions: &[HashSet<Hex>],
+) -> (Vec<Entity>, Vec<String>) {
     let mut players = Vec::new();
     let mut names = Vec::new();
     for (team, users) in teams.iter().enumerate() {
@@ -68,28 +91,31 @@ fn init_players(world: &mut World, teams: &[Vec<String>; 2]) -> (Vec<Entity>, Ve
                     all_cards: Vec::new(),
                     current_cards: Vec::new(),
                 },
+                explored: team_visions[team].clone(),
             };
 
             // Save player
             players.push(world.spawn((id, player)).id());
         }
     }
-    let nb_players = players.len() as u8;
 
-    (players, names, nb_players)
+    (players, names)
 }
 
 impl Engine {
     /// teams are lists of player names, PlayerIds are given in order, team 0 first
     pub fn new(teams: &[Vec<String>; 2], cards: Arc<CardDatabase>) -> Self {
-        // Init world/players
+        // Init world/map/players
         let mut world = init_world(cards);
-        let (players, names, nb_players) = init_players(&mut world, teams);
+        let nb_players = teams.iter().map(|users| users.len()).sum::<usize>() as u8;
+        let map = Map::new(48, 48, nb_players);
+        let team_visions = init_team_visions(teams, &map);
+        let (players, names) = init_players(&mut world, teams, &team_visions);
 
         // Add entities
         world.insert_resource(Players(players));
         world.insert_resource(Names(Arc::new(PlayerNames(names))));
-        world.insert_resource(Map::new(48, 48, nb_players));
+        world.insert_resource(map);
 
         // Set automatic executed functions (= systems)
         let mut schedule = Schedule::default();
@@ -100,7 +126,8 @@ impl Engine {
                 regen_elixir,
                 refresh_hand,
                 apply_commands,
-                handle_events.run_if(after(START_GAME_EVENTS_AT))
+                handle_events.run_if(after(START_GAME_EVENTS_AT)),
+                vision::update_vision,
             ).chain()
         );
 
@@ -255,7 +282,14 @@ fn apply_commands(
                 commands::request_alliance(&names.0, player, &datas, other, &mut other_datas)
             }
             (GameMsg::AcceptAlliance { .. }, Some((other, mut other_datas))) => {
-                commands::accept_alliance(&names.0, player, &mut datas, other, &mut other_datas)
+                commands::accept_alliance(
+                    &names.0,
+                    player,
+                    &mut datas,
+                    other,
+                    &mut other_datas,
+                    &map,
+                )
             }
             (GameMsg::RejectAlliance { .. }, Some((other, _))) => {
                 commands::reject_alliance(&names.0, player, &mut datas, other)

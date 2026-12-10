@@ -2,6 +2,8 @@ use game_protocol::{Error, GameEvent};
 
 use super::Responses;
 use super::utils::get_player_name;
+use crate::map::Map;
+use crate::vision::share_explored;
 use crate::{EventTarget, Player, PlayerId, PlayerNames};
 
 pub fn request_alliance(
@@ -36,6 +38,7 @@ pub fn accept_alliance(
     datas: &mut Player,
     from_player: PlayerId,
     from_datas: &mut Player,
+    map: &Map,
 ) -> Result<Responses, Error> {
     // Check player alliances/invitations
     if datas.alliances.contains(&from_player) {
@@ -53,12 +56,17 @@ pub fn accept_alliance(
     datas.alliances.push(from_player);
     from_datas.alliances.push(player);
 
-    Ok(vec![(
+    let mut responses = vec![(
         EventTarget::Player(from_player),
         GameEvent::AllianceAccepted {
             with: get_player_name(names, player),
         },
-    )])
+    )];
+
+    responses.extend(share_explored(map, player, datas, from_datas));
+    responses.extend(share_explored(map, from_player, from_datas, datas));
+
+    Ok(responses)
 }
 
 pub fn reject_alliance(

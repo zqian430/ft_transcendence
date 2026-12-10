@@ -46,6 +46,7 @@ pub fn play_card(
     }
 
     // TODO: check `position` is inside the player's territory
+    // TODO: refuse cells the player has not explored
 
     // Apply the card
     match card_datas.card_type {

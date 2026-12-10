@@ -1,5 +1,6 @@
-use crate::map::Map;
+use crate::map::{Cell, Map};
 use crate::utils::Element;
+use hexx::Hex;
 use serde::Serialize;
 
 // Chat
@@ -45,6 +46,10 @@ pub enum GameEvent {
     ElementChosen {
         player: String,
         element: Element,
+    },
+    CellsRevealed {
+        cells: Vec<(Hex, Cell)>,
+        bases: Vec<Hex>,
     },
     Error {
         message: String,

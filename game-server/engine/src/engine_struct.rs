@@ -58,6 +58,10 @@ pub struct LastEventCheck(pub Instant);
 #[derive(Resource)]
 pub struct GameStart(pub Instant);
 
+/// end of the current elixir boost, if any
+#[derive(Resource, Default)]
+pub struct ElixirBoostEnd(pub Option<Instant>);
+
 
 /// cards shared by every game
 #[derive(Resource)]

@@ -34,10 +34,8 @@ pub struct PlayerState {
 #[serde(tag = "type", content = "payload")]
 pub enum SpecialGameEvent {
     RobberGoblin,
-    PicoloDeleteCard,
-
-    // TODO: Define last special event
-    OtherIDKRightNow,
+    PicoloDeleteCard(u8),
+    ElixirBoost(u8),
 }
 
 #[derive(Serialize, Debug, Clone)]

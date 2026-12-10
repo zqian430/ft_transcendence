@@ -29,3 +29,7 @@ pub const GAME_DURATION: Duration = Duration::from_secs(GAME_DURATION_TIME);
 pub const START_GAME_EVENTS_AT: Duration = Duration::from_secs((START_EVENT_RATIO * GAME_DURATION_TIME as f64) as u64);
 pub const CHECK_EVENT_INTERVAL: Duration = Duration::from_mins(4);
 pub const EVENT_PROBA: f64 = 0.15; // percent of chance to have an event at each event interval
+
+// Elixir boost event
+pub const ELIXIR_BOOST_COEFF: f64 = 2.0;
+pub const ELIXIR_BOOST_DURATION: Duration = Duration::from_secs(2 * 60); // 2 min

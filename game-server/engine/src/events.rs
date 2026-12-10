@@ -1,14 +1,17 @@
 
+use std::time::{Duration, Instant};
+
 use bevy_ecs::prelude::{Commands, Query};
+use game_protocol::SpecialGameEvent::ElixirBoost;
 use hexx::hex;
 use tracing::warn;
 
 use crate::card::CardDatabase;
-use crate::constants::HAND_SIZE;
+use crate::constants::{HAND_SIZE, ELIXIR_BOOST_DURATION, GAME_DURATION};
 use crate::deployed::{Occupancy, Position};
 use crate::map::Map;
 use crate::player::Player;
-use crate::engine_struct::EventTarget;
+use crate::engine_struct::{ElixirBoostEnd, EventTarget};
 use game_protocol::{GameEvent, SpecialGameEvent};
 
 /// name of the card deployed by the robber goblin event, in cards.json
@@ -44,13 +47,14 @@ pub fn event_robber_goblin(
 }
 
 pub fn event_picolo_delete_card(player_datas: &mut Query<&mut Player>) -> Vec<(EventTarget, GameEvent)> {
-    let mut new_events = vec![(
-        EventTarget::All,
-        GameEvent::SpecialGameEvent(SpecialGameEvent::PicoloDeleteCard)
-    )];
+    let mut new_events = Vec::new();
 
     // Chose the number of card to use
     let nb_cards = rand::random_range(1..=HAND_SIZE/2);
+    new_events.push((
+        EventTarget::All,
+        GameEvent::SpecialGameEvent(SpecialGameEvent::PicoloDeleteCard(nb_cards as u8))
+    ));
 
     // Delete nb_cards for each players
     for mut datas in player_datas.iter_mut() {
@@ -85,7 +89,14 @@ pub fn event_picolo_delete_card(player_datas: &mut Query<&mut Player>) -> Vec<(E
     new_events
 }
 
-// TODO
-// pub fn event_todo() {
-//
-// }
+pub fn event_elixir_boost(elapsed: Duration, boost_end: &mut ElixirBoostEnd) -> Vec<(EventTarget, GameEvent)> {
+    let remaining = GAME_DURATION.saturating_sub(elapsed);
+    let boost_duration = ELIXIR_BOOST_DURATION.min(remaining);
+
+    boost_end.0 = Some(Instant::now() + boost_duration);
+
+    vec![(
+        EventTarget::All,
+        GameEvent::SpecialGameEvent(ElixirBoost(boost_duration.as_secs() as u8))
+    )]
+}

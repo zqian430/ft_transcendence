@@ -3,11 +3,10 @@ use bevy::camera::ScalingMode;
 use bevy::prelude::*;
 
 mod game_state;
+mod state;
 
 use game_state::AppState;
-
-#[derive(Component)]
-struct TestModel;
+use state::main_menu::AirChief;
 
 fn main() {
     App::new()
@@ -27,22 +26,56 @@ fn main() {
                 }),
         )
         .init_state::<AppState>()
-        .add_systems(Startup, setup)
+        .add_systems(Startup, perspective_setup)
         .run();
 }
 
-fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
+// use this cam for the game
+fn ortho_setup(mut commands: Commands, asset_server: Res<AssetServer>) {
+
+    // setup angle cam, when playing
+    let target = Vec3::new(0.0, 0.75, 0.0);
+    let yaw   = 45.0_f32.to_radians();
+    let pitch = 35.264_f32.to_radians();
+    let dist = 10.0;
+    let offset = Vec3::new(
+        dist * pitch.cos() * yaw.sin(),
+        dist * pitch.sin(),
+        dist * pitch.cos() * yaw.cos(),
+    );
 
     commands.spawn((
         Camera3d::default(),
         Projection::Orthographic(OrthographicProjection {
             scaling_mode: ScalingMode::AutoMin {
-                min_width: 8.0,
-                min_height: 3.5,
+                min_width: 15.0,
+                min_height: 7.5,
             },
             ..OrthographicProjection::default_3d()
         }),
-        Transform::from_xyz(0.0, 0.75, 9.0).looking_at(Vec3::new(0.0, 0.75, 0.0), Vec3::Y),
+        Transform::from_translation(offset + target).looking_at(target, Vec3::Y),
+    ));
+
+    commands.spawn((
+        DirectionalLight { shadow_maps_enabled: true, ..default() },
+        Transform::from_xyz(1.0, 5.0, 1.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+
+}
+
+// guys use this camera for all the scene outside the game
+fn perspective_setup(mut commands: Commands, asset_server: Res<AssetServer>) {
+
+    commands.spawn((
+        Camera3d::default(),
+        Projection::Perspective(PerspectiveProjection {
+            fov: 50_f32.to_radians(),
+            near: 0.1,
+            far: 200.0,
+            ..default()
+        }),
+        Transform::from_xyz(0.0, 3.0, 8.0)
+            .looking_at(Vec3::new(0.0, 1.0, 0.0), Vec3::Y),
     ));
 
     commands.spawn((
@@ -51,7 +84,7 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
     ));
 
     commands.spawn((
-        TestModel,
+        AirChief,
         WorldAssetRoot(
             asset_server.load(GltfAssetLabel::Scene(0).from_asset("model.gltf")),
         ),

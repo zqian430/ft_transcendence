@@ -4,11 +4,14 @@ use bevy::prelude::*;
 
 mod game_state;
 mod state;
-mod UI;
+mod ui;
 
+use crate::ui::intro_screen::despawn_intro_ui;
 use game_state::AppState;
-use state::main_menu::AirChief;
-use UI::intro_screen::intro_ui;
+use state::intro::AirChief;
+use state::intro::keyboard_input;
+use ui::connection_screen::connection_ui;
+use ui::intro_screen::intro_ui;
 
 fn main() {
     App::new()
@@ -29,16 +32,18 @@ fn main() {
         )
         .init_state::<AppState>()
         .add_systems(Startup, perspective_setup)
-        .add_systems(Startup, intro_ui)
+        .add_systems(OnEnter(AppState::Intro), intro_ui)
+        .add_systems(OnExit(AppState::Intro), despawn_intro_ui)
+        .add_systems(Update, keyboard_input.run_if(in_state(AppState::Intro)))
+        .add_systems(OnEnter(AppState::Connection), connection_ui)
         .run();
 }
 
 // use this cam for the game
 fn ortho_setup(mut commands: Commands, asset_server: Res<AssetServer>) {
-
     // setup angle cam, when playing
     let target = Vec3::new(0.0, 0.75, 0.0);
-    let yaw   = 45.0_f32.to_radians();
+    let yaw = 45.0_f32.to_radians();
     let pitch = 35.264_f32.to_radians();
     let dist = 10.0;
     let offset = Vec3::new(
@@ -60,15 +65,16 @@ fn ortho_setup(mut commands: Commands, asset_server: Res<AssetServer>) {
     ));
 
     commands.spawn((
-        DirectionalLight { shadow_maps_enabled: true, ..default() },
+        DirectionalLight {
+            shadow_maps_enabled: true,
+            ..default()
+        },
         Transform::from_xyz(1.0, 5.0, 1.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
-
 }
 
 // guys use this camera for all the scene outside the game
 fn perspective_setup(mut commands: Commands, asset_server: Res<AssetServer>) {
-
     commands.spawn((
         Camera3d::default(),
         Projection::Perspective(PerspectiveProjection {
@@ -77,20 +83,20 @@ fn perspective_setup(mut commands: Commands, asset_server: Res<AssetServer>) {
             far: 200.0,
             ..default()
         }),
-        Transform::from_xyz(0.0, 3.0, 8.0)
-            .looking_at(Vec3::new(0.0, 1.0, 0.0), Vec3::Y),
+        Transform::from_xyz(0.0, 3.0, 8.0).looking_at(Vec3::new(0.0, 1.0, 0.0), Vec3::Y),
     ));
 
     commands.spawn((
-        DirectionalLight { shadow_maps_enabled: true, ..default() },
+        DirectionalLight {
+            shadow_maps_enabled: true,
+            ..default()
+        },
         Transform::from_xyz(1.0, 5.0, 1.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 
     commands.spawn((
         AirChief,
-        WorldAssetRoot(
-            asset_server.load(GltfAssetLabel::Scene(0).from_asset("model.gltf")),
-        ),
+        WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset("model.gltf"))),
     ));
 }
 

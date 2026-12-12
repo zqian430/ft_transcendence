@@ -1,5 +1,8 @@
 use bevy::prelude::*;
 
+#[derive(Component)]
+pub struct IntroUi;
+
 pub fn intro_ui(mut commands: Commands) {
     commands.spawn((
         Text::new("Press a touch..."),
@@ -11,7 +14,9 @@ pub fn intro_ui(mut commands: Commands) {
             left: Val::Percent(5.0),
             ..default()
         },
+        IntroUi,
     ));
+
     // this is temporary the game logo will be an image
     commands.spawn((
         Text::new("Game title"),
@@ -23,5 +28,12 @@ pub fn intro_ui(mut commands: Commands) {
             left: Val::Percent(5.0),
             ..default()
         },
+        IntroUi,
     ));
+}
+
+pub fn despawn_intro_ui(mut commands: Commands, query: Query<Entity, With<IntroUi>>) {
+    for entity in &query {
+        commands.entity(entity).despawn();
+    }
 }

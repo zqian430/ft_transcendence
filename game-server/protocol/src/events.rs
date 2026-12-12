@@ -58,6 +58,8 @@ pub enum GameEvent {
     Snapshot {
         element: Option<Element>,
         elixir: u32,
+        /// names of the playable cards
+        hand: Vec<String>,
         teammates: Vec<PlayerState>,
         opponents: Vec<PlayerState>,
         invitations: Vec<String>,

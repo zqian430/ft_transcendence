@@ -110,6 +110,16 @@ fn init_players(
                 deck: build_deck(name, decks, cards)?,
             };
 
+            // Send player hand, with the first tick events
+            let start_hand = OutgoingEvent {
+                target: EventTarget::Player(id),
+                event: GameEvent::NewHand {
+                    player: name.clone(),
+                    cards: player.deck.get_hand_names(),
+                },
+            };
+            world.resource_mut::<PendingEvents>().0.push(start_hand);
+
             // Save player
             players.push(world.spawn((id, player)).id());
         }

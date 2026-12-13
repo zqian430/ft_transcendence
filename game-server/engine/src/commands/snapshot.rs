@@ -30,6 +30,7 @@ pub fn generate_snapshot(
     Some(GameEvent::Snapshot {
         element: player_data.element,
         elixir: player_data.elixir,
+        hand: player_data.deck.get_hand_names(),
         teammates,
         opponents,
         invitations: get_names_from_ids(players_names, &player_data.invitations),

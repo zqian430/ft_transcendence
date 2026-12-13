@@ -110,6 +110,16 @@ fn init_players(
                 deck: build_deck(name, decks, cards)?,
             };
 
+            // Send player hand, with the first tick events
+            let start_hand = OutgoingEvent {
+                target: EventTarget::Player(id),
+                event: GameEvent::NewHand {
+                    player: name.clone(),
+                    cards: player.deck.get_hand_names(),
+                },
+            };
+            world.resource_mut::<PendingEvents>().0.push(start_hand);
+
             // Save player
             players.push(world.spawn((id, player)).id());
         }
@@ -128,7 +138,7 @@ impl Engine {
         // Init world/map/players
         let mut world = init_world(Arc::clone(&cards));
         let nb_players = teams.iter().map(|users| users.len()).sum::<usize>() as u8;
-        let map = Map::new(48, 48, nb_players)?;
+        let map = Map::new(48, 48, nb_players, teams[0].len() as u8)?;
         let team_visions = init_team_visions(teams, &map);
         let (players, names) = init_players(&mut world, teams, &team_visions, decks, &cards)?;
 

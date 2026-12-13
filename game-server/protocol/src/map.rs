@@ -58,6 +58,8 @@ pub struct Map {
     /// x = sqrt(3) * (hex.x + hex.y / 2), y = 1.5 * hex.y (unit = radius of a hexagon)
     pub cells: Vec<(Hex, Cell)>,
     pub bases: Vec<Hex>,
+    /// every resource point, even the unexplored ones (TODO: filter by vision like the bases)
+    pub resources: Vec<Hex>,
     pub width: u8,
     pub height: u8,
 }

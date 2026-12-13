@@ -1,13 +1,17 @@
 use std::time::Duration;
 
+// Map creation
 pub const RATIO_TERRAIN: [f32; 5] = [0.3, 0.2, 1.0, 0.3, 0.2];
 pub const MIN_BASE_DISTANCE: u8 = 25;
+pub const MAX_MAP_GENERATIONS: usize = 20;
+
+// Map usage
 /// number of cells seen around a base at the start of the game
 pub const BASE_VISION_RADIUS: u32 = 2;
 /// number of cells seen around a deployed unit or building
 pub const UNIT_VISION_RADIUS: u32 = 1;
-/// new terrains generated before giving up on placing the bases
-pub const MAX_MAP_GENERATIONS: usize = 20;
+
+// Cards
 /// number of playable cards: the first ones of the deck
 pub const HAND_SIZE: usize = 5;
 pub const CARDS_JSON: &str = "../cards.json";

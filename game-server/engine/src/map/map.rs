@@ -1,6 +1,6 @@
 use bevy_ecs::prelude::Resource;
 use fastnoise_lite::*;
-use hexx::{Hex, algorithms::a_star, hex};
+use hexx::{Hex, Vec2, algorithms::a_star, hex};
 use rand::seq::{IndexedRandom, IteratorRandom};
 use std::collections::{HashMap, HashSet};
 
@@ -12,6 +12,7 @@ use game_protocol::{Cell, CellKind, CellTerrain};
 pub struct Map {
     pub cells: HashMap<Hex, Cell>,
     pub bases: Vec<Hex>,
+    pub resources: Vec<Hex>,
     pub width: u8,
     pub height: u8,
 }
@@ -67,13 +68,67 @@ fn get_cell_of_type(cells: &HashMap<Hex, Cell>, cell_type: CellTerrain) -> Hex {
     hex(0, 0)
 }
 
+/// reorders bases by team: bases[0..team_size] = team 0, then team 1...
+/// teammates are as close as possible
+fn assign_teams(bases: &mut Vec<Hex>, team_size: u8) {
+    let mut best = None;
+    search_teams(bases, team_size as usize, &mut Vec::new(), &mut vec![false; bases.len()], 0, &mut best);
+
+    if let Some((_, order)) = best {
+        *bases = order.iter().map(|&i| bases[i]).collect();
+    }
+}
+
+/// adds bases one by one to `order`, team by team, keeps the cheapest complete order in `best`
+/// cost = sum of the distances between teammates
+fn search_teams(
+    bases: &[Hex],
+    team_size: usize,
+    order: &mut Vec<usize>,
+    used: &mut Vec<bool>,
+    cost: u32,
+    best: &mut Option<(u32, Vec<usize>)>,
+) {
+    // Already worse than the best solution
+    if best.as_ref().is_some_and(|(best_cost, _)| cost >= *best_cost) {
+        return;
+    }
+    if order.len() == bases.len() {
+        *best = Some((cost, order.clone()));
+        return;
+    }
+
+    // Teammates already placed in the team being filled
+    let team_start = order.len() / team_size * team_size;
+    let teammates: Vec<usize> = order[team_start..].to_vec();
+    // Increasing indices inside a team: each team is tried only once
+    let first = teammates.last().map_or(0, |&last| last + 1);
+
+    for i in first..bases.len() {
+        if used[i] {
+            continue;
+        }
+        let added: u32 = teammates.iter().map(|&t| bases[i].unsigned_distance_to(bases[t])).sum();
+        used[i] = true;
+        order.push(i);
+        search_teams(bases, team_size, order, used, cost + added, best);
+        order.pop();
+        used[i] = false;
+    }
+}
+
 impl Map {
     /// generates terrains until every player can get a base
-    pub fn new(width: u8, height: u8, nb_players: u8) -> Result<Self, String> {
+    pub fn new(width: u8, height: u8, nb_players: u8, team_size: u8) -> Result<Self, String> {
         for _ in 0..MAX_MAP_GENERATIONS {
             let mut map = Self::generate_terrain(width, height);
-            if let Some(bases) = Self::place_bases(&map.get_base_candidates(), nb_players as usize) {
+            if let Some(mut bases) = Self::place_bases(&map.get_base_candidates(), nb_players as usize) {
+                assign_teams(&mut bases, team_size);
                 map.bases = bases;
+
+                let resources = map.place_resources(nb_players, team_size);
+                map.resources = resources;
+
                 return Ok(map);
             }
         }
@@ -98,6 +153,7 @@ impl Map {
             width,
             height,
             bases: Vec::new(),
+            resources: Vec::new(),
         };
 
         // Setup desert parts
@@ -183,6 +239,62 @@ impl Map {
         far_enough.then_some(bases)
     }
 
+    fn place_resources(&self, nb_players: u8, team_size: u8) -> Vec<Hex> {
+        let mut res = Vec::new();
+
+        // Get team bases: center of each team (bases are ordered by team)
+        let team_bases: Vec<Hex> = self
+            .bases
+            .chunks(team_size as usize)
+            .map(|team| Hex::round((team.iter().map(|base| base.as_vec2()).sum::<Vec2>() / team.len() as f32).to_array()))
+            .collect();
+
+        // Get resources candidates
+        for (i, team_base1) in team_bases.iter().enumerate() {
+            for (j, team_base2) in team_bases.iter().enumerate() {
+                // Skip same starting bases, and pairs already done (j-i = i-j)
+                if j <= i {
+                    continue;
+                }
+
+                // Get middle point
+                let pos_1 = team_base1.as_vec2();
+                let pos_2 = team_base2.as_vec2();
+                let middle = Hex::round(((pos_1 + pos_2) / 2.0).to_array());
+                res.push(self.nearest_non_water(middle));
+            }
+        }
+
+        // Choose the number of resources to keep
+        let nb_teams = nb_players / team_size;
+        let nb_resources = rand::random_range(nb_teams-1..nb_teams+2);
+
+        // Delete some candidates
+        while res.len() > nb_resources as usize {
+            let index = rand::random_range(0..res.len());
+            res.remove(index);
+        }
+
+        res
+    }
+
+    /// `cell` if it is not Water, else the closest cell that is not Water
+    fn nearest_non_water(&self, cell: Hex) -> Hex {
+        let is_water = self
+            .get_cell(cell)
+            .is_some_and(|c| c.get_terrain() == &CellTerrain::Water);
+        if !is_water {
+            return cell;
+        }
+
+        self.cells
+            .iter()
+            .filter(|(_, c)| c.get_terrain() != &CellTerrain::Water)
+            .map(|(pos, _)| *pos)
+            .min_by_key(|pos| pos.unsigned_distance_to(cell))
+            .unwrap_or(cell)
+    }
+
     // Helpers
     pub fn neighbours(&self, hex: Hex) -> impl Iterator<Item = Hex> + '_ {
         hex.all_neighbors()
@@ -231,6 +343,7 @@ impl Map {
                 .filter(|base| explored.contains(base))
                 .copied()
                 .collect(),
+            resources: self.resources.clone(),
             width: self.width,
             height: self.height,
         }

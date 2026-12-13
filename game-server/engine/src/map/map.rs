@@ -5,7 +5,7 @@ use rand::seq::{IndexedRandom, IteratorRandom};
 use std::collections::{HashMap, HashSet};
 
 use super::coords::hex_at_grid;
-use crate::constants::{MIN_BASE_DISTANCE, MAX_MAP_GENERATIONS, RATIO_TERRAIN};
+use crate::constants::{MIN_BASE_DISTANCE, MAX_MAP_GENERATIONS, RATIO_TERRAIN, MANDATORY_AIR_PER_PLAYER};
 use game_protocol::{Cell, CellKind, CellTerrain};
 
 #[derive(Resource, Debug, Clone)]
@@ -119,9 +119,15 @@ fn search_teams(
 
 impl Map {
     /// generates terrains until every player can get a base
-    pub fn new(width: u8, height: u8, nb_players: u8, team_size: u8) -> Result<Self, String> {
+    pub fn new(nb_players: u8, team_size: u8) -> Result<Self, String> {
+        let mandatory_air = nb_players * MANDATORY_AIR_PER_PLAYER;
+        let size = {
+            let s = mandatory_air.isqrt();
+            (if s * s == mandatory_air { s } else { s + 1 }) as u8
+        };
+
         for _ in 0..MAX_MAP_GENERATIONS {
-            let mut map = Self::generate_terrain(width, height);
+            let mut map = Self::generate_terrain(size, size);
             if let Some(mut bases) = Self::place_bases(&map.get_base_candidates(), nb_players as usize) {
                 assign_teams(&mut bases, team_size);
                 map.bases = bases;

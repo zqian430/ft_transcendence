@@ -1,10 +1,11 @@
 use std::time::Duration;
 
 // Map creation
+pub const EASY_MODE: bool = false;
 pub const RATIO_TERRAIN: [f32; 5] = [0.3, 0.2, 1.0, 0.3, 0.2];
 pub const MIN_BASE_DISTANCE: u8 = 25;
 pub const MAX_MAP_GENERATIONS: usize = 20;
-pub const MANDATORY_AIR_PER_PLAYER: u8 = 100;
+pub const MANDATORY_AIR_PER_PLAYER: u16 = 500;
 
 // Map usage
 /// number of cells seen around a base at the start of the game

@@ -13,15 +13,19 @@ L=${SSL_CITY:-Lyon}
 O=${SSL_ORGANIZATION:-42}
 OU=${SSL_ORG_UNIT:-ft_transcendence}
 
-if [ ! -f "$CERT_FILE" ]; then
-    echo "-> Génération du certificat SSL auto-signé pour : $DOMAIN"
+# Renew the certificate when it expires within 30 days (in seconds)
+RENEW_BEFORE=2592000
+
+if [ ! -f "$CERT_FILE" ] \
+    || ! openssl x509 -checkend "$RENEW_BEFORE" -noout -in "$CERT_FILE" > /dev/null; then
+    echo "-> Generating a self-signed SSL certificate for: $DOMAIN"
     openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
         -keyout "$KEY_FILE" \
         -out "$CERT_FILE" \
         -subj "/C=$C/ST=$ST/L=$L/O=$O/OU=$OU/CN=$DOMAIN"
     chmod 600 "$KEY_FILE"
     chmod 644 "$CERT_FILE"
-    echo "-> Certificat et clé générés dans $SSL_DIR."
+    echo "-> Certificate and key generated in $SSL_DIR."
 else
-    echo "-> Certificat SSL existant détecté, étape ignorée."
+    echo "-> Valid SSL certificate found, skipping generation."
 fi

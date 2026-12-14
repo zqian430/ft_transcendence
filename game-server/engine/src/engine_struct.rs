@@ -4,7 +4,7 @@ use bevy_ecs::prelude::Resource;
 
 use crate::card::CardDatabase;
 use crate::player::PlayerId;
-use game_protocol::{GameEvent, GameMsg};
+use game_protocol::{GameEvent, GameMsg, SpecialGameEventKind};
 
 /// a command sent by a player
 #[derive(Debug, Clone)]
@@ -19,6 +19,10 @@ pub enum EventTarget {
     Player(PlayerId),
     All,
 }
+
+/// event annoncé aux joueurs, exécuté à l'Instant donné
+#[derive(Resource, Default)]
+pub struct ScheduledEvent(pub Option<(SpecialGameEventKind, Instant)>);
 
 /// an event produced by the engine during a tick
 #[derive(Debug, Clone)]

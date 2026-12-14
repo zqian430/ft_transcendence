@@ -24,19 +24,28 @@ pub enum MatchmakingEvent {
 }
 
 // Game
-/// what a player knows about another player
-#[derive(Serialize, Debug, Clone)]
-pub struct PlayerState {
-    pub name: String,
-    pub element: Option<Element>,
-}
-
 #[derive(Serialize, Debug, Clone)]
 #[serde(tag = "type", content = "payload")]
 pub enum SpecialGameEvent {
     RobberGoblin,
     PicoloDeleteCard(u8),
     ElixirBoost(u8),
+}
+
+/// which special event is coming, without its datas (computed when it happens)
+#[derive(Serialize, Debug, Clone, Copy)]
+#[serde(tag = "type", content = "payload")]
+pub enum SpecialGameEventKind {
+    RobberGoblin,
+    PicoloDeleteCard,
+    ElixirBoost,
+}
+
+/// what a player knows about another player
+#[derive(Serialize, Debug, Clone)]
+pub struct PlayerState {
+    pub name: String,
+    pub element: Option<Element>,
 }
 
 #[derive(Serialize, Debug, Clone)]
@@ -94,5 +103,10 @@ pub enum GameEvent {
     },
 
     // Special events
-    SpecialGameEvent(SpecialGameEvent)
+    SpecialGameEvent(SpecialGameEvent),
+    /// a special event will happen in `in_secs` seconds
+    SpecialGameEventIncoming {
+        event: SpecialGameEventKind,
+        in_secs: u8,
+    },
 }

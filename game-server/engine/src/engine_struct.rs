@@ -1,10 +1,10 @@
 
-use std::{sync::Arc, time::Instant};
+use std::{sync::Arc, time::{Instant, Duration}};
 use bevy_ecs::prelude::Resource;
 
 use crate::card::CardDatabase;
 use crate::player::PlayerId;
-use game_protocol::{GameEvent, GameMsg};
+use game_protocol::{GameEvent, GameMsg, SpecialGameEventKind};
 
 /// a command sent by a player
 #[derive(Debug, Clone)]
@@ -19,6 +19,10 @@ pub enum EventTarget {
     Player(PlayerId),
     All,
 }
+
+/// event annoncé aux joueurs, exécuté à l'Instant donné
+#[derive(Resource, Default)]
+pub struct ScheduledEvent(pub Option<(SpecialGameEventKind, Instant)>);
 
 /// an event produced by the engine during a tick
 #[derive(Debug, Clone)]
@@ -53,6 +57,10 @@ pub struct LastHandRefresh(pub Instant);
 /// when the event was last checked
 #[derive(Resource)]
 pub struct LastEventCheck(pub Instant);
+
+/// délai aléatoire ajouté au prochain check d'event
+#[derive(Resource)]
+pub struct EventNoise(pub Duration);
 
 /// moment où la partie a commencé
 #[derive(Resource)]

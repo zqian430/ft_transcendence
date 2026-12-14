@@ -11,14 +11,15 @@ use crate::commands;
 use crate::constants::{
     ELIXIR_REGEN_AMOUNT, ELIXIR_REGEN_INTERVAL, MAX_ELIXIR, STARTING_ELIXIR,
     HAND_REGEN_INTERVAL, START_GAME_EVENTS_AT, CHECK_EVENT_INTERVAL, EVENT_PROBA,
-    ELIXIR_BOOST_COEFF, BASE_VISION_RADIUS
+    BASE_VISION_RADIUS, ELIXIR_BOOST_COEFF,
+    EVENT_PREVENT_NOISE_SECS, EVENT_WARNING_DELAY
 };
 use crate::deployed::Occupancy;
 use crate::map::Map;
 use crate::player::{Names, Player, PlayerId, PlayerNames, Players, Team};
 use crate::engine_struct::*;
 use crate::vision;
-use game_protocol::{Error, GameEvent, GameMsg};
+use game_protocol::{Error, GameEvent, GameMsg, SpecialGameEventKind};
 use crate::events::{event_robber_goblin, event_picolo_delete_card, event_elixir_boost};
 
 pub struct Engine {
@@ -30,6 +31,10 @@ fn after(delay: Duration) -> impl FnMut(Res<GameStart>) -> bool + Clone {
     move |start: Res<GameStart>| start.0.elapsed() >= delay
 }
 
+fn random_event_noise() -> Duration {
+    Duration::from_secs(rand::random_range(0..=EVENT_PREVENT_NOISE_SECS as u64))
+}
+
 fn init_world(cards: Arc<CardDatabase>) -> World {
     let mut world = World::new();
     world.init_resource::<Tick>();
@@ -38,10 +43,12 @@ fn init_world(cards: Arc<CardDatabase>) -> World {
     world.init_resource::<PendingEvents>();
     world.init_resource::<PendingSnapshots>();
     world.insert_resource(GameStart(Instant::now()));
+    world.insert_resource(ScheduledEvent(None));
     world.init_resource::<ElixirBoostEnd>();
     world.insert_resource(LastElixirRegen(Instant::now()));
     world.insert_resource(LastHandRefresh(Instant::now()));
     world.insert_resource(LastEventCheck(Instant::now() + START_GAME_EVENTS_AT - CHECK_EVENT_INTERVAL));
+    world.insert_resource(EventNoise(random_event_noise()));
     world.init_resource::<Occupancy>();
 
     world
@@ -359,7 +366,9 @@ fn apply_commands(
 /// check game events every CHECK_EVENT_INTERVAL
 fn handle_events(
     mut events: ResMut<PendingEvents>,
+    mut scheduled: ResMut<ScheduledEvent>,
     mut last_check: ResMut<LastEventCheck>,
+    mut noise: ResMut<EventNoise>,
     mut players: Query<&mut Player>,
     cards: Res<Cards>,
     map: Res<Map>,
@@ -369,24 +378,47 @@ fn handle_events(
     mut boost_end: ResMut<ElixirBoostEnd>,
 ) {
     let current_time = Instant::now();
-    while current_time.duration_since(last_check.0) >= CHECK_EVENT_INTERVAL {
-        last_check.0 += CHECK_EVENT_INTERVAL;
-
-        // Check to start event or not
-        let proba = rand::random_range(0.0..=1.0);
-        if proba <= EVENT_PROBA {
-            // Get new event
-            let new_events: Vec<(EventTarget, GameEvent)> = match rand::random_range(0..3) {
-                p if p < 1 => event_robber_goblin(&cards.0, &map, &mut occupancy, &mut ecs_commands),
-                p if p < 2 => event_picolo_delete_card(&mut players),
-                _ => event_elixir_boost(game_start.0.elapsed(), &mut boost_end),
+    // Execute events after preventing all players
+    if let Some((kind, at)) = scheduled.0 {
+        if current_time >= at {
+            scheduled.0 = None;
+            let new_events = match kind {
+                SpecialGameEventKind::RobberGoblin => event_robber_goblin(&cards.0, &map, &mut occupancy, &mut ecs_commands),
+                SpecialGameEventKind::PicoloDeleteCard => event_picolo_delete_card(&mut players),
+                SpecialGameEventKind::ElixirBoost => event_elixir_boost(game_start.0.elapsed(), &mut boost_end),
             };
-
-            // Broadcast new event
-            for (target, event) in new_events.into_iter() {
+            for (target, event) in new_events {
                 events.0.push(OutgoingEvent { target, event });
             }
         }
+    }
+
+    // Detect new events
+    while current_time.duration_since(last_check.0) >= CHECK_EVENT_INTERVAL + noise.0 {
+        last_check.0 += CHECK_EVENT_INTERVAL;
+        noise.0 = random_event_noise();
+
+        // Skip if event already planned or invalid proba
+        let proba = rand::random_range(0.0..=1.0);
+        if scheduled.0.is_some() || proba > EVENT_PROBA {
+            continue;
+        }
+
+        let kind = match rand::random_range(0..3) {
+            0 => SpecialGameEventKind::RobberGoblin,
+            1 => SpecialGameEventKind::PicoloDeleteCard,
+            _ => SpecialGameEventKind::ElixirBoost,
+        };
+        scheduled.0 = Some((kind, current_time + EVENT_WARNING_DELAY));
+
+        // Prevent players
+        events.0.push(OutgoingEvent {
+            target: EventTarget::All,
+            event: GameEvent::SpecialGameEventIncoming {
+                event: kind,
+                in_secs: EVENT_WARNING_DELAY.as_secs() as u8,
+            },
+        });
     }
 }
 

@@ -45,9 +45,12 @@ services:
     container_name: game-server
     environment:
       - GAME_SERVER_PORT=${GAME_SERVER_PORT}
+      - ADMIN_SERVER_URL=http://${ADMIN_SERVER_HOST}:${ADMIN_SERVER_PORT}
       - JWT_PUBLIC_KEY_FILE=/run/secrets/jwt_public_key
+      - INTERNAL_API_SECRET_FILE=/run/secrets/internal_api_secret
     secrets:
       - jwt_public_key
+      - internal_api_secret
     depends_on:
       admin-server:
         condition: service_healthy
@@ -81,10 +84,12 @@ services:
       - GOOGLE_REDIRECT_URI=${GOOGLE_REDIRECT_URI}
       - GOOGLE_CLIENT_SECRET_FILE=/run/secrets/google_client_secret
       - JWT_PRIVATE_KEY_FILE=/run/secrets/jwt_private_key
+      - INTERNAL_API_SECRET_FILE=/run/secrets/internal_api_secret
     secrets:
       - db_password
       - google_client_secret
       - jwt_private_key
+      - internal_api_secret
     depends_on:
       database:
         condition: service_healthy
@@ -137,6 +142,8 @@ secrets:
     file: ./secrets/jwt_private.pem
   jwt_public_key:
     file: ./secrets/jwt_public.pem
+  internal_api_secret:
+    file: ./secrets/internal_api_secret.txt
 
 volumes:
   postgres_data:

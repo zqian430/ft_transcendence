@@ -1,6 +1,7 @@
 mod auth;
 mod db;
 mod game_token;
+mod internal;
 mod oauth;
 mod password;
 mod session;
@@ -36,6 +37,10 @@ async fn main() {
     LazyLock::force(&game_token::SIGNING_KEY);
     tracing::info!("game token signing key loaded");
 
+    // same for the internal secret shared with game-server
+    LazyLock::force(&internal::SECRET);
+    tracing::info!("internal api secret loaded");
+
     // background task: every hour, remove expired sessions from the database
     let cleanup_pool = pool.clone();
     tokio::spawn(async move {
@@ -60,6 +65,7 @@ async fn main() {
         .route("/api/auth/game-token", get(game_token::create))
         .route("/api/auth/google", get(oauth::start))
         .route("/api/auth/google/callback", get(oauth::callback))
+        .merge(internal::router())
         .with_state(pool);
 
     let addr = format!("0.0.0.0:{}", port);

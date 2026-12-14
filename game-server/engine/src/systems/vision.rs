@@ -6,7 +6,7 @@ use bevy_ecs::prelude::*;
 use hexx::Hex;
 
 use crate::constants::UNIT_VISION_RADIUS;
-use crate::deployed::{Owner, Position};
+use crate::cards::{Owner, Position};
 use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
 use crate::map::Map;
 use crate::player::{Player, PlayerId, Team};

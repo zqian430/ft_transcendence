@@ -9,10 +9,9 @@ use game_protocol::{GameEvent, SpecialGameEventKind, SpecialGameEvent};
 
 use super::clock::GameClock;
 use super::elixir::ElixirBoostEnd;
-use crate::card::{CardDatabase, Cards};
+use crate::cards::{CardDatabase, Cards, Occupancy, Position};
 use crate::constants::{CHECK_EVENT_INTERVAL, EVENT_PREVENT_NOISE_SECS, EVENT_PROBA, EVENT_WARNING_DELAY};
 use crate::constants::{HAND_SIZE, ELIXIR_BOOST_DURATION, GAME_DURATION};
-use crate::deployed::{Occupancy, Position};
 use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
 use crate::map::Map;
 use crate::player::Player;
@@ -113,7 +112,7 @@ pub fn event_robber_goblin(
         .and_then(|id| cards.get_card(id).map(|c| (id, c)))
     {
         Some((card_id, card_datas)) => {
-            occupancy.deploy(commands, map, None, card_id, &card_datas.card_type, center);
+            occupancy.deploy(commands, map, None, card_id, card_datas, center);
         }
         None => warn!("robber goblin event: card {ROBBER_GOBLIN_CARD:?} not found"),
     }

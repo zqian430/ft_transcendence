@@ -1,9 +1,8 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use crate::card::boost_card;
 use crate::constants::HAND_SIZE;
-use crate::card::{Card, CardRarity};
+use super::card::{Card, CardRarity, boost_card};
 
 #[derive(Debug, Clone)]
 pub struct Deck {
@@ -74,10 +73,7 @@ impl Deck {
     /// card of the deck with the stats of its current level
     pub fn boosted_card(&self, card_name: &str) -> Option<Card> {
         let base_card = self.all_cards.iter().find(|c| c.name == card_name)?;
-        Some(Card {
-            card_type: boost_card(&base_card.card_type, self.get_card_level(card_name)),
-            ..base_card.clone()
-        })
+        Some(boost_card(base_card, self.get_card_level(card_name)))
     }
 
     pub fn cycle(&mut self, card_name: String) {
@@ -97,7 +93,7 @@ impl Deck {
             possible_new_cards.retain(|card| card.name != new_card.name);
 
             // Add new card to hand, with it's level stats
-            new_card.card_type = boost_card(&new_card.card_type, self.get_card_level(&new_card.name));
+            new_card = boost_card(&new_card, self.get_card_level(&new_card.name));
             new_cards.push(new_card);
         }
 

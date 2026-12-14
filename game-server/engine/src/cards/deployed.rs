@@ -3,7 +3,7 @@ use std::collections::{HashMap, VecDeque};
 use bevy_ecs::prelude::*;
 use hexx::{Hex, Vec2};
 
-use crate::card::{CardId, CardType};
+use super::card::{Card, CardEffect, CardId, CardType};
 use crate::map::Map;
 use crate::map::coords::{hex_norm, hex_to_world, world_to_hex};
 use crate::player::PlayerId;
@@ -62,10 +62,18 @@ pub struct CardRef(pub CardId);
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Health(pub u32);
 
+/// reach of a unit or building, copied from its card (`range` and `radius` of the specs)
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Attack {
-    pub damage: u32,
+pub struct Reach {
     pub range: u8,
+    pub radius: u8,
+}
+
+/// effects of the card on its team and on the opponents (`team_effects` / `opps_effects`)
+#[derive(Component, Debug, Clone)]
+pub struct Effects {
+    pub team: CardEffect,
+    pub opps: CardEffect,
 }
 
 /// marker + movement speed of a unit
@@ -82,9 +90,11 @@ pub struct MovePath {
     pub goal: Vec2,
 }
 
-/// marker of a building
+/// marker of a building, with the `speed` of its card
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Building;
+pub struct Building {
+    pub speed: u8,
+}
 
 /// deployed entities on each hex
 #[derive(Resource, Debug, Default)]
@@ -100,42 +110,33 @@ impl Occupancy {
         self.at(hex).is_empty()
     }
 
-    // Place the entity of a card at `pos`
+    /// spawn the entity of `card` at `pos`, owned by `owner` (None = neutral, ex: game events).
+    /// returns None for spells (never deployed) and positions outside the map
     pub fn deploy(
         &mut self,
         commands: &mut Commands,
         map: &Map,
         owner: Option<PlayerId>,
         card_id: CardId,
-        card_type: &CardType,
+        card: &Card,
         pos: Position,
     ) -> Option<Entity> {
         if !map.contains(pos.hex) {
             return None;
         }
 
-        let base = (pos, CardRef(card_id));
-        let entity = match *card_type {
+        let base = (
+            pos,
+            CardRef(card_id),
+            Effects { team: card.team_effects.clone(), opps: card.opps_effects.clone() },
+        );
+        let entity = match card.card_type {
             CardType::Spell { .. } => return None,
-            CardType::Unit {
-                health,
-                damage,
-                range,
-                speed,
-            } => commands
-                .spawn((
-                    base,
-                    Health(health),
-                    Attack { damage, range },
-                    Unit { speed },
-                ))
+            CardType::Unit { health, range, radius, speed } => commands
+                .spawn((base, Health(health), Reach { range, radius }, Unit { speed }))
                 .id(),
-            CardType::Building {
-                health,
-                damage,
-                range,
-            } => commands
-                .spawn((base, Health(health), Attack { damage, range }, Building))
+            CardType::Building { health, range, radius, speed } => commands
+                .spawn((base, Health(health), Reach { range, radius }, Building { speed }))
                 .id(),
         };
 

@@ -1,13 +1,26 @@
 //! cards definitions
 
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
 use crate::constants::{
     DAMAGE_BONUS_PER_LEVEL, HEALTH_BONUS_PER_LEVEL, RANGE_BONUS_PER_LEVEL, RARITY_COMMON,
     RARITY_EPIC, RARITY_LEGENDARY, RARITY_RARE, SPEED_BONUS_PER_LEVEL,
 };
-pub use game_protocol::CardType;
-use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use super::default::{un};
 
+/// stats of what a card deploys, in the protocol for the CardUpgraded event
+pub use game_protocol::CardType;
+
+#[derive(Deserialize, Serialize, Debug, Clone, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct CardEffect {
+    damage: u32,
+    protection: u32,
+    health: u32,
+    #[serde(default = "un")]
+    speed: u32,
+}
 
 fn stat_multiplier(bonus_per_level: f64, level: u8) -> f64 {
     (1.0 + bonus_per_level).powi(level as i32 - 1)
@@ -22,38 +35,34 @@ fn get_boosted_u8(value: u8, bonus_per_level: f64, level: u8) -> u8 {
     (value as f64 * stat_multiplier(bonus_per_level, level)).round() as u8
 }
 
-pub fn boost_card(card_type: &CardType, level: u8) -> CardType {
+fn boost_card_type(card_type: &CardType, level: u8) -> CardType {
     match *card_type {
-        CardType::Spell {
-            damage,
-            radius,
-            range,
-        } => CardType::Spell {
-            damage: get_boosted_u32(damage, DAMAGE_BONUS_PER_LEVEL, level),
+        CardType::Spell { radius, range } => CardType::Spell {
             radius,
             range: get_boosted_u8(range, RANGE_BONUS_PER_LEVEL, level),
         },
-        CardType::Unit {
-            health,
-            damage,
-            range,
-            speed,
-        } => CardType::Unit {
+        CardType::Unit { health, range, radius, speed } => CardType::Unit {
             health: get_boosted_u32(health, HEALTH_BONUS_PER_LEVEL, level),
-            damage: get_boosted_u32(damage, DAMAGE_BONUS_PER_LEVEL, level),
             range: get_boosted_u8(range, RANGE_BONUS_PER_LEVEL, level),
+            radius,
             speed: get_boosted_u8(speed, SPEED_BONUS_PER_LEVEL, level),
         },
-        CardType::Building {
-            health,
-            damage,
-            range,
-        } => CardType::Building {
+        CardType::Building { health, range, radius, speed } => CardType::Building {
             health: get_boosted_u32(health, HEALTH_BONUS_PER_LEVEL, level),
-            damage: get_boosted_u32(damage, DAMAGE_BONUS_PER_LEVEL, level),
             range: get_boosted_u8(range, RANGE_BONUS_PER_LEVEL, level),
+            radius,
+            speed,
         },
     }
+}
+
+/// `card` with the stats of `level`: health, range and unit speed from its type,
+/// damage from its effects on the opponents
+pub fn boost_card(card: &Card, level: u8) -> Card {
+    let mut boosted = card.clone();
+    boosted.card_type = boost_card_type(&card.card_type, level);
+    boosted.opps_effects.damage = get_boosted_u32(card.opps_effects.damage, DAMAGE_BONUS_PER_LEVEL, level);
+    boosted
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq)]
@@ -83,6 +92,11 @@ pub struct Card {
     pub cost: u32,
     pub card_type: CardType,
     pub rarity: CardRarity,
+
+    #[serde(default)]
+    pub team_effects: CardEffect,
+    #[serde(default)]
+    pub opps_effects: CardEffect,
 }
 
 /// index of a card in the CardDatabase

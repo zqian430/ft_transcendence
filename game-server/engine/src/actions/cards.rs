@@ -5,8 +5,7 @@ use hexx::{Hex, Vec2};
 
 use super::utils::get_player_name;
 use super::{ActionContext, Responses};
-use crate::card::CardType;
-use crate::deployed::{MovePath, Position};
+use crate::cards::{MovePath, Position, CardType};
 use crate::exchange::EventTarget;
 use crate::errors::Error;
 use crate::map::{Map, move_cost};
@@ -66,7 +65,7 @@ pub fn play_card(
                 map,
                 Some(player),
                 card_id,
-                &card_datas.card_type,
+                &card_datas,
                 position,
             );
             if let (Some(entity), Some(route)) = (entity, route) {

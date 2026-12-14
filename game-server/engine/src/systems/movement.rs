@@ -3,7 +3,7 @@
 use bevy_ecs::prelude::*;
 
 use crate::constants::UNIT_SPEED_SCALE;
-use crate::deployed::{MovePath, Occupancy, Position, Unit};
+use crate::cards::{MovePath, Occupancy, Position, Unit};
 use super::clock::GameClock;
 use crate::map::{Map, move_cost};
 use crate::map::coords::hex_to_world;

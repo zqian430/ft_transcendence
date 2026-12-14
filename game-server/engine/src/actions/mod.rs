@@ -4,8 +4,7 @@ use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
 use game_protocol::GameEvent;
 
-use crate::card::Cards;
-use crate::deployed::Occupancy;
+use crate::cards::{Cards, Occupancy};
 use crate::exchange::EventTarget;
 use crate::map::Map;
 use crate::player::Names;

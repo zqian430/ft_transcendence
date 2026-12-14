@@ -5,13 +5,12 @@ use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor};
 use hexx::Hex;
 
 use crate::actions;
-use crate::card::{Card, CardDatabase, Cards};
+use crate::cards::{Card, CardDatabase, Cards, Deck, Occupancy};
 use crate::constants::{
     BASE_VISION_RADIUS, CHECK_EVENT_INTERVAL, ELIXIR_REGEN_INTERVAL, HAND_REGEN_INTERVAL, START_GAME_EVENTS_AT,
     STARTING_ELIXIR,
 };
-use crate::deck::Deck;
-use crate::deployed::Occupancy;
+
 use crate::exchange::{EventTarget, GameCommand, OutgoingEvent, PendingCommands, PendingEvents, PendingSnapshots};
 use crate::map::Map;
 use crate::player::{Names, Player, PlayerId, PlayerNames, PlayerStats, Players, Team};

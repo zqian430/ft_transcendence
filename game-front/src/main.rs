@@ -12,6 +12,8 @@ use state::intro::AirChief;
 use state::intro::keyboard_input;
 use ui::connection_screen::connection_ui;
 use ui::intro_screen::intro_ui;
+use ui::intro_screen::spawn_rect_transition;
+use ui::intro_screen::tick_rect_transition;
 
 fn main() {
     App::new()
@@ -32,9 +34,10 @@ fn main() {
         )
         .init_state::<AppState>()
         .add_systems(Startup, perspective_setup)
-        .add_systems(OnEnter(AppState::Intro), intro_ui)
+        .add_systems(OnEnter(AppState::Intro), (intro_ui, spawn_rect_transition))
         .add_systems(OnExit(AppState::Intro), despawn_intro_ui)
         .add_systems(Update, keyboard_input.run_if(in_state(AppState::Intro)))
+        .add_systems(Update, tick_rect_transition)
         .add_systems(OnEnter(AppState::Connection), connection_ui)
         .run();
 }

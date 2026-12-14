@@ -1,4 +1,3 @@
-# Prebuilt static binary: the -gnu build needs GLIBC 2.39 (Ubuntu 22.04 ships 2.35)
 TRUNK_VERSION := v0.22.2
 TRUNK_TRIPLE  := x86_64-unknown-linux-musl
 TRUNK_TARBALL := trunk-$(TRUNK_TRIPLE).tar.gz

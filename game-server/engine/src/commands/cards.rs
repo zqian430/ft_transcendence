@@ -1,11 +1,12 @@
 use bevy_ecs::prelude::Commands;
-use game_protocol::{Error, GameEvent};
+use game_protocol::GameEvent;
 use hexx::Vec2;
 
 use super::Responses;
 use super::utils::get_player_name;
 use crate::card::{CardDatabase, CardType};
 use crate::deployed::{Occupancy, Position};
+use crate::errors::Error;
 use crate::map::Map;
 use crate::{EventTarget, Player, PlayerId, PlayerNames};
 

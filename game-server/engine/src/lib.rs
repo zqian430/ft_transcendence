@@ -16,6 +16,7 @@ pub use deployed::Occupancy;
 
 pub mod commands;
 pub mod constants;
+pub mod errors;
 pub mod map;
 pub mod vision;
 

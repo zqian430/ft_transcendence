@@ -1,8 +1,8 @@
 use crate::utils::Element;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 // Deck
-#[derive(Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug)]
 #[serde(tag = "type", content = "payload", deny_unknown_fields)]
 pub enum DeckMsg {
     AddCard { name: String },
@@ -12,7 +12,7 @@ pub enum DeckMsg {
 }
 
 // Chat
-#[derive(Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug)]
 #[serde(tag = "type", content = "payload", deny_unknown_fields)]
 pub enum ChatMsg {
     Global { text: String },
@@ -20,23 +20,13 @@ pub enum ChatMsg {
 }
 
 // Matchmaking
-#[derive(Deserialize, Debug, Clone, Copy)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
 pub enum TeamMode {
     Solo,
     Duo,
 }
 
-impl TeamMode {
-    /// number of players in each team
-    pub fn team_size(self) -> usize {
-        match self {
-            TeamMode::Solo => 1,
-            TeamMode::Duo => 2,
-        }
-    }
-}
-
-#[derive(Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug)]
 #[serde(tag = "type", content = "payload", deny_unknown_fields)]
 pub enum MatchmakingMsg {
     JoinQueue { team_mode: TeamMode },
@@ -44,7 +34,7 @@ pub enum MatchmakingMsg {
 }
 
 // Game
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "type", content = "payload", deny_unknown_fields)]
 pub enum GameMsg {
     // Basic commands

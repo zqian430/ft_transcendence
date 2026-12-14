@@ -5,6 +5,14 @@ use tracing::info;
 
 use crate::lobby::{InGame, Players, UserId};
 
+/// number of players in each team
+fn team_size(team_mode: TeamMode) -> usize {
+    match team_mode {
+        TeamMode::Solo => 1,
+        TeamMode::Duo => 2,
+    }
+}
+
 /// returned to the lobby when enough players were found to start a game
 pub struct MatchInfo {
     pub team_mode: TeamMode,
@@ -80,7 +88,7 @@ impl Matchmaking {
 
     /// takes the first players of the queue if there are enough to fill two teams
     fn get_match(&mut self, team_mode: TeamMode) -> Option<MatchInfo> {
-        let team_size = team_mode.team_size();
+        let team_size = team_size(team_mode);
         let queue = self.queue_mut(team_mode);
 
         if queue.len() < team_size * 2 {

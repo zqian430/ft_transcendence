@@ -123,3 +123,7 @@ impl CardDatabase {
         &self.cards
     }
 }
+
+/// cards shared by every game
+#[derive(bevy_ecs::prelude::Resource)]
+pub struct Cards(pub std::sync::Arc<CardDatabase>);

@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use crate::card::boost_card;
 use crate::constants::HAND_SIZE;
-use crate::{Card, CardRarity};
+use crate::card::{Card, CardRarity};
 
 #[derive(Debug, Clone)]
 pub struct Deck {

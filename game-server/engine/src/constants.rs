@@ -13,6 +13,10 @@ pub const BASE_VISION_RADIUS: u32 = 2;
 /// number of cells seen around a deployed unit or building
 pub const UNIT_VISION_RADIUS: u32 = 1;
 
+// Movement
+/// world units (hex radius) crossed per second by a unit of speed 1 on a cell of move cost 1
+pub const UNIT_SPEED_SCALE: f32 = 1.0;
+
 // Cards
 /// number of playable cards: the first ones of the deck
 pub const HAND_SIZE: usize = 5;

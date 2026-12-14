@@ -1,5 +1,6 @@
 use super::utils::{get_names_from_ids, get_player_name};
-use crate::{Player, PlayerId, PlayerNames, map::Map};
+use crate::map::Map;
+use crate::player::{Player, PlayerId, PlayerNames};
 use game_protocol::{GameEvent, PlayerState};
 
 /// everything this player must know about the game.

@@ -38,7 +38,6 @@ pub struct Map {
     /// Hex: hexagon corridinates
     pub cells: Vec<(Hex, Cell)>,
     pub bases: Vec<Hex>,
-    /// every resource point, even the unexplored ones (TODO: filter by vision like the bases)
     pub resources: Vec<Hex>,
     pub width: u8,
     pub height: u8,

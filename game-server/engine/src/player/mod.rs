@@ -4,7 +4,7 @@ pub use stats::{ModifierType, PlayerStats, StatModifier};
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use crate::Deck;
+use crate::deck::Deck;
 use bevy_ecs::prelude::{Component, Entity, Resource};
 use game_protocol::Element;
 use hexx::Hex;

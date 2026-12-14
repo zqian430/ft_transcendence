@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 use bevy_ecs::prelude::*;
 use hexx::{Hex, Vec2};
@@ -74,6 +74,14 @@ pub struct Unit {
     pub speed: u8,
 }
 
+/// remaining route of a moving unit: the first cell is the next one to reach,
+/// the unit stops at `goal` (world position inside the last cell)
+#[derive(Component, Debug, Clone, PartialEq)]
+pub struct MovePath {
+    pub cells: VecDeque<Hex>,
+    pub goal: Vec2,
+}
+
 /// marker of a building
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Building;
@@ -92,9 +100,7 @@ impl Occupancy {
         self.at(hex).is_empty()
     }
 
-    /// spawn the entity of a card at `pos`
-    /// `owner` is None for neutral entities (game events), they get no `Owner` component
-    /// returns None for spells (never deployed) and positions outside the map
+    // Place the entity of a card at `pos`
     pub fn deploy(
         &mut self,
         commands: &mut Commands,

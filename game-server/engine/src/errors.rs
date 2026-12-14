@@ -7,6 +7,9 @@ pub enum Error {
     PlayerAlreadyAlly(String),
     PlayerIsNotAlly(String),
     TargetIsSelf,
+
+    // Elements
+    ElementNotChose,
     ElementAlreadyChose,
 
     // Alliance
@@ -17,6 +20,7 @@ pub enum Error {
     UnknownCard(String),
     CardNotInHand(String),
     OutOfMap(f32, f32),
+    NoPath(f32, f32),
     NotEnoughElixir(u32, u32, String),
 
     // Card upgrade
@@ -36,6 +40,9 @@ impl fmt::Display for Error {
             Error::PlayerAlreadyAlly(name) => write!(f, "player {} is already an ally", name),
             Error::PlayerIsNotAlly(name) => write!(f, "player {} is not an ally", name),
             Error::TargetIsSelf => write!(f, "you cannot target yourself"),
+
+            // Elements
+            Error::ElementNotChose => write!(f, "element is not chose"),
             Error::ElementAlreadyChose => write!(f, "element is already chose"),
 
             // Alliance
@@ -50,6 +57,7 @@ impl fmt::Display for Error {
             Error::UnknownCard(name) => write!(f, "unknown card {}", name),
             Error::CardNotInHand(name) => write!(f, "card {} is not in your hand", name),
             Error::OutOfMap(x, y) => write!(f, "position ({}, {}) is outside the map", x, y),
+            Error::NoPath(x, y) => write!(f, "no path to the target ({}, {})", x, y),
             Error::NotEnoughElixir(p_elixir, c_elixir, c_name) => write!(f, "not enough elixir (has {} and '{}' card need {})", p_elixir, c_name, c_elixir),
 
             // Card upgrade

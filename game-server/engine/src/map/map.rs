@@ -5,7 +5,7 @@ use rand::seq::{IndexedRandom, IteratorRandom};
 use std::collections::{HashMap, HashSet};
 
 use super::coords::hex_at_grid;
-use crate::constants::{MIN_BASE_DISTANCE, MAX_MAP_GENERATIONS, RATIO_TERRAIN, MANDATORY_AIR_PER_PLAYER};
+use crate::constants::{MIN_BASE_DISTANCE, MAX_MAP_GENERATIONS, RATIO_TERRAIN, MANDATORY_AIR_PER_PLAYER, EASY_MODE};
 use game_protocol::{Cell, CellKind, CellTerrain};
 
 #[derive(Resource, Debug, Clone)]
@@ -120,7 +120,7 @@ fn search_teams(
 impl Map {
     /// generates terrains until every player can get a base
     pub fn new(nb_players: u8, team_size: u8) -> Result<Self, String> {
-        let mandatory_air = nb_players * MANDATORY_AIR_PER_PLAYER;
+        let mandatory_air = nb_players as u16 * MANDATORY_AIR_PER_PLAYER;
         let size = {
             let s = mandatory_air.isqrt();
             (if s * s == mandatory_air { s } else { s + 1 }) as u8
@@ -129,7 +129,9 @@ impl Map {
         for _ in 0..MAX_MAP_GENERATIONS {
             let mut map = Self::generate_terrain(size, size);
             if let Some(mut bases) = Self::place_bases(&map.get_base_candidates(), nb_players as usize) {
-                assign_teams(&mut bases, team_size);
+                if EASY_MODE {
+                    assign_teams(&mut bases, team_size);
+                }
                 map.bases = bases;
 
                 let resources = map.place_resources(nb_players, team_size);
@@ -221,21 +223,14 @@ impl Map {
             .collect()
     }
 
-    /// Farthest point sampling: the first base is random, each next one is the
-    /// candidate farthest from the bases already placed.
-    /// None if there are not enough candidates or if two bases are closer than MIN_BASE_DISTANCE
     fn place_bases(candidates: &[Hex], nb_players: usize) -> Option<Vec<Hex>> {
         if candidates.len() < nb_players {
             return None;
         }
-        let mut bases = vec![*candidates.choose(&mut rand::rng())?];
-        while bases.len() < nb_players {
-            let next = candidates
-                .iter()
-                .filter(|c| !bases.contains(c))
-                .max_by_key(|c| bases.iter().map(|b| c.unsigned_distance_to(*b)).min().unwrap_or(0))?;
-            bases.push(*next);
-        }
+        let bases: Vec<Hex> = candidates
+            .sample(&mut rand::rng(), nb_players)
+            .copied()
+            .collect();
 
         let far_enough = bases.iter().enumerate().all(|(i, a)| {
             bases[i + 1..]
@@ -245,7 +240,36 @@ impl Map {
         far_enough.then_some(bases)
     }
 
+    /// EASY_MODE: resources between the teams, else on random cells
     fn place_resources(&self, nb_players: u8, team_size: u8) -> Vec<Hex> {
+        // Choose the number of resources to keep
+        let nb_teams = nb_players / team_size;
+        let nb_resources = rand::random_range(nb_teams - 1..nb_teams + 2) as usize;
+
+        if EASY_MODE {
+            self.place_resources_between_teams(team_size, nb_resources)
+        } else {
+            self.place_resources_randomly(nb_resources)
+        }
+    }
+
+    /// `nb_resources` random cells, neither Water nor a base
+    fn place_resources_randomly(&self, nb_resources: usize) -> Vec<Hex> {
+        let candidates: Vec<Hex> = self
+            .cells
+            .iter()
+            .filter(|(pos, cell)| cell.get_terrain() != &CellTerrain::Water && !self.bases.contains(pos))
+            .map(|(pos, _)| *pos)
+            .collect();
+
+        candidates
+            .sample(&mut rand::rng(), nb_resources)
+            .copied()
+            .collect()
+    }
+
+    /// one resource in the middle of each pair of teams, then keep `nb_resources` of them
+    fn place_resources_between_teams(&self, team_size: u8, nb_resources: usize) -> Vec<Hex> {
         let mut res = Vec::new();
 
         // Get team bases: center of each team (bases are ordered by team)
@@ -271,12 +295,8 @@ impl Map {
             }
         }
 
-        // Choose the number of resources to keep
-        let nb_teams = nb_players / team_size;
-        let nb_resources = rand::random_range(nb_teams-1..nb_teams+2);
-
         // Delete some candidates
-        while res.len() > nb_resources as usize {
+        while res.len() > nb_resources {
             let index = rand::random_range(0..res.len());
             res.remove(index);
         }

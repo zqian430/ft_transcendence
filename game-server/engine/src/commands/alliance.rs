@@ -1,7 +1,8 @@
-use game_protocol::{Error, GameEvent};
+use game_protocol::GameEvent;
 
 use super::Responses;
 use super::utils::get_player_name;
+use crate::errors::Error;
 use crate::map::Map;
 use crate::vision::share_explored;
 use crate::{EventTarget, Player, PlayerId, PlayerNames};

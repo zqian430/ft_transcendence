@@ -18,8 +18,9 @@ use crate::deployed::Occupancy;
 use crate::map::Map;
 use crate::player::{Names, Player, PlayerId, PlayerNames, Players, Team};
 use crate::engine_struct::*;
+use crate::errors::Error;
 use crate::vision;
-use game_protocol::{Error, GameEvent, GameMsg, SpecialGameEventKind};
+use game_protocol::{GameEvent, GameMsg, SpecialGameEventKind};
 use crate::events::{event_robber_goblin, event_picolo_delete_card, event_elixir_boost};
 
 pub struct Engine {

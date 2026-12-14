@@ -54,10 +54,22 @@ fn init_map(noise: FastNoiseLite, width: u8, height: u8) -> HashMap<Hex, Cell> {
     cells
 }
 
+/// cost to move through a cell of this terrain, None if it cannot be crossed
+pub fn move_cost(terrain: CellTerrain) -> Option<u8> {
+    match terrain {
+        CellTerrain::Plain => Some(1),
+        CellTerrain::Desert => Some(2),
+        CellTerrain::Forest => Some(3),
+        CellTerrain::Mud => Some(4),
+        CellTerrain::Mountain => Some(5),
+        CellTerrain::Water => None,
+    }
+}
+
 fn get_cell_of_type(cells: &HashMap<Hex, Cell>, cell_type: CellTerrain) -> Hex {
     let cell = cells
         .iter()
-        .filter(|(_, cell)| cell.get_terrain() == &cell_type)
+        .filter(|(_, cell)| cell.terrain == cell_type)
         .map(|(pos, _)| *pos)
         .choose(&mut rand::rng());
 
@@ -191,7 +203,7 @@ impl Map {
 
         // Convert start cell
         if let Some(cell) = self.cells.get_mut(&start_cell) {
-            cell.set_terrain(into);
+            cell.terrain = into;
         }
 
         // Convert neighbours
@@ -200,7 +212,7 @@ impl Map {
             let is_from = self
                 .cells
                 .get(&neighbour)
-                .is_some_and(|c| c.get_terrain() == &from1 || c.get_terrain() == &from2);
+                .is_some_and(|c| c.terrain == from1 || c.terrain == from2);
             if is_from {
                 self.transform_zone_into(neighbour, into, from1, from2);
             }
@@ -212,11 +224,11 @@ impl Map {
         self.cells
             .iter()
             .filter(|(pos, cell)| {
-                matches!(cell.get_terrain(), CellTerrain::Plain)
+                cell.terrain == CellTerrain::Plain
                     && self.neighbours(**pos).count() == 6
                     && self.neighbours(**pos).all(|n| {
                         self.get_cell(n)
-                            .is_some_and(|c| matches!(c.get_terrain(), CellTerrain::Plain))
+                            .is_some_and(|c| c.terrain == CellTerrain::Plain)
                     })
             })
             .map(|(pos, _)| *pos)
@@ -258,7 +270,7 @@ impl Map {
         let candidates: Vec<Hex> = self
             .cells
             .iter()
-            .filter(|(pos, cell)| cell.get_terrain() != &CellTerrain::Water && !self.bases.contains(pos))
+            .filter(|(pos, cell)| cell.terrain != CellTerrain::Water && !self.bases.contains(pos))
             .map(|(pos, _)| *pos)
             .collect();
 
@@ -308,14 +320,14 @@ impl Map {
     fn nearest_non_water(&self, cell: Hex) -> Hex {
         let is_water = self
             .get_cell(cell)
-            .is_some_and(|c| c.get_terrain() == &CellTerrain::Water);
+            .is_some_and(|c| c.terrain == CellTerrain::Water);
         if !is_water {
             return cell;
         }
 
         self.cells
             .iter()
-            .filter(|(_, c)| c.get_terrain() != &CellTerrain::Water)
+            .filter(|(_, c)| c.terrain != CellTerrain::Water)
             .map(|(pos, _)| *pos)
             .min_by_key(|pos| pos.unsigned_distance_to(cell))
             .unwrap_or(cell)

@@ -1,10 +1,10 @@
 use crate::map::{Cell, Map};
 use crate::utils::Element;
 use hexx::Hex;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 // Chat
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Deserialize, Debug)]
 #[serde(tag = "type", content = "payload")]
 pub enum ChatEvent {
     Global { from: String, text: String },
@@ -12,7 +12,7 @@ pub enum ChatEvent {
 }
 
 // Matchmaking
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Deserialize, Debug)]
 #[serde(tag = "type", content = "payload")]
 pub enum MatchmakingEvent {
     Joined {},
@@ -24,7 +24,7 @@ pub enum MatchmakingEvent {
 }
 
 // Game
-#[derive(Serialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "type", content = "payload")]
 pub enum SpecialGameEvent {
     RobberGoblin,
@@ -33,7 +33,7 @@ pub enum SpecialGameEvent {
 }
 
 /// which special event is coming, without its datas (computed when it happens)
-#[derive(Serialize, Debug, Clone, Copy)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
 #[serde(tag = "type", content = "payload")]
 pub enum SpecialGameEventKind {
     RobberGoblin,
@@ -42,13 +42,13 @@ pub enum SpecialGameEventKind {
 }
 
 /// what a player knows about another player
-#[derive(Serialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct PlayerState {
     pub name: String,
     pub element: Option<Element>,
 }
 
-#[derive(Serialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "type", content = "payload")]
 pub enum GameEvent {
     // Basic events

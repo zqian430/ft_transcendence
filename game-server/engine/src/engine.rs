@@ -11,7 +11,7 @@ use crate::commands;
 use crate::constants::{
     ELIXIR_REGEN_AMOUNT, ELIXIR_REGEN_INTERVAL, MAX_ELIXIR, STARTING_ELIXIR,
     HAND_REGEN_INTERVAL, START_GAME_EVENTS_AT, CHECK_EVENT_INTERVAL, EVENT_PROBA,
-    ELIXIR_BOOST_COEFF, BASE_VISION_RADIUS
+    BASE_VISION_RADIUS, ELIXIR_BOOST_COEFF, EVENT_PREVENT_NOISE_SECS
 };
 use crate::deployed::Occupancy;
 use crate::map::Map;
@@ -30,6 +30,10 @@ fn after(delay: Duration) -> impl FnMut(Res<GameStart>) -> bool + Clone {
     move |start: Res<GameStart>| start.0.elapsed() >= delay
 }
 
+fn random_event_noise() -> Duration {
+    Duration::from_secs(rand::random_range(0..=EVENT_PREVENT_NOISE_SECS as u64))
+}
+
 fn init_world(cards: Arc<CardDatabase>) -> World {
     let mut world = World::new();
     world.init_resource::<Tick>();
@@ -42,6 +46,7 @@ fn init_world(cards: Arc<CardDatabase>) -> World {
     world.insert_resource(LastElixirRegen(Instant::now()));
     world.insert_resource(LastHandRefresh(Instant::now()));
     world.insert_resource(LastEventCheck(Instant::now() + START_GAME_EVENTS_AT - CHECK_EVENT_INTERVAL));
+    world.insert_resource(EventNoise(random_event_noise()));
     world.init_resource::<Occupancy>();
 
     world
@@ -360,6 +365,7 @@ fn apply_commands(
 fn handle_events(
     mut events: ResMut<PendingEvents>,
     mut last_check: ResMut<LastEventCheck>,
+    mut noise: ResMut<EventNoise>,
     mut players: Query<&mut Player>,
     cards: Res<Cards>,
     map: Res<Map>,
@@ -369,8 +375,9 @@ fn handle_events(
     mut boost_end: ResMut<ElixirBoostEnd>,
 ) {
     let current_time = Instant::now();
-    while current_time.duration_since(last_check.0) >= CHECK_EVENT_INTERVAL {
+    while current_time.duration_since(last_check.0) >= CHECK_EVENT_INTERVAL + noise.0 {
         last_check.0 += CHECK_EVENT_INTERVAL;
+        noise.0 = random_event_noise();
 
         // Check to start event or not
         let proba = rand::random_range(0.0..=1.0);

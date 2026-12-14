@@ -1,5 +1,5 @@
 
-use std::{sync::Arc, time::Instant};
+use std::{sync::Arc, time::{Instant, Duration}};
 use bevy_ecs::prelude::Resource;
 
 use crate::card::CardDatabase;
@@ -53,6 +53,10 @@ pub struct LastHandRefresh(pub Instant);
 /// when the event was last checked
 #[derive(Resource)]
 pub struct LastEventCheck(pub Instant);
+
+/// délai aléatoire ajouté au prochain check d'event
+#[derive(Resource)]
+pub struct EventNoise(pub Duration);
 
 /// moment où la partie a commencé
 #[derive(Resource)]

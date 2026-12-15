@@ -1,3 +1,6 @@
+mod stats;
+pub use stats::{ModifierType, PlayerStats, StatModifier};
+
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -21,8 +24,9 @@ pub struct Player {
     pub invitations: Vec<PlayerId>,
     pub alliances: Vec<PlayerId>,
     pub elixir: u32,
+    pub stats: PlayerStats,
     pub deck: Deck,
-    /// cells already seen by the player, the rest of the map is black
+    /// cells already seen by the player, the rest of the map isnt sent
     pub explored: HashSet<Hex>,
 }
 

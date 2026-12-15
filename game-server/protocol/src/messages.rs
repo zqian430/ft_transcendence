@@ -1,3 +1,4 @@
+use crate::events::EntityId;
 use crate::utils::Element;
 use serde::{Deserialize, Serialize};
 
@@ -42,14 +43,18 @@ pub enum GameMsg {
     ChoseElement {
         element: Element,
     },
-    /// `card` = card name, (`x`, `y`) = world position (unit = hex radius, origin = center of hex (0, 0))
-    /// (`target_x`, `target_y`) = world position a unit walks to (ignored by buildings and spells)
     PlayCard {
         card: String,
         x: f32,
         y: f32,
         target_x: f32,
         target_y: f32,
+    },
+    /// sends one of the player's units (`id` from EntitiesAppeared) to a new world position
+    UpdateCardTarget {
+        id: EntityId,
+        new_target_x: f32,
+        new_target_y: f32,
     },
 
     UnlockCardUpgrade {},

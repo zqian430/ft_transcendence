@@ -4,7 +4,7 @@ use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
 use game_protocol::GameEvent;
 
-use crate::cards::{Cards, Occupancy};
+use crate::cards::{Cards, Occupancy, Owner, Position, Unit};
 use crate::exchange::EventTarget;
 use crate::map::Map;
 use crate::player::Names;
@@ -20,7 +20,7 @@ mod utils;
 
 pub use alliance::{accept_alliance, break_alliance, reject_alliance, request_alliance};
 pub use card_upgrades::{unlock_card_upgrade, upgrade_card};
-pub use cards::play_card;
+pub use cards::{play_card, update_card_target};
 pub use elements::chose_element;
 pub use snapshot::generate_snapshot;
 
@@ -37,5 +37,7 @@ pub struct ActionContext<'w, 's> {
     pub territory: Res<'w, Territory>,
     pub occupancy: ResMut<'w, Occupancy>,
     pub spells: ResMut<'w, PendingSpells>,
+    /// every deployed unit and building: owner, position, and whether it is a unit
+    pub deployed: Query<'w, 's, (Option<&'static Owner>, &'static Position, Has<Unit>)>,
     pub commands: Commands<'w, 's>,
 }

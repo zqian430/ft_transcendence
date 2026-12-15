@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 
-use game_protocol::{Cell, CellTerrain, GameEvent};
+use bevy_ecs::prelude::Entity;
+use game_protocol::{Cell, CellTerrain, EntityId, GameEvent};
 use hexx::{Hex, Vec2};
 
 use super::utils::get_player_name;
@@ -98,10 +99,32 @@ pub fn play_card(
     ])
 }
 
+/// sends the deployed unit `id` of `player` to the world position `new_target`:
+/// it leaves its current path and walks there from where it is
+pub fn update_card_target(
+    player: PlayerId,
+    id: EntityId,
+    new_target: Vec2,
+    ctx: &mut ActionContext,
+) -> Result<Responses, Error> {
+    // Check the entity exists (not dead) and belongs to the player
+    let entity = Entity::try_from_bits(id).ok_or(Error::UnknownEntity(id))?;
+    let (owner, position, is_unit) = ctx.deployed.get(entity).map_err(|_| Error::UnknownEntity(id))?;
+    if owner.is_none_or(|owner| owner.0 != player) {
+        return Err(Error::NotYourEntity(id));
+    }
+    if !is_unit {
+        return Err(Error::NotAUnit(id));
+    }
+
+    // New route from its current position, replaces the previous one
+    let route = unit_route(&ctx.map, *position, new_target)?;
+    ctx.commands.entity(entity).insert(route);
+
+    Ok(vec![])
+}
+
 /// where a card can be played (never on Water):
-/// - spell: at most `range` cells away from the player's territory
-/// - unit: inside the player's territory
-/// - building: inside the player's territory, on plain, desert or forest, on a cell without a building
 fn check_placement(
     player: PlayerId,
     card: &Card,

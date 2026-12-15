@@ -19,15 +19,10 @@ pub use game_protocol::CardType;
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct CardEffect {
-    /// instant damage
     pub damage: u32,
-    /// percent of the damage taken that is ignored (can be negative)
     pub protection: i32,
-    /// instant heal, never above the max health
     pub health: u32,
-    /// movement speed multiplier
     pub speed: f32,
-    /// attack speed multiplier
     pub attack_speed: f32,
 }
 

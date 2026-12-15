@@ -24,6 +24,9 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/root/.cache/trunk \
     trunk build --release --dist /dist
 
+# compress once at build time: nginx then sends the ready-made .gz (gzip_static)
+RUN find /dist -type f \( -name '*.wasm' -o -name '*.js' -o -name '*.gltf' \) -exec gzip -9 -k {} +
+
 FROM nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
 
 RUN apk update && apk add --no-cache openssl curl

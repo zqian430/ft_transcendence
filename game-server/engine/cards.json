@@ -2,7 +2,7 @@
   {
     "name": "Archer",
     "cost": 2,
-    "card_type": { "type": "Unit", "specs": { "health": 50, "range": 3, "radius": 0, "speed": 1 } },
+    "card_type": { "type": "Unit", "specs": { "health": 50, "range": 3, "radius": 0 } },
     "rarity": "Common",
     "opps_effects": { "damage": 8 }
   },
@@ -11,7 +11,7 @@
   {
     "name": "Tower",
     "cost": 4,
-    "card_type": { "type": "Building", "specs": { "health": 200, "range": 4, "radius": 0, "speed": 1 } },
+    "card_type": { "type": "Building", "specs": { "health": 200, "range": 4, "radius": 0 } },
     "rarity": "Common",
     "opps_effects": { "damage": 12 }
   },
@@ -20,21 +20,21 @@
   {
     "name": "Fireball",
     "cost": 3,
-    "card_type": { "type": "Spell", "specs": { "radius": 1, "range": 5 } },
+    "card_type": { "type": "Spell", "specs": { "radius": 1, "range": 5, "duration": 0 } },
     "rarity": "Common",
     "opps_effects": { "damage": 40 }
   },
   {
     "name": "Shield",
     "cost": 4,
-    "card_type": { "type": "Spell", "specs": { "radius": 2, "range": 5 } },
+    "card_type": { "type": "Spell", "specs": { "radius": 2, "range": 5, "duration": 10 } },
     "rarity": "Rare",
     "team_effects": { "protection": 40 }
   },
   {
     "name": "War drum",
     "cost": 5,
-    "card_type": { "type": "Spell", "specs": { "radius": 2, "range": 5 } },
+    "card_type": { "type": "Spell", "specs": { "radius": 2, "range": 5, "duration": 8 } },
     "rarity": "Epic",
     "team_effects": { "speed": 1.5 }
   }

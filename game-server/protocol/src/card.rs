@@ -7,17 +7,16 @@ pub enum CardType {
     Spell {
         radius: u8,
         range: u8,
+        duration: u8,
     },
     Unit {
         health: u32,
         range: u8,
         radius: u8,
-        speed: u8,
     },
     Building {
         health: u32,
         range: u8,
         radius: u8,
-        speed: u8,
     },
 }

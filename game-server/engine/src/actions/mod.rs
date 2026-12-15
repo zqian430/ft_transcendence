@@ -8,7 +8,7 @@ use crate::cards::{Cards, Occupancy};
 use crate::exchange::EventTarget;
 use crate::map::Map;
 use crate::player::Names;
-use crate::systems::GameClock;
+use crate::systems::{GameClock, PendingSpells};
 use crate::territory::Territory;
 
 pub mod alliance;
@@ -36,5 +36,6 @@ pub struct ActionContext<'w, 's> {
     pub clock: Res<'w, GameClock>,
     pub territory: Res<'w, Territory>,
     pub occupancy: ResMut<'w, Occupancy>,
+    pub spells: ResMut<'w, PendingSpells>,
     pub commands: Commands<'w, 's>,
 }

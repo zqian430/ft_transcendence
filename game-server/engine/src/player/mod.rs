@@ -1,4 +1,6 @@
+mod element;
 mod stats;
+pub use element::ElementBonus;
 pub use stats::{ModifierType, PlayerStats, StatModifier};
 
 use std::collections::HashSet;
@@ -28,6 +30,13 @@ pub struct Player {
     pub deck: Deck,
     /// cells already seen by the player, the rest of the map isnt sent
     pub explored: HashSet<Hex>,
+}
+
+impl Player {
+    /// bonus and malus of his element (none before he chooses it)
+    pub fn element_bonus(&self) -> ElementBonus {
+        ElementBonus::of(self.element)
+    }
 }
 
 ///index = playerId

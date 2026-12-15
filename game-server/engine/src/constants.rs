@@ -18,8 +18,32 @@ pub const UNIT_VISION_RADIUS: u32 = 1;
 pub const BASE_TERRITORY_RADIUS: u32 = 2;
 
 // Movement
-/// world units (hex radius) crossed per second by a unit of speed 1 on a cell of move cost 1
+/// world units (hex radius) crossed per second by a unit of speed 1.0 on a cell of move cost 1
 pub const UNIT_SPEED_SCALE: f32 = 1.0;
+
+// Combat
+/// time between two attacks of an entity with an attack_speed of 1
+pub const BASE_ATTACK_PERIOD: Duration = Duration::from_secs(1);
+/// attack_speed under this value is raised to it (no infinite attack period)
+pub const MIN_ATTACK_SPEED: f32 = 0.1;
+/// protection (percent of the damage ignored) is kept in [MIN_PROTECTION, MAX_PROTECTION]:
+/// damage is never fully ignored, and at most doubled
+pub const MAX_PROTECTION: i32 = 80;
+pub const MIN_PROTECTION: i32 = -100;
+
+// Elements: bonus and malus of the cards of a player, depending on his element
+/// Fire: more damage, but more cost
+pub const FIRE_DAMAGE_MULTIPLIER: f32 = 1.25;
+pub const FIRE_COST_MULTIPLIER: f32 = 1.25;
+/// Air: faster movement, but less damage
+pub const AIR_SPEED_MULTIPLIER: f32 = 1.25;
+pub const AIR_DAMAGE_MULTIPLIER: f32 = 0.8;
+/// Earth: more protection, but slower movement
+pub const EARTH_PROTECTION_BONUS: i32 = 20;
+pub const EARTH_SPEED_MULTIPLIER: f32 = 0.8;
+/// Water: less cost, but less protection
+pub const WATER_COST_MULTIPLIER: f32 = 0.8;
+pub const WATER_PROTECTION_BONUS: i32 = -20;
 
 // Cards
 /// number of playable cards: the first ones of the deck

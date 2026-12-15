@@ -67,6 +67,7 @@ pub(crate) fn apply_spells(
             // Lasting: protection, speed, attack speed
             if duration > 0 && effect.is_lasting() {
                 buffs.0.push(Buff {
+                    source: spell.card.name.clone(),
                     effect: effect.clone(),
                     expires_at: clock.now + Duration::from_secs(duration as u64),
                 });

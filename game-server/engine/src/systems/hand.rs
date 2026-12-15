@@ -1,7 +1,6 @@
 //! periodic new hand
 
 use bevy_ecs::prelude::*;
-use game_protocol::GameEvent;
 
 use super::clock::{Every, GameClock};
 use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
@@ -24,7 +23,7 @@ pub(crate) fn refresh_hand(
 
             // Notify player
             let target = EventTarget::Player(player.id);
-            let event = GameEvent::NewHand { player: player.name.clone(), cards: player.deck.get_hand_names() };
+            let event = player.new_hand_event();
 
             events.0.push(OutgoingEvent { target, event });
         }

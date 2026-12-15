@@ -52,6 +52,15 @@ pub struct PlayerState {
 /// id of a deployed unit or building, stable for its whole life
 pub type EntityId = u64;
 
+/// a lasting spell effect on an entity
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct BuffState {
+    /// name of the spell that gave it
+    pub card: String,
+    /// seconds before it ends
+    pub seconds_left: f32,
+}
+
 /// everything a player knows about a deployed unit or building
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct EntityState {
@@ -64,15 +73,18 @@ pub struct EntityState {
     pub x: f32,
     pub y: f32,
     pub health: u32,
+    /// spell effects currently on it
+    pub buffs: Vec<BuffState>,
 }
 
-/// new position and health of an entity already known by the player
+/// new position, health and buffs of an entity already known by the player
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct EntityUpdate {
     pub id: EntityId,
     pub x: f32,
     pub y: f32,
     pub health: u32,
+    pub buffs: Vec<BuffState>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -96,6 +108,8 @@ pub enum GameEvent {
         elixir: u32,
         /// names of the playable cards
         hand: Vec<String>,
+        /// elixir cost of each card of `hand`, with the element of the player
+        hand_costs: Vec<u32>,
         teammates: Vec<PlayerState>,
         opponents: Vec<PlayerState>,
         invitations: Vec<String>,
@@ -129,6 +143,8 @@ pub enum GameEvent {
     NewHand {
         player: String,
         cards: Vec<String>,
+        /// elixir cost of each card, with the element of the player
+        costs: Vec<u32>,
     },
 
 
@@ -160,6 +176,10 @@ pub enum GameEvent {
     /// known entities removed from the game (dead, consumed...)
     EntitiesRemoved {
         ids: Vec<EntityId>,
+    },
+    /// the base of `player` was destroyed
+    BaseDestroyed {
+        player: String,
     },
 
     // Special events

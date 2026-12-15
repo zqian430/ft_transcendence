@@ -1,6 +1,7 @@
 //! tests of the spells, attacks and deaths, on a world without players
 //! (owners without a Player are enemies of each other, without element)
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bevy_ecs::prelude::*;
@@ -9,17 +10,20 @@ use hexx::Hex;
 
 use super::{GameClock, PendingSpells, SpellCast, apply_spells, attack, remove_dead, remove_expired_buffs};
 use crate::cards::card::{CardEffect, CardRarity};
-use crate::cards::deployed::Building;
+use crate::cards::deployed::{Base, Building};
 use crate::cards::{AttackCooldown, Buffs, Card, CardType, Effects, Health, MaxHealth, Occupancy, Owner, Position, Reach};
 use crate::combat;
-use crate::player::{ElementBonus, PlayerId};
-use game_protocol::Element;
+use crate::exchange::PendingEvents;
+use crate::player::{ElementBonus, Names, PlayerId, PlayerNames};
+use game_protocol::{Element, GameEvent};
 
 fn world() -> World {
     let mut world = World::new();
     world.insert_resource(GameClock::new(Instant::now()));
     world.init_resource::<Occupancy>();
     world.init_resource::<PendingSpells>();
+    world.init_resource::<PendingEvents>();
+    world.insert_resource(Names(Arc::new(PlayerNames(vec!["p0".into(), "p1".into()]))));
     world
 }
 
@@ -167,4 +171,34 @@ fn element_bonus() {
     let taken = |bonus| combat::damage_taken(100, combat::protection(&effects, &buffs, bonus));
     assert!(taken(earth) < taken(ElementBonus::NONE));
     assert!(taken(water) > taken(ElementBonus::NONE));
+}
+
+#[test]
+fn destroyed_base_is_announced() {
+    let mut world = world();
+    spawn(&mut world, 0, Hex::new(0, 0), 50, 30, (1, 0), CardEffect::default());
+    let base = spawn(&mut world, 1, Hex::new(1, 0), 20, 0, (1, 0), CardEffect::default());
+    world.entity_mut(base).insert(Base);
+
+    world.run_system_once(attack).unwrap();
+    world.run_system_once(remove_dead).unwrap();
+    assert!(world.get_entity(base).is_err());
+    let events = &world.resource::<PendingEvents>().0;
+    assert!(matches!(&events[..], [event] if matches!(&event.event, GameEvent::BaseDestroyed { player } if player == "p1")));
+}
+
+#[test]
+fn buffs_are_sent_with_their_spell_and_time_left() {
+    let mut world = world();
+    let ally = spawn(&mut world, 0, Hex::new(0, 0), 100, 0, (1, 0), CardEffect::default());
+    let card = spell(CardEffect { protection: 40, ..Default::default() }, CardEffect::default(), 1, 10);
+    world.resource_mut::<PendingSpells>().0.push(SpellCast { caster: PlayerId(0), card, hex: Hex::new(0, 0) });
+    world.run_system_once(apply_spells).unwrap();
+
+    advance(&mut world, Duration::from_secs(4));
+    let now = world.resource::<GameClock>().now;
+    let sent = world.get::<Buffs>(ally).unwrap().to_protocol(now);
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].card, "test spell");
+    assert!((sent[0].seconds_left - 6.0).abs() < 0.01);
 }

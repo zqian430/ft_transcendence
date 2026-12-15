@@ -4,9 +4,12 @@ use bevy_ecs::prelude::*;
 use hexx::Hex;
 
 use super::clock::GameClock;
-use crate::cards::{AttackCooldown, Buffs, Effects, Health, Occupancy, Owner, Position, Reach};
+use game_protocol::GameEvent;
+
+use crate::cards::{AttackCooldown, Base, Buffs, Effects, Health, Occupancy, Owner, Position, Reach};
+use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
 use crate::combat::{self, Relations};
-use crate::player::{Player, PlayerId};
+use crate::player::{Names, Player, PlayerId};
 
 /// what an attacker needs to know about a possible target
 struct Target {
@@ -77,15 +80,25 @@ pub(crate) fn attack(
     }
 }
 
-/// despawns the entities without health left
+/// despawns the entities without health left, and tells everybody when a base is destroyed
 pub(crate) fn remove_dead(
     mut occupancy: ResMut<Occupancy>,
     mut commands: Commands,
-    query: Query<(Entity, &Health, &Position)>,
+    mut events: ResMut<PendingEvents>,
+    names: Res<Names>,
+    query: Query<(Entity, &Health, &Position, Option<&Owner>, Has<Base>)>,
 ) {
-    for (entity, health, pos) in &query {
-        if health.0 == 0 {
-            occupancy.despawn(&mut commands, entity, pos);
+    for (entity, health, pos, owner, is_base) in &query {
+        if health.0 > 0 {
+            continue;
+        }
+        occupancy.despawn(&mut commands, entity, pos);
+
+        if let (true, Some(player)) = (is_base, owner.and_then(|owner| names.0.name_of(owner.0))) {
+            events.0.push(OutgoingEvent {
+                target: EventTarget::All,
+                event: GameEvent::BaseDestroyed { player: player.to_string() },
+            });
         }
     }
 }

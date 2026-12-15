@@ -160,7 +160,7 @@ pub fn event_picolo_delete_card(player_datas: &mut Query<&mut Player>) -> Vec<(E
         // Notify player
         new_events.push((
             EventTarget::Player(datas.id),
-            GameEvent::NewHand { player: datas.name.clone(), cards: datas.deck.get_hand_names() }
+            datas.new_hand_event()
         ));
     }
 

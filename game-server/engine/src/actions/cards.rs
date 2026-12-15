@@ -83,15 +83,19 @@ pub fn play_card(
     datas.deck.cycle(card.clone());
     datas.elixir -= cost;
 
-    Ok(vec![(
-        EventTarget::All,
-        GameEvent::CardPlayed {
-            player: get_player_name(&ctx.names.0, player),
-            card,
-            x: pos.x,
-            y: pos.y,
-        },
-    )])
+    Ok(vec![
+        (
+            EventTarget::All,
+            GameEvent::CardPlayed {
+                player: get_player_name(&ctx.names.0, player),
+                card,
+                x: pos.x,
+                y: pos.y,
+            },
+        ),
+        // the next card of the deck came in the hand
+        (EventTarget::Player(player), datas.new_hand_event()),
+    ])
 }
 
 /// where a card can be played (never on Water):

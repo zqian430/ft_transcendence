@@ -6,7 +6,20 @@
     "rarity": "Common",
     "opps_effects": { "damage": 8 }
   },
-
+  {
+    "name": "Bombo",
+    "cost": 2,
+    "card_type": { "type": "Unit", "specs": { "health": 50, "range": 3, "radius": 0 } },
+    "rarity": "Epic",
+    "opps_effects": { "damage": 8 }
+  },
+  {
+    "name": "Cochonlier",
+    "cost": 2,
+    "card_type": { "type": "Unit", "specs": { "health": 50, "range": 3, "radius": 0 } },
+    "rarity": "Rare",
+    "opps_effects": { "damage": 8 }
+  },
 
   {
     "name": "Tower",
@@ -14,6 +27,12 @@
     "card_type": { "type": "Building", "specs": { "health": 200, "range": 4, "radius": 0 } },
     "rarity": "Common",
     "opps_effects": { "damage": 12 }
+  },
+  {
+    "name": "Wall",
+    "cost": 4,
+    "card_type": { "type": "Building", "specs": { "health": 200, "range": 0, "radius": 0 } },
+    "rarity": "Common"
   },
 
 
@@ -36,6 +55,20 @@
     "cost": 5,
     "card_type": { "type": "Spell", "specs": { "radius": 2, "range": 5, "duration": 8 } },
     "rarity": "Epic",
-    "team_effects": { "speed": 1.5 }
+    "team_effects": { "speed": 1.5, "attack_speed": 1.5 }
+  },
+  {
+    "name": "Freeze",
+    "cost": 5,
+    "card_type": { "type": "Spell", "specs": { "radius": 2, "range": 5, "duration": 8 } },
+    "rarity": "Epic",
+    "opps_effects": { "speed": 0.0, "attack_speed": 0.0 }
+  },
+  {
+    "name": "Heal",
+    "cost": 5,
+    "card_type": { "type": "Spell", "specs": { "radius": 2, "range": 5, "duration": 8 } },
+    "rarity": "Epic",
+    "team_effects": { "health": 20 }
   }
 ]

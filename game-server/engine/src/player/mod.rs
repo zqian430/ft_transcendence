@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use crate::cards::Deck;
 use bevy_ecs::prelude::{Component, Entity, Resource};
-use game_protocol::Element;
+use game_protocol::{Element, GameEvent};
 use hexx::Hex;
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +36,23 @@ impl Player {
     /// bonus and malus of his element (none before he chooses it)
     pub fn element_bonus(&self) -> ElementBonus {
         ElementBonus::of(self.element)
+    }
+
+    /// elixir cost of each card of the hand, with his element
+    pub fn hand_costs(&self) -> Vec<u32> {
+        let bonus = self.element_bonus();
+        self.deck.get_hand_names().iter()
+            .map(|name| self.deck.hand_contains_card(name).map_or(0, |card| bonus.cost_of(card.cost)))
+            .collect()
+    }
+
+    /// his current hand, sent to him when it changes
+    pub fn new_hand_event(&self) -> GameEvent {
+        GameEvent::NewHand {
+            player: self.name.clone(),
+            cards: self.deck.get_hand_names(),
+            costs: self.hand_costs(),
+        }
     }
 }
 

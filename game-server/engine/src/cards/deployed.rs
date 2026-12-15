@@ -2,6 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::time::Instant;
 
 use bevy_ecs::prelude::*;
+use game_protocol::BuffState;
 use hexx::{Hex, Vec2};
 
 use super::card::{Card, CardEffect, CardId, CardType};
@@ -85,6 +86,8 @@ pub struct Effects {
 /// a lasting effect of a spell on an entity
 #[derive(Debug, Clone)]
 pub struct Buff {
+    /// name of the spell that gave it
+    pub source: String,
     pub effect: CardEffect,
     pub expires_at: Instant,
 }
@@ -104,6 +107,17 @@ impl Buffs {
 
     pub fn protection(&self) -> i32 {
         self.0.iter().map(|buff| buff.effect.protection).sum()
+    }
+
+    /// what the clients know about these buffs at `now`
+    pub fn to_protocol(&self, now: Instant) -> Vec<BuffState> {
+        self.0
+            .iter()
+            .map(|buff| BuffState {
+                card: buff.source.clone(),
+                seconds_left: buff.expires_at.saturating_duration_since(now).as_secs_f32(),
+            })
+            .collect()
     }
 }
 
@@ -126,6 +140,10 @@ pub struct MovePath {
 /// marker of a building
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Building;
+
+/// marker of the base of a player (a building of the private card BASE_CARD)
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Base;
 
 /// deployed entities on each hex
 #[derive(Resource, Debug, Default)]

@@ -50,6 +50,8 @@ pub const WATER_PROTECTION_BONUS: i32 = -20;
 pub const HAND_SIZE: usize = 4;
 pub const CARDS_JSON: &str = "../cards.json";
 pub const PRIVATE_CARDS_JSON: &str = "../private_cards.json";
+/// private card deployed on the base of every player at the start of the game
+pub const BASE_CARD: &str = "Base";
 
 // Elixir
 pub const STARTING_ELIXIR: u32 = 10;

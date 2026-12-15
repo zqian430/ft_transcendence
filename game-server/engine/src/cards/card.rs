@@ -7,7 +7,8 @@ use crate::constants::{
     DAMAGE_BONUS_PER_LEVEL, HEALTH_BONUS_PER_LEVEL, RANGE_BONUS_PER_LEVEL, RARITY_COMMON,
     RARITY_EPIC, RARITY_LEGENDARY, RARITY_RARE, SPEED_BONUS_PER_LEVEL,
 };
-use super::default::{un};
+
+fn one() -> u32 { 1 }
 
 /// stats of what a card deploys, in the protocol for the CardUpgraded event
 pub use game_protocol::CardType;
@@ -18,7 +19,7 @@ pub struct CardEffect {
     damage: u32,
     protection: u32,
     health: u32,
-    #[serde(default = "un")]
+    #[serde(default = "one")]
     speed: u32,
 }
 
@@ -103,17 +104,25 @@ pub struct Card {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CardId(pub u16);
 
-/// every card of the game
+/// every card of the game: the public cards (cards.json), that players put in their decks,
+/// then the private cards (private_cards.json), only used by the game itself (events...)
 #[derive(Debug)]
 pub struct CardDatabase {
     cards: Vec<Card>,
     ids: HashMap<String, CardId>,
+    /// the public cards are `cards[..nb_public]`
+    nb_public: usize,
 }
 
 impl CardDatabase {
-    /// parses and adds one card to the database
-    pub fn from_json(json: &str) -> Result<Self, String> {
-        let cards: Vec<Card> = serde_json::from_str(json).map_err(|err| err.to_string())?;
+    /// parses the public and the private cards, every name must be unique across both
+    pub fn from_json(public_json: &str, private_json: &str) -> Result<Self, String> {
+        let parse = |json: &str, kind: &str| {
+            serde_json::from_str::<Vec<Card>>(json).map_err(|err| format!("{kind} cards: {err}"))
+        };
+        let mut cards = parse(public_json, "public")?;
+        let nb_public = cards.len();
+        cards.extend(parse(private_json, "private")?);
 
         let mut ids = HashMap::with_capacity(cards.len());
         for (i, card) in cards.iter().enumerate() {
@@ -122,19 +131,40 @@ impl CardDatabase {
                 return Err(format!("card {} is defined twice", card.name));
             }
         }
-        Ok(Self { cards, ids })
+        Ok(Self { cards, ids, nb_public })
     }
 
     pub fn get_card(&self, id: CardId) -> Option<&Card> {
         self.cards.get(id.0 as usize)
     }
 
+    /// id of any card, public or private: for the engine only
     pub fn get_id_of(&self, name: &str) -> Option<CardId> {
         self.ids.get(name).copied()
     }
 
+    /// id of a card players can use, None for unknown and private cards
+    pub fn get_public_id_of(&self, name: &str) -> Option<CardId> {
+        self.get_id_of(name).filter(|id| self.is_public(*id))
+    }
+
+    pub fn is_public(&self, id: CardId) -> bool {
+        (id.0 as usize) < self.nb_public
+    }
+
+    /// public and private cards
     pub fn get_all_cards(&self) -> &[Card] {
         &self.cards
+    }
+
+    /// cards players can put in their decks
+    pub fn get_public_cards(&self) -> &[Card] {
+        &self.cards[..self.nb_public]
+    }
+
+    /// cards only used by the game itself
+    pub fn get_private_cards(&self) -> &[Card] {
+        &self.cards[self.nb_public..]
     }
 }
 

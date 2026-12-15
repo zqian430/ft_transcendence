@@ -1,11 +1,11 @@
 use std::collections::VecDeque;
 
-use game_protocol::{Cell, GameEvent};
+use game_protocol::{Cell, CellTerrain, GameEvent};
 use hexx::{Hex, Vec2};
 
 use super::utils::get_player_name;
 use super::{ActionContext, Responses};
-use crate::cards::{MovePath, Position, CardType};
+use crate::cards::{Card, CardType, MovePath, Position};
 use crate::exchange::EventTarget;
 use crate::errors::Error;
 use crate::map::{Map, move_cost};
@@ -46,8 +46,7 @@ pub fn play_card(
         return Err(Error::OutOfMap(pos.x, pos.y));
     }
 
-    // TODO: check `position` is inside the player's territory
-    // TODO: refuse cells the player has not explored
+    check_placement(player, &card_datas, position, pos, ctx)?;
 
     // Route of a unit, checked before anything is spent
     let route = match card_datas.card_type {
@@ -87,6 +86,35 @@ pub fn play_card(
             y: pos.y,
         },
     )])
+}
+
+/// where a card can be played:
+fn check_placement(
+    player: PlayerId,
+    card: &Card,
+    position: Position,
+    pos: Vec2,
+    ctx: &ActionContext,
+) -> Result<(), Error> {
+    let hex = position.hex();
+    if let CardType::Spell { range, .. } = card.card_type {
+        if !ctx.territory.is_near(hex, player, range as u32) {
+            return Err(Error::TooFarFromTerritory(pos.x, pos.y, range));
+        }
+        return Ok(());
+    }
+
+    if !ctx.territory.is_owned_by(hex, player) {
+        return Err(Error::NotYourTerritory(pos.x, pos.y));
+    }
+
+    if ctx.map.get_cell(hex).is_some_and(|cell| cell.terrain == CellTerrain::Water) {
+        return Err(Error::CannotPlaceOnWater(pos.x, pos.y));
+    }
+    if matches!(card.card_type, CardType::Building { .. }) && !ctx.occupancy.is_empty(hex) {
+        return Err(Error::CellOccupied(pos.x, pos.y));
+    }
+    Ok(())
 }
 
 /// fastest route (terrain move costs, no Water) from `start` to the world position `target`

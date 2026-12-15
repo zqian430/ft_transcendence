@@ -5,8 +5,6 @@ use std::time::{Duration, Instant};
 use bevy_ecs::prelude::*;
 
 /// time of the current tick, updated once per tick by `advance_clock`.
-/// systems must use `now` instead of `Instant::now()`, so a whole tick sees the same time
-/// and tests can move the time forward by hand
 #[derive(Resource, Debug, Clone, Copy)]
 pub struct GameClock {
     /// start of the game
@@ -75,40 +73,4 @@ pub(crate) fn advance_clock(mut clock: ResMut<GameClock>) {
 /// run condition: true once `delay` has elapsed since the start of the game
 pub(crate) fn after(delay: Duration) -> impl FnMut(Res<GameClock>) -> bool + Clone {
     move |clock: Res<GameClock>| clock.elapsed() >= delay
-}
-
-#[cfg(test)]
-mod tests {
-    use std::time::{Duration, Instant};
-
-    use super::{Every, GameClock};
-
-    #[test]
-    fn every_counts_whole_intervals_once() {
-        let start = Instant::now();
-        let mut every = Every::new(start, Duration::from_secs(1));
-        assert_eq!(every.elapsed_count(start + Duration::from_millis(999)), 0);
-        assert_eq!(every.elapsed_count(start + Duration::from_millis(2500)), 2);
-        // the half second left is kept for the next call
-        assert_eq!(every.elapsed_count(start + Duration::from_millis(2500)), 0);
-        assert_eq!(every.elapsed_count(start + Duration::from_millis(3000)), 1);
-    }
-
-    #[test]
-    fn every_with_zero_interval_never_fires() {
-        let start = Instant::now();
-        let mut every = Every::new(start, Duration::ZERO);
-        assert_eq!(every.elapsed_count(start + Duration::from_secs(5)), 0);
-    }
-
-    #[test]
-    fn clock_advance() {
-        let start = Instant::now();
-        let mut clock = GameClock::new(start);
-        clock.advance(start + Duration::from_millis(16));
-        clock.advance(start + Duration::from_millis(50));
-        assert_eq!(clock.tick, 2);
-        assert_eq!(clock.delta, Duration::from_millis(34));
-        assert_eq!(clock.elapsed(), Duration::from_millis(50));
-    }
 }

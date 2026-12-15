@@ -22,6 +22,10 @@ pub enum Error {
     OutOfMap(f32, f32),
     NoPath(f32, f32),
     NotEnoughElixir(u32, u32, String),
+    NotYourTerritory(f32, f32),
+    TooFarFromTerritory(f32, f32, u8),
+    CellOccupied(f32, f32),
+    CannotPlaceOnWater(f32, f32),
 
     // Card upgrade
     UpgradeLocked,
@@ -59,6 +63,12 @@ impl fmt::Display for Error {
             Error::OutOfMap(x, y) => write!(f, "position ({}, {}) is outside the map", x, y),
             Error::NoPath(x, y) => write!(f, "no path to the target ({}, {})", x, y),
             Error::NotEnoughElixir(p_elixir, c_elixir, c_name) => write!(f, "not enough elixir (has {} and '{}' card need {})", p_elixir, c_name, c_elixir),
+            Error::NotYourTerritory(x, y) => write!(f, "position ({}, {}) is not in your territory", x, y),
+            Error::TooFarFromTerritory(x, y, range) => {
+                write!(f, "position ({}, {}) is more than {} cells away from your territory", x, y, range)
+            }
+            Error::CellOccupied(x, y) => write!(f, "position ({}, {}) is already occupied", x, y),
+            Error::CannotPlaceOnWater(x, y) => write!(f, "position ({}, {}) is on water", x, y),
 
             // Card upgrade
             Error::UpgradeLocked => write!(f, "card upgrade is not unlocked"),

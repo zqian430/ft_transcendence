@@ -9,6 +9,7 @@ use crate::exchange::EventTarget;
 use crate::map::Map;
 use crate::player::Names;
 use crate::systems::GameClock;
+use crate::territory::Territory;
 
 pub mod alliance;
 pub mod card_upgrades;
@@ -33,6 +34,7 @@ pub struct ActionContext<'w, 's> {
     pub map: Res<'w, Map>,
     pub cards: Res<'w, Cards>,
     pub clock: Res<'w, GameClock>,
+    pub territory: Res<'w, Territory>,
     pub occupancy: ResMut<'w, Occupancy>,
     pub commands: Commands<'w, 's>,
 }

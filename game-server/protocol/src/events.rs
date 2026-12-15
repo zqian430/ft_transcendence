@@ -49,6 +49,32 @@ pub struct PlayerState {
     pub element: Option<Element>,
 }
 
+/// id of a deployed unit or building, stable for its whole life
+pub type EntityId = u64;
+
+/// everything a player knows about a deployed unit or building
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct EntityState {
+    pub id: EntityId,
+    /// name of the owner, None for neutral entities (ex: game events)
+    pub owner: Option<String>,
+    /// name of the card it was deployed from
+    pub card: String,
+    /// world position (unit = hex radius, origin = center of hex (0, 0))
+    pub x: f32,
+    pub y: f32,
+    pub health: u32,
+}
+
+/// new position and health of an entity already known by the player
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct EntityUpdate {
+    pub id: EntityId,
+    pub x: f32,
+    pub y: f32,
+    pub health: u32,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "type", content = "payload")]
 pub enum GameEvent {
@@ -75,6 +101,8 @@ pub enum GameEvent {
         invitations: Vec<String>,
         alliances: Vec<String>,
         map: Option<Map>,
+        /// every unit and building the player currently sees (replaces the known ones)
+        entities: Vec<EntityState>,
     },
 
     // Alliance events
@@ -114,6 +142,24 @@ pub enum GameEvent {
         card: String,
         level: u8,
         card_info: CardType,
+    },
+
+    // Deployed units and buildings, sent at the end of each tick
+    /// entities the player sees from now on (just deployed or entered his vision)
+    EntitiesAppeared {
+        entities: Vec<EntityState>,
+    },
+    /// known entities that moved or whose health changed
+    EntitiesUpdated {
+        entities: Vec<EntityUpdate>,
+    },
+    /// known entities that left the vision of the player (they still exist)
+    EntitiesHidden {
+        ids: Vec<EntityId>,
+    },
+    /// known entities removed from the game (dead, consumed...)
+    EntitiesRemoved {
+        ids: Vec<EntityId>,
     },
 
     // Special events

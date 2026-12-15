@@ -11,8 +11,8 @@ use game_engine::CardDatabase;
 use game_server::{
     auth, client,
     constants::{
-        CARDS_PATH_ENV, CLIENT_MAX_MSG_SIZE, DEFAULT_CARDS_PATH, LOBBY_CHANNEL_SIZE,
-        SERVER_LISTEN_HOST, SERVER_PORT_ENV,
+        CARDS_PATH_ENV, CLIENT_MAX_MSG_SIZE, DEFAULT_CARDS_PATH, DEFAULT_PRIVATE_CARDS_PATH,
+        LOBBY_CHANNEL_SIZE, PRIVATE_CARDS_PATH_ENV, SERVER_LISTEN_HOST, SERVER_PORT_ENV,
     },
     lobby::{InnerCommand, Lobby},
 };
@@ -29,16 +29,21 @@ async fn main() {
         .unwrap_or_else(|_| panic!("{SERVER_PORT_ENV} must be a valid port number (0-65535)"));
     let address = format!("{SERVER_LISTEN_HOST}:{port}");
 
-    // loaded once, shared by every game
-    let cards_path =
-        std::env::var(CARDS_PATH_ENV).unwrap_or_else(|_| DEFAULT_CARDS_PATH.to_string());
-    let cards_json = std::fs::read_to_string(&cards_path)
-        .unwrap_or_else(|err| panic!("failed to read cards from {cards_path}: {err}"));
-    let cards = CardDatabase::from_json(&cards_json)
-        .unwrap_or_else(|err| panic!("invalid cards in {cards_path}: {err}"));
+    // loaded once, shared by every game: public cards (decks) then private cards (events...)
+    let read = |env: &str, default: &str| {
+        let path = std::env::var(env).unwrap_or_else(|_| default.to_string());
+        let json = std::fs::read_to_string(&path)
+            .unwrap_or_else(|err| panic!("failed to read cards from {path}: {err}"));
+        (path, json)
+    };
+    let (cards_path, cards_json) = read(CARDS_PATH_ENV, DEFAULT_CARDS_PATH);
+    let (private_path, private_json) = read(PRIVATE_CARDS_PATH_ENV, DEFAULT_PRIVATE_CARDS_PATH);
+    let cards = CardDatabase::from_json(&cards_json, &private_json)
+        .unwrap_or_else(|err| panic!("invalid cards in {cards_path} or {private_path}: {err}"));
     tracing::info!(
-        "{} cards loaded from {cards_path}",
-        cards.get_all_cards().len()
+        "{} public cards loaded from {cards_path}, {} private cards from {private_path}",
+        cards.get_public_cards().len(),
+        cards.get_private_cards().len()
     );
     let cards = Arc::new(cards);
 

@@ -5,19 +5,20 @@ use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor};
 use hexx::Hex;
 
 use crate::actions;
-use crate::cards::{Card, CardDatabase, Cards, Deck, Occupancy};
+use crate::cards::{Card, CardDatabase, CardRef, Cards, Deck, Health, Occupancy, Owner, Position};
 use crate::constants::{
-    BASE_VISION_RADIUS, CHECK_EVENT_INTERVAL, ELIXIR_REGEN_INTERVAL, HAND_REGEN_INTERVAL, START_GAME_EVENTS_AT,
-    STARTING_ELIXIR,
+    BASE_TERRITORY_RADIUS, BASE_VISION_RADIUS, CHECK_EVENT_INTERVAL, ELIXIR_REGEN_INTERVAL, HAND_REGEN_INTERVAL,
+    START_GAME_EVENTS_AT, STARTING_ELIXIR,
 };
 
 use crate::exchange::{EventTarget, GameCommand, OutgoingEvent, PendingCommands, PendingEvents, PendingSnapshots};
 use crate::map::Map;
 use crate::player::{Names, Player, PlayerId, PlayerNames, PlayerStats, Players, Team};
 use crate::systems::{
-    ElixirBoostEnd, ElixirRegen, EventNoise, Every, GameClock, HandRefresh, LastEventCheck, ScheduledEvent,
-    advance_clock, after, apply_commands, finish_card_upgrade, handle_events, move_units, random_event_noise,
-    refresh_hand, regen_elixir, remove_expired_modifiers, update_vision,
+    ElixirBoostEnd, ElixirRegen, EventNoise, Every, GameClock, HandRefresh, KnownEntities, LastEventCheck,
+    ScheduledEvent, advance_clock, after, apply_commands, entity_state, finish_card_upgrade, handle_events,
+    move_units, random_event_noise, refresh_hand, regen_elixir, remove_expired_modifiers, sync_entities,
+    update_vision,
 };
 use crate::territory::Territory;
 use game_protocol::GameEvent;
@@ -42,7 +43,7 @@ fn init_world(cards: Arc<CardDatabase>) -> World {
     world.insert_resource(LastEventCheck(start + START_GAME_EVENTS_AT - CHECK_EVENT_INTERVAL));
     world.insert_resource(EventNoise(random_event_noise()));
     world.init_resource::<Occupancy>();
-    world.init_resource::<Territory>();
+    world.init_resource::<KnownEntities>();
 
     world
 }
@@ -65,6 +66,19 @@ fn init_team_visions(teams: &[Vec<String>; 2], map: &Map) -> Vec<HashSet<Hex>> {
     team_visions
 }
 
+/// every player starts with the cells around his base (base of player i = bases[i])
+fn init_territory(nb_players: u8, map: &Map) -> Territory {
+    let mut territory = Territory::default();
+    for id in 0..nb_players {
+        if let Some(&base) = map.bases.get(id as usize) {
+            for cell in map.cells_around(base, BASE_TERRITORY_RADIUS) {
+                territory.claim(cell, PlayerId(id));
+            }
+        }
+    }
+    territory
+}
+
 /// converts the card names chosen in the lobby into a Deck
 fn build_deck(name: &str, decks: &HashMap<String, Vec<String>>, cards: &CardDatabase) -> Result<Deck, String> {
     let deck_cards: Vec<Card> = decks
@@ -72,8 +86,9 @@ fn build_deck(name: &str, decks: &HashMap<String, Vec<String>>, cards: &CardData
         .ok_or(format!("{name} has no deck"))?
         .iter()
         .map(|card| {
+            // private cards cannot be in a deck
             cards
-                .get_id_of(card)
+                .get_public_id_of(card)
                 .and_then(|id| cards.get_card(id))
                 .cloned()
                 .ok_or(format!("unknown card {card}"))
@@ -141,6 +156,7 @@ impl Engine {
         let nb_players = teams.iter().map(|users| users.len()).sum::<usize>() as u8;
         let map = Map::new(nb_players, teams[0].len() as u8)?;
         let team_visions = init_team_visions(teams, &map);
+        world.insert_resource(init_territory(nb_players, &map));
         let (players, names) = init_players(&mut world, teams, &team_visions, decks, &cards)?;
 
         // Add entities
@@ -162,6 +178,7 @@ impl Engine {
                 handle_events.run_if(after(START_GAME_EVENTS_AT)),
                 move_units,
                 update_vision,
+                sync_entities,
             ).chain()
         );
 
@@ -183,7 +200,22 @@ impl Engine {
             .filter_map(|&entity| self.world.get::<Player>(entity))
             .collect();
         let names = &self.world.resource::<Names>().0;
-        actions::generate_snapshot(player, &all, names, self.world.resource::<Map>())
+        let cards = &self.world.resource::<Cards>().0;
+
+        // the entities the player already knows: the next updates will be about them
+        let entities = self
+            .world
+            .resource::<KnownEntities>()
+            .of(player)
+            .filter_map(|entity| {
+                let pos = self.world.get::<Position>(entity)?;
+                let health = self.world.get::<Health>(entity)?;
+                let card = self.world.get::<CardRef>(entity)?;
+                let owner = self.world.get::<Owner>(entity);
+                Some(entity_state(entity, pos, health, card, owner, cards, names))
+            })
+            .collect();
+        actions::generate_snapshot(player, &all, names, self.world.resource::<Map>(), entities)
     }
 
     /// add this command to the pending commands

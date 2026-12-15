@@ -3,23 +3,29 @@
 use bevy_ecs::prelude::*;
 
 use crate::constants::UNIT_SPEED_SCALE;
-use crate::cards::{MovePath, Occupancy, Position, Unit};
+use crate::cards::{Buffs, Effects, MovePath, Occupancy, Owner, Position, Unit};
+use crate::combat::{self, Relations};
+use crate::player::Player;
 use super::clock::GameClock;
 use crate::map::{Map, move_cost};
 use crate::map::coords::hex_to_world;
 
-/// moves every unit with a MovePath, slowed down by the terrain of the cell it is on.
+/// moves every unit with a MovePath at its speed (card, buffs and element of its owner),
+/// slowed down by the terrain of the cell it is on.
 /// the MovePath is removed when the goal is reached, or if the unit is stuck (Water)
 pub(crate) fn move_units(
     clock: Res<GameClock>,
     map: Res<Map>,
     mut occupancy: ResMut<Occupancy>,
-    mut units: Query<(Entity, &Unit, &mut Position, &mut MovePath)>,
+    players: Query<&Player>,
+    mut units: Query<(Entity, &mut Position, &mut MovePath, &Effects, &Buffs, Option<&Owner>), With<Unit>>,
     mut commands: Commands,
 ) {
-    for (entity, unit, mut pos, mut path) in &mut units {
+    let relations = Relations::new(players.iter());
+    for (entity, mut pos, mut path, effects, buffs, owner) in &mut units {
         // distance this unit can cover during this tick on a cell of move cost 1
-        let mut budget = unit.speed as f32 * UNIT_SPEED_SCALE * clock.delta_secs();
+        let speed = combat::speed(effects, buffs, relations.bonus(owner.map(|owner| owner.0)));
+        let mut budget = speed * UNIT_SPEED_SCALE * clock.delta_secs();
 
         while budget > 0.0 {
             let Some(&next) = path.cells.front() else {

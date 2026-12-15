@@ -1,86 +1,74 @@
 [
   {
-    "name": "Fireball",
-    "cost": 3,
-    "card_type": { "type": "Spell", "specs": { "radius": 1, "range": 5 } },
-    "rarity": "Common",
-    "opps_effects": { "damage": 40 }
-  },
-  {
     "name": "Archer",
     "cost": 2,
-    "card_type": { "type": "Unit", "specs": { "health": 50, "range": 3, "radius": 0, "speed": 1 } },
+    "card_type": { "type": "Unit", "specs": { "health": 50, "range": 3, "radius": 0 } },
     "rarity": "Common",
     "opps_effects": { "damage": 8 }
   },
+  {
+    "name": "Bombo",
+    "cost": 2,
+    "card_type": { "type": "Unit", "specs": { "health": 50, "range": 3, "radius": 0 } },
+    "rarity": "Epic",
+    "opps_effects": { "damage": 8 }
+  },
+  {
+    "name": "Cochonlier",
+    "cost": 2,
+    "card_type": { "type": "Unit", "specs": { "health": 50, "range": 3, "radius": 0 } },
+    "rarity": "Rare",
+    "opps_effects": { "damage": 8 }
+  },
+
   {
     "name": "Tower",
     "cost": 4,
-    "card_type": { "type": "Building", "specs": { "health": 200, "range": 4, "radius": 0, "speed": 1 } },
+    "card_type": { "type": "Building", "specs": { "health": 200, "range": 4, "radius": 0 } },
     "rarity": "Common",
     "opps_effects": { "damage": 12 }
   },
   {
-    "name": "Fireball2",
+    "name": "Wall",
+    "cost": 4,
+    "card_type": { "type": "Building", "specs": { "health": 200, "range": 0, "radius": 0 } },
+    "rarity": "Common"
+  },
+
+
+  {
+    "name": "Fireball",
     "cost": 3,
-    "card_type": { "type": "Spell", "specs": { "radius": 1, "range": 5 } },
+    "card_type": { "type": "Spell", "specs": { "radius": 1, "range": 5, "duration": 0 } },
     "rarity": "Common",
     "opps_effects": { "damage": 40 }
   },
   {
-    "name": "Archer2",
-    "cost": 2,
-    "card_type": { "type": "Unit", "specs": { "health": 50, "range": 3, "radius": 0, "speed": 1 } },
-    "rarity": "Common",
-    "opps_effects": { "damage": 8 }
-  },
-  {
-    "name": "Tower2",
+    "name": "Shield",
     "cost": 4,
-    "card_type": { "type": "Building", "specs": { "health": 200, "range": 4, "radius": 0, "speed": 1 } },
-    "rarity": "Common",
-    "opps_effects": { "damage": 12 }
+    "card_type": { "type": "Spell", "specs": { "radius": 2, "range": 5, "duration": 10 } },
+    "rarity": "Rare",
+    "team_effects": { "protection": 40 }
   },
   {
-    "name": "Fireball3",
-    "cost": 3,
-    "card_type": { "type": "Spell", "specs": { "radius": 1, "range": 5 } },
-    "rarity": "Common",
-    "opps_effects": { "damage": 40 }
+    "name": "War drum",
+    "cost": 5,
+    "card_type": { "type": "Spell", "specs": { "radius": 2, "range": 5, "duration": 8 } },
+    "rarity": "Epic",
+    "team_effects": { "speed": 1.5, "attack_speed": 1.5 }
   },
   {
-    "name": "Archer3",
-    "cost": 2,
-    "card_type": { "type": "Unit", "specs": { "health": 50, "range": 3, "radius": 0, "speed": 1 } },
-    "rarity": "Common",
-    "opps_effects": { "damage": 8 }
+    "name": "Freeze",
+    "cost": 5,
+    "card_type": { "type": "Spell", "specs": { "radius": 2, "range": 5, "duration": 8 } },
+    "rarity": "Epic",
+    "opps_effects": { "speed": 0.0, "attack_speed": 0.0 }
   },
   {
-    "name": "Tower3",
-    "cost": 4,
-    "card_type": { "type": "Building", "specs": { "health": 200, "range": 4, "radius": 0, "speed": 1 } },
-    "rarity": "Common",
-    "opps_effects": { "damage": 12 }
-  },
-  {
-    "name": "Fireball4",
-    "cost": 3,
-    "card_type": { "type": "Spell", "specs": { "radius": 1, "range": 5 } },
-    "rarity": "Common",
-    "opps_effects": { "damage": 40 }
-  },
-  {
-    "name": "Archer4",
-    "cost": 2,
-    "card_type": { "type": "Unit", "specs": { "health": 50, "range": 3, "radius": 0, "speed": 1 } },
-    "rarity": "Common",
-    "opps_effects": { "damage": 8 }
-  },
-  {
-    "name": "Tower4",
-    "cost": 4,
-    "card_type": { "type": "Building", "specs": { "health": 200, "range": 4, "radius": 0, "speed": 1 } },
-    "rarity": "Common",
-    "opps_effects": { "damage": 12 }
+    "name": "Heal",
+    "cost": 5,
+    "card_type": { "type": "Spell", "specs": { "radius": 2, "range": 5, "duration": 8 } },
+    "rarity": "Epic",
+    "team_effects": { "health": 20 }
   }
 ]

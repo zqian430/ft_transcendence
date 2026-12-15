@@ -2,6 +2,7 @@
 
 mod actions;
 mod cards;
+mod combat;
 pub mod constants;
 mod engine;
 mod exchange;

@@ -1,12 +1,13 @@
 //! simulation of one game
 
 use std::{collections::{HashSet, HashMap}, sync::Arc, time::Instant};
-use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor};
+use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor, world::CommandQueue};
 use hexx::Hex;
 
 use crate::actions;
-use crate::cards::{Card, CardDatabase, CardRef, Cards, Deck, Health, Occupancy, Owner, Position};
+use crate::cards::{Base, Card, CardDatabase, CardRef, Cards, Deck, Buffs, Health, Occupancy, Owner, Position};
 use crate::constants::{
+    BASE_CARD,
     BASE_TERRITORY_RADIUS, BASE_VISION_RADIUS, CHECK_EVENT_INTERVAL, ELIXIR_REGEN_INTERVAL, HAND_REGEN_INTERVAL,
     START_GAME_EVENTS_AT, STARTING_ELIXIR,
 };
@@ -16,8 +17,9 @@ use crate::map::Map;
 use crate::player::{Names, Player, PlayerId, PlayerNames, PlayerStats, Players, Team};
 use crate::systems::{
     ElixirBoostEnd, ElixirRegen, EventNoise, Every, GameClock, HandRefresh, KnownEntities, LastEventCheck,
-    ScheduledEvent, advance_clock, after, apply_commands, entity_state, finish_card_upgrade, handle_events,
-    move_units, random_event_noise, refresh_hand, regen_elixir, remove_expired_modifiers, sync_entities,
+    PendingSpells, ScheduledEvent, advance_clock, after, apply_commands, apply_spells, attack, entity_state,
+    finish_card_upgrade, handle_events, move_units, random_event_noise, refresh_hand, regen_elixir, remove_dead,
+    remove_expired_buffs, remove_expired_modifiers, sync_entities,
     update_vision,
 };
 use crate::territory::Territory;
@@ -44,6 +46,7 @@ fn init_world(cards: Arc<CardDatabase>) -> World {
     world.insert_resource(EventNoise(random_event_noise()));
     world.init_resource::<Occupancy>();
     world.init_resource::<KnownEntities>();
+    world.init_resource::<PendingSpells>();
 
     world
 }
@@ -77,6 +80,28 @@ fn init_territory(nb_players: u8, map: &Map) -> Territory {
         }
     }
     territory
+}
+
+/// deploys the base of every player (base of player i = bases[i]), a building of the private card BASE_CARD
+fn init_bases(world: &mut World, map: &Map, cards: &CardDatabase, nb_players: u8) -> Result<(), String> {
+    let card_id = cards.get_id_of(BASE_CARD).ok_or(format!("private card {BASE_CARD:?} not found"))?;
+    let card = cards.get_card(card_id).ok_or(format!("private card {BASE_CARD:?} not found"))?.clone();
+
+    world.resource_scope(|world, mut occupancy: Mut<Occupancy>| {
+        let mut queue = CommandQueue::default();
+        let mut commands = Commands::new(&mut queue, world);
+        for id in 0..nb_players {
+            let Some(&hex) = map.bases.get(id as usize) else {
+                continue;
+            };
+            let pos = Position::at_center(hex);
+            if let Some(entity) = occupancy.deploy(&mut commands, map, Some(PlayerId(id)), card_id, &card, pos) {
+                commands.entity(entity).insert(Base);
+            }
+        }
+        queue.apply(world);
+    });
+    Ok(())
 }
 
 /// converts the card names chosen in the lobby into a Deck
@@ -129,10 +154,7 @@ fn init_players(
             // Send player hand, with the first tick events
             let start_hand = OutgoingEvent {
                 target: EventTarget::Player(id),
-                event: GameEvent::NewHand {
-                    player: name.clone(),
-                    cards: player.deck.get_hand_names(),
-                },
+                event: player.new_hand_event(),
             };
             world.resource_mut::<PendingEvents>().0.push(start_hand);
 
@@ -158,6 +180,7 @@ impl Engine {
         let team_visions = init_team_visions(teams, &map);
         world.insert_resource(init_territory(nb_players, &map));
         let (players, names) = init_players(&mut world, teams, &team_visions, decks, &cards)?;
+        init_bases(&mut world, &map, &cards, nb_players)?;
 
         // Add entities
         world.insert_resource(Players(players));
@@ -171,11 +194,15 @@ impl Engine {
             (
                 advance_clock,
                 remove_expired_modifiers,
+                remove_expired_buffs,
                 regen_elixir,
                 finish_card_upgrade,
                 refresh_hand,
                 apply_commands,
                 handle_events.run_if(after(START_GAME_EVENTS_AT)),
+                apply_spells,
+                attack,
+                remove_dead,
                 move_units,
                 update_vision,
                 sync_entities,
@@ -201,6 +228,7 @@ impl Engine {
             .collect();
         let names = &self.world.resource::<Names>().0;
         let cards = &self.world.resource::<Cards>().0;
+        let now = self.world.resource::<GameClock>().now;
 
         // the entities the player already knows: the next updates will be about them
         let entities = self
@@ -210,9 +238,10 @@ impl Engine {
             .filter_map(|entity| {
                 let pos = self.world.get::<Position>(entity)?;
                 let health = self.world.get::<Health>(entity)?;
+                let buffs = self.world.get::<Buffs>(entity)?;
                 let card = self.world.get::<CardRef>(entity)?;
                 let owner = self.world.get::<Owner>(entity);
-                Some(entity_state(entity, pos, health, card, owner, cards, names))
+                Some(entity_state(entity, pos, health, buffs, card, owner, cards, names, now))
             })
             .collect();
         actions::generate_snapshot(player, &all, names, self.world.resource::<Map>(), entities)

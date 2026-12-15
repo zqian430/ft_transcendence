@@ -9,6 +9,7 @@ use crate::cards::{Card, CardType, MovePath, Position};
 use crate::exchange::EventTarget;
 use crate::errors::Error;
 use crate::map::{Map, move_cost};
+use crate::systems::SpellCast;
 use crate::player::{Player, PlayerId};
 
 /// play `card` from the player's hand at the world position `pos`,
@@ -35,9 +36,10 @@ pub fn play_card(
         .get_id_of(&card)
         .ok_or_else(|| Error::UnknownCard(card.clone()))?;
 
-    // Check player elixir capacity
-    if datas.elixir < card_datas.cost {
-        return Err(Error::NotEnoughElixir(datas.elixir, card_datas.cost, card_datas.name.clone()));
+    // Check player elixir capacity, the cost depends on his element
+    let cost = datas.element_bonus().cost_of(card_datas.cost);
+    if datas.elixir < cost {
+        return Err(Error::NotEnoughElixir(datas.elixir, cost, card_datas.name.clone()));
     }
 
     // Check the position is on the map
@@ -56,8 +58,12 @@ pub fn play_card(
 
     // Apply the card
     match card_datas.card_type {
-        // TODO: apply the spell effect around `position`
-        CardType::Spell { .. } => {}
+        // applied to the entities around `position` by the apply_spells system
+        CardType::Spell { .. } => ctx.spells.0.push(SpellCast {
+            caster: player,
+            card: card_datas.clone(),
+            hex: position.hex(),
+        }),
         CardType::Unit { .. } | CardType::Building { .. } => {
             let entity = ctx.occupancy.deploy(
                 &mut ctx.commands,
@@ -75,17 +81,21 @@ pub fn play_card(
 
     // Update player datas
     datas.deck.cycle(card.clone());
-    datas.elixir -= card_datas.cost;
+    datas.elixir -= cost;
 
-    Ok(vec![(
-        EventTarget::All,
-        GameEvent::CardPlayed {
-            player: get_player_name(&ctx.names.0, player),
-            card,
-            x: pos.x,
-            y: pos.y,
-        },
-    )])
+    Ok(vec![
+        (
+            EventTarget::All,
+            GameEvent::CardPlayed {
+                player: get_player_name(&ctx.names.0, player),
+                card,
+                x: pos.x,
+                y: pos.y,
+            },
+        ),
+        // the next card of the deck came in the hand
+        (EventTarget::Player(player), datas.new_hand_event()),
+    ])
 }
 
 /// where a card can be played (never on Water):

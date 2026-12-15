@@ -8,19 +8,40 @@ use crate::constants::{
     RARITY_EPIC, RARITY_LEGENDARY, RARITY_RARE, SPEED_BONUS_PER_LEVEL,
 };
 
-fn one() -> u32 { 1 }
-
 /// stats of what a card deploys, in the protocol for the CardUpgraded event
 pub use game_protocol::CardType;
 
-#[derive(Deserialize, Serialize, Debug, Clone, Default)]
+/// what a card does to the entities it reaches, `team_effects` on its side, `opps_effects` on the others:
+/// - spell: applied once at the impact, to every entity within `radius`.
+///   `damage` and `health` are instant, `protection`, `speed` and `attack_speed` last `duration` seconds
+/// - unit / building: `team_effects` are its own stats (protection, speed, attack_speed),
+///   `opps_effects.damage` is the damage of each of its attacks
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct CardEffect {
-    damage: u32,
-    protection: u32,
-    health: u32,
-    #[serde(default = "one")]
-    speed: u32,
+    /// instant damage
+    pub damage: u32,
+    /// percent of the damage taken that is ignored (can be negative)
+    pub protection: i32,
+    /// instant heal, never above the max health
+    pub health: u32,
+    /// movement speed multiplier
+    pub speed: f32,
+    /// attack speed multiplier
+    pub attack_speed: f32,
+}
+
+impl Default for CardEffect {
+    fn default() -> Self {
+        Self { damage: 0, protection: 0, health: 0, speed: 1.0, attack_speed: 1.0 }
+    }
+}
+
+impl CardEffect {
+    /// true if this effect changes a stat over time (protection, speed or attack speed)
+    pub fn is_lasting(&self) -> bool {
+        self.protection != 0 || self.speed != 1.0 || self.attack_speed != 1.0
+    }
 }
 
 fn stat_multiplier(bonus_per_level: f64, level: u8) -> f64 {
@@ -31,38 +52,45 @@ fn get_boosted_u32(value: u32, bonus_per_level: f64, level: u8) -> u32 {
     (value as f64 * stat_multiplier(bonus_per_level, level)).round() as u32
 }
 
-//TODO: speed and range as float, small values barely change once rounded
+//TODO: range as float, small values barely change once rounded
 fn get_boosted_u8(value: u8, bonus_per_level: f64, level: u8) -> u8 {
     (value as f64 * stat_multiplier(bonus_per_level, level)).round() as u8
 }
 
+fn get_boosted_f32(value: f32, bonus_per_level: f64, level: u8) -> f32 {
+    (value as f64 * stat_multiplier(bonus_per_level, level)) as f32
+}
+
 fn boost_card_type(card_type: &CardType, level: u8) -> CardType {
     match *card_type {
-        CardType::Spell { radius, range } => CardType::Spell {
+        CardType::Spell { radius, range, duration } => CardType::Spell {
             radius,
             range: get_boosted_u8(range, RANGE_BONUS_PER_LEVEL, level),
+            duration,
         },
-        CardType::Unit { health, range, radius, speed } => CardType::Unit {
+        CardType::Unit { health, range, radius } => CardType::Unit {
             health: get_boosted_u32(health, HEALTH_BONUS_PER_LEVEL, level),
             range: get_boosted_u8(range, RANGE_BONUS_PER_LEVEL, level),
             radius,
-            speed: get_boosted_u8(speed, SPEED_BONUS_PER_LEVEL, level),
         },
-        CardType::Building { health, range, radius, speed } => CardType::Building {
+        CardType::Building { health, range, radius } => CardType::Building {
             health: get_boosted_u32(health, HEALTH_BONUS_PER_LEVEL, level),
             range: get_boosted_u8(range, RANGE_BONUS_PER_LEVEL, level),
             radius,
-            speed,
         },
     }
 }
 
-/// `card` with the stats of `level`: health, range and unit speed from its type,
-/// damage from its effects on the opponents
+/// `card` with the stats of `level`: health and range from its type,
+/// damage and heal from its effects, and the speed of a unit
 pub fn boost_card(card: &Card, level: u8) -> Card {
     let mut boosted = card.clone();
     boosted.card_type = boost_card_type(&card.card_type, level);
     boosted.opps_effects.damage = get_boosted_u32(card.opps_effects.damage, DAMAGE_BONUS_PER_LEVEL, level);
+    boosted.team_effects.health = get_boosted_u32(card.team_effects.health, HEALTH_BONUS_PER_LEVEL, level);
+    if matches!(card.card_type, CardType::Unit { .. }) {
+        boosted.team_effects.speed = get_boosted_f32(card.team_effects.speed, SPEED_BONUS_PER_LEVEL, level);
+    }
     boosted
 }
 

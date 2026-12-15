@@ -1,6 +1,8 @@
 use std::collections::{HashMap, VecDeque};
+use std::time::Instant;
 
 use bevy_ecs::prelude::*;
+use game_protocol::BuffState;
 use hexx::{Hex, Vec2};
 
 use super::card::{Card, CardEffect, CardId, CardType};
@@ -62,7 +64,12 @@ pub struct CardRef(pub CardId);
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Health(pub u32);
 
-/// reach of a unit or building, copied from its card (`range` and `radius` of the specs)
+/// health of the card when it was deployed: heals never go above it
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MaxHealth(pub u32);
+
+/// reach of a unit or building, copied from its card: it attacks an enemy at most `range` cells away,
+/// and every enemy within `radius` cells of it (0 = only the target)
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Reach {
     pub range: u8,
@@ -76,11 +83,51 @@ pub struct Effects {
     pub opps: CardEffect,
 }
 
-/// marker + movement speed of a unit
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Unit {
-    pub speed: u8,
+/// a lasting effect of a spell on an entity
+#[derive(Debug, Clone)]
+pub struct Buff {
+    /// name of the spell that gave it
+    pub source: String,
+    pub effect: CardEffect,
+    pub expires_at: Instant,
 }
+
+/// buffs (team spells) and malus (enemy spells) currently on an entity
+#[derive(Component, Debug, Clone, Default)]
+pub struct Buffs(pub Vec<Buff>);
+
+impl Buffs {
+    pub fn speed(&self) -> f32 {
+        self.0.iter().map(|buff| buff.effect.speed).product()
+    }
+
+    pub fn attack_speed(&self) -> f32 {
+        self.0.iter().map(|buff| buff.effect.attack_speed).product()
+    }
+
+    pub fn protection(&self) -> i32 {
+        self.0.iter().map(|buff| buff.effect.protection).sum()
+    }
+
+    /// what the clients know about these buffs at `now`
+    pub fn to_protocol(&self, now: Instant) -> Vec<BuffState> {
+        self.0
+            .iter()
+            .map(|buff| BuffState {
+                card: buff.source.clone(),
+                seconds_left: buff.expires_at.saturating_duration_since(now).as_secs_f32(),
+            })
+            .collect()
+    }
+}
+
+/// when the entity can attack again (None: right now)
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct AttackCooldown(pub Option<Instant>);
+
+/// marker of a unit, its speed is `team_effects.speed`
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Unit;
 
 /// remaining route of a moving unit: the first cell is the next one to reach,
 /// the unit stops at `goal` (world position inside the last cell)
@@ -90,11 +137,13 @@ pub struct MovePath {
     pub goal: Vec2,
 }
 
-/// marker of a building, with the `speed` of its card
+/// marker of a building
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Building {
-    pub speed: u8,
-}
+pub struct Building;
+
+/// marker of the base of a player (a building of the private card BASE_CARD)
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Base;
 
 /// deployed entities on each hex
 #[derive(Resource, Debug, Default)]
@@ -134,15 +183,17 @@ impl Occupancy {
             pos,
             CardRef(card_id),
             Effects { team: card.team_effects.clone(), opps: card.opps_effects.clone() },
+            Buffs::default(),
+            AttackCooldown::default(),
         );
         let entity = match card.card_type {
             CardType::Spell { .. } => return None,
-            CardType::Unit { health, range, radius, speed } => commands
-                .spawn((base, Health(health), Reach { range, radius }, Unit { speed }))
+            CardType::Unit { health, range, radius } => commands
+                .spawn((base, Health(health), MaxHealth(health), Reach { range, radius }, Unit))
                 .id(),
-            CardType::Building { health, range, radius, speed } => {
+            CardType::Building { health, range, radius } => {
                 let entity = commands
-                    .spawn((base, Health(health), Reach { range, radius }, Building { speed }))
+                    .spawn((base, Health(health), MaxHealth(health), Reach { range, radius }, Building))
                     .id();
                 // indexed now: the spawn is deferred, a second building played in the same tick must see it
                 self.buildings.insert(pos.hex, entity);

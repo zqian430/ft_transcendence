@@ -7,7 +7,7 @@ mod utils;
 
 pub use card::CardType;
 pub use events::{
-    ChatEvent, EntityId, EntityState, EntityUpdate, GameEvent, MatchmakingEvent, PlayerState, SpecialGameEvent,
+    ChatEvent, EntityId, BuffState, EntityState, EntityUpdate, GameEvent, MatchmakingEvent, PlayerState, SpecialGameEvent,
     SpecialGameEventKind,
 };
 pub use exchange::{ClientMsg, ServerMsg};

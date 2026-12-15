@@ -98,16 +98,21 @@ pub struct Building {
 
 /// deployed entities on each hex
 #[derive(Resource, Debug, Default)]
-pub struct Occupancy(HashMap<Hex, Vec<Entity>>);
+pub struct Occupancy {
+    entities: HashMap<Hex, Vec<Entity>>,
+    /// the building of each hex: at most one, and buildings never move
+    buildings: HashMap<Hex, Entity>,
+}
 
 impl Occupancy {
     /// every entity on `hex`, of any player
     pub fn at(&self, hex: Hex) -> &[Entity] {
-        self.0.get(&hex).map_or(&[], Vec::as_slice)
+        self.entities.get(&hex).map_or(&[], Vec::as_slice)
     }
 
-    pub fn is_empty(&self, hex: Hex) -> bool {
-        self.at(hex).is_empty()
+    /// true if a building stands on `hex` (units can share a cell with it)
+    pub fn has_building(&self, hex: Hex) -> bool {
+        self.buildings.contains_key(&hex)
     }
 
     /// spawn the entity of `card` at `pos`, owned by `owner` (None = neutral, ex: game events).
@@ -135,9 +140,14 @@ impl Occupancy {
             CardType::Unit { health, range, radius, speed } => commands
                 .spawn((base, Health(health), Reach { range, radius }, Unit { speed }))
                 .id(),
-            CardType::Building { health, range, radius, speed } => commands
-                .spawn((base, Health(health), Reach { range, radius }, Building { speed }))
-                .id(),
+            CardType::Building { health, range, radius, speed } => {
+                let entity = commands
+                    .spawn((base, Health(health), Reach { range, radius }, Building { speed }))
+                    .id();
+                // indexed now: the spawn is deferred, a second building played in the same tick must see it
+                self.buildings.insert(pos.hex, entity);
+                entity
+            }
         };
 
         if let Some(owner) = owner {
@@ -167,20 +177,23 @@ impl Occupancy {
     /// remove `entity` (whose position is `pos`) from the index and the world
     pub fn despawn(&mut self, commands: &mut Commands, entity: Entity, pos: &Position) {
         self.remove(pos.hex, entity);
+        if self.buildings.get(&pos.hex) == Some(&entity) {
+            self.buildings.remove(&pos.hex);
+        }
         commands.entity(entity).despawn();
     }
 
     fn insert(&mut self, hex: Hex, entity: Entity) {
-        self.0.entry(hex).or_default().push(entity);
+        self.entities.entry(hex).or_default().push(entity);
     }
 
     fn remove(&mut self, hex: Hex, entity: Entity) {
-        let Some(entities) = self.0.get_mut(&hex) else {
+        let Some(entities) = self.entities.get_mut(&hex) else {
             return;
         };
         entities.retain(|&e| e != entity);
         if entities.is_empty() {
-            self.0.remove(&hex);
+            self.entities.remove(&hex);
         }
     }
 }

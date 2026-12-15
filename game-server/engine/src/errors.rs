@@ -26,6 +26,7 @@ pub enum Error {
     TooFarFromTerritory(f32, f32, u8),
     CellOccupied(f32, f32),
     CannotPlaceOnWater(f32, f32),
+    BuildingTerrain(f32, f32),
 
     // Card upgrade
     UpgradeLocked,
@@ -67,8 +68,11 @@ impl fmt::Display for Error {
             Error::TooFarFromTerritory(x, y, range) => {
                 write!(f, "position ({}, {}) is more than {} cells away from your territory", x, y, range)
             }
-            Error::CellOccupied(x, y) => write!(f, "position ({}, {}) is already occupied", x, y),
+            Error::CellOccupied(x, y) => write!(f, "position ({}, {}) already has a building", x, y),
             Error::CannotPlaceOnWater(x, y) => write!(f, "position ({}, {}) is on water", x, y),
+            Error::BuildingTerrain(x, y) => {
+                write!(f, "position ({}, {}): buildings only go on plain, desert or forest", x, y)
+            }
 
             // Card upgrade
             Error::UpgradeLocked => write!(f, "card upgrade is not unlocked"),

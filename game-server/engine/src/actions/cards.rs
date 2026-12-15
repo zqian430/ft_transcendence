@@ -88,7 +88,10 @@ pub fn play_card(
     )])
 }
 
-/// where a card can be played:
+/// where a card can be played (never on Water):
+/// - spell: at most `range` cells away from the player's territory
+/// - unit: inside the player's territory
+/// - building: inside the player's territory, on plain, desert or forest, on a cell without a building
 fn check_placement(
     player: PlayerId,
     card: &Card,
@@ -100,7 +103,10 @@ fn check_placement(
     if let CardType::Spell { range, .. } = card.card_type {
         if !ctx.territory.is_near(hex, player, range as u32) {
             return Err(Error::TooFarFromTerritory(pos.x, pos.y, range));
+        } else if ctx.map.get_cell(hex).is_some_and(|cell| cell.terrain == CellTerrain::Water) {
+            return Err(Error::CannotPlaceOnWater(pos.x, pos.y));
         }
+
         return Ok(());
     }
 
@@ -111,8 +117,13 @@ fn check_placement(
     if ctx.map.get_cell(hex).is_some_and(|cell| cell.terrain == CellTerrain::Water) {
         return Err(Error::CannotPlaceOnWater(pos.x, pos.y));
     }
-    if matches!(card.card_type, CardType::Building { .. }) && !ctx.occupancy.is_empty(hex) {
-        return Err(Error::CellOccupied(pos.x, pos.y));
+    if matches!(card.card_type, CardType::Building { .. }) {
+        if ctx.occupancy.has_building(hex) {
+            return Err(Error::CellOccupied(pos.x, pos.y));
+        }
+        if ctx.map.get_cell(hex).is_some_and(|cell| matches!(cell.terrain, CellTerrain::Mountain | CellTerrain::Mud)) {
+            return Err(Error::BuildingTerrain(pos.x, pos.y));
+        }
     }
     Ok(())
 }

@@ -1,28 +1,59 @@
 //! cards definitions
 
-use crate::constants::{RARITY_COMMON, RARITY_EPIC, RARITY_LEGENDARY, RARITY_RARE};
+use crate::constants::{
+    DAMAGE_BONUS_PER_LEVEL, HEALTH_BONUS_PER_LEVEL, RANGE_BONUS_PER_LEVEL, RARITY_COMMON,
+    RARITY_EPIC, RARITY_LEGENDARY, RARITY_RARE, SPEED_BONUS_PER_LEVEL,
+};
+pub use game_protocol::CardType;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-#[derive(Deserialize, Serialize, Debug, Clone)]
-#[serde(tag = "type", content = "specs", deny_unknown_fields)]
-pub enum CardType {
-    Spell {
-        damage: u32,
-        radius: u8,
-        range: u8,
-    },
-    Unit {
-        health: u32,
-        damage: u32,
-        range: u8,
-        speed: u8,
-    },
-    Building {
-        health: u32,
-        damage: u32,
-        range: u8,
-    },
+
+fn stat_multiplier(bonus_per_level: f64, level: u8) -> f64 {
+    (1.0 + bonus_per_level).powi(level as i32 - 1)
+}
+
+fn get_boosted_u32(value: u32, bonus_per_level: f64, level: u8) -> u32 {
+    (value as f64 * stat_multiplier(bonus_per_level, level)).round() as u32
+}
+
+//TODO: speed and range as float, small values barely change once rounded
+fn get_boosted_u8(value: u8, bonus_per_level: f64, level: u8) -> u8 {
+    (value as f64 * stat_multiplier(bonus_per_level, level)).round() as u8
+}
+
+pub fn boost_card(card_type: &CardType, level: u8) -> CardType {
+    match *card_type {
+        CardType::Spell {
+            damage,
+            radius,
+            range,
+        } => CardType::Spell {
+            damage: get_boosted_u32(damage, DAMAGE_BONUS_PER_LEVEL, level),
+            radius,
+            range: get_boosted_u8(range, RANGE_BONUS_PER_LEVEL, level),
+        },
+        CardType::Unit {
+            health,
+            damage,
+            range,
+            speed,
+        } => CardType::Unit {
+            health: get_boosted_u32(health, HEALTH_BONUS_PER_LEVEL, level),
+            damage: get_boosted_u32(damage, DAMAGE_BONUS_PER_LEVEL, level),
+            range: get_boosted_u8(range, RANGE_BONUS_PER_LEVEL, level),
+            speed: get_boosted_u8(speed, SPEED_BONUS_PER_LEVEL, level),
+        },
+        CardType::Building {
+            health,
+            damage,
+            range,
+        } => CardType::Building {
+            health: get_boosted_u32(health, HEALTH_BONUS_PER_LEVEL, level),
+            damage: get_boosted_u32(damage, DAMAGE_BONUS_PER_LEVEL, level),
+            range: get_boosted_u8(range, RANGE_BONUS_PER_LEVEL, level),
+        },
+    }
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq)]

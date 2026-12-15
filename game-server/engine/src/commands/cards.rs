@@ -23,16 +23,15 @@ pub fn play_card(
     ecs_commands: &mut Commands,
     names: &PlayerNames,
 ) -> Result<Responses, Error> {
-    // Check the card is one of the first cards of the deck
-    datas
+
+    let card_datas = datas
         .deck
-        .hand_index(&card)
+        .hand_contains_card(&card)
+        .cloned()
         .ok_or_else(|| Error::CardNotInHand(card.clone()))?;
 
-    // Get card datas
-    let (card_id, card_datas) = cards
+    let card_id = cards
         .get_id_of(&card)
-        .and_then(|id| cards.get_card(id).map(|c| (id, c)))
         .ok_or_else(|| Error::UnknownCard(card.clone()))?;
 
     // Check player elixir capacity

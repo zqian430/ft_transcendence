@@ -20,12 +20,27 @@ pub const CARDS_JSON: &str = "../cards.json";
 
 // Elixir
 pub const STARTING_ELIXIR: u32 = 10;
-pub const MAX_ELIXIR: u32 = 10;
+pub const MAX_ELIXIR: u32 = 100000;
+// TODO: multiply from the player stats
 pub const ELIXIR_REGEN_AMOUNT: u32 = 1;
 pub const ELIXIR_REGEN_INTERVAL: Duration = Duration::from_secs(1);
 
 // Deck
 pub const HAND_REGEN_INTERVAL: Duration = Duration::from_secs(45);
+
+// Card upgrade
+pub const CARD_UPGRADE_UNLOCK_COST: u32 = 8;
+pub const CARD_UPGRADE_BASE_COST: u32 = 3;
+/// cost of an upgrade = CARD_UPGRADE_BASE_COST * CARD_UPGRADE_COST_MULTIPLIER ^ level - 1
+pub const CARD_UPGRADE_COST_MULTIPLIER: u32 = 2;
+/// duration = level * CARD_UPGRADE_DURATION_PER_LEVEL
+pub const CARD_UPGRADE_DURATION_PER_LEVEL: Duration = Duration::from_secs(10);
+pub const MAX_CARD_LEVEL: u8 = 5;
+/// stat bonus per level per stat (it is a multiplier)
+pub const HEALTH_BONUS_PER_LEVEL: f64 = 0.20;
+pub const DAMAGE_BONUS_PER_LEVEL: f64 = 0.20;
+pub const RANGE_BONUS_PER_LEVEL: f64 = 0.10;
+pub const SPEED_BONUS_PER_LEVEL: f64 = 0.05;
 
 // Rarities
 pub const RARITY_COMMON: f64 = 0.78;

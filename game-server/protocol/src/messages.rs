@@ -49,6 +49,11 @@ pub enum GameMsg {
         y: f32,
     },
 
+    UnlockCardUpgrade {},
+    UpgradeCard {
+        card: String,
+    },
+
     // Alliance commands
     RequestAlliance {
         to_player: String,

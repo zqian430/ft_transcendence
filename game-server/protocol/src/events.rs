@@ -1,3 +1,4 @@
+use crate::card::CardType;
 use crate::map::{Cell, Map};
 use crate::utils::Element;
 use hexx::Hex;
@@ -100,6 +101,19 @@ pub enum GameEvent {
     NewHand {
         player: String,
         cards: Vec<String>,
+    },
+
+
+    CardUpgradeUnlocked {},
+    CardUpgradeStarted {
+        card: String,
+        level: u8,
+        duration: u16,
+    },
+    CardUpgraded {
+        card: String,
+        level: u8,
+        card_info: CardType,
     },
 
     // Special events

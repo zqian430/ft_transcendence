@@ -164,6 +164,7 @@ impl Engine {
                 advance_tick,
                 remove_expired_modifiers,
                 regen_elixir,
+                finish_card_upgrade,
                 refresh_hand,
                 apply_commands,
                 handle_events.run_if(after(START_GAME_EVENTS_AT)),
@@ -257,6 +258,37 @@ fn regen_elixir(
     }
 }
 
+/// ends the card upgrades whose time is over, and sends the new stats of the card
+fn finish_card_upgrade(mut events: ResMut<PendingEvents>, mut query: Query<&mut Player>) {
+    let current_time = Instant::now();
+    for mut player in &mut query {
+        let finished = player
+            .deck
+            .upgrade_in_progress
+            .as_ref()
+            .is_some_and(|(_, ends_at)| current_time >= *ends_at);
+        if !finished {
+            continue;
+        }
+        let Some((card, _)) = player.deck.upgrade_in_progress.take() else {
+            continue;
+        };
+
+        let level = player.deck.level_up_card(&card);
+        let Some(boosted) = player.deck.boosted_card(&card) else {
+            continue;
+        };
+        events.0.push(OutgoingEvent {
+            target: EventTarget::Player(player.id),
+            event: GameEvent::CardUpgraded {
+                card,
+                level,
+                card_info: boosted.card_type,
+            },
+        });
+    }
+}
+
 /// gives new hand to player every HAND_REGEN_INTERVAL
 fn refresh_hand(mut events: ResMut<PendingEvents>, mut last_regen: ResMut<LastHandRefresh>, mut query: Query<&mut Player>) {
     let current_time = Instant::now();
@@ -336,6 +368,8 @@ fn apply_commands(
                 &mut ecs_commands,
                 &names.0,
             ),
+            (GameMsg::UnlockCardUpgrade {}, _) => commands::unlock_card_upgrade(player, &mut datas),
+            (GameMsg::UpgradeCard { card }, _) => commands::upgrade_card(player, &mut datas, card),
 
             (GameMsg::RequestAlliance { .. }, Some((other, mut other_datas))) => {
                 commands::request_alliance(&names.0, player, &datas, other, &mut other_datas)

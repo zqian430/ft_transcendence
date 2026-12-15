@@ -18,6 +18,14 @@ pub enum Error {
     CardNotInHand(String),
     OutOfMap(f32, f32),
     NotEnoughElixir(u32, u32, String),
+
+    // Card upgrade
+    UpgradeLocked,
+    UpgradeAlreadyUnlocked,
+    UpgradeInProgress(String),
+    CardNotInDeck(String),
+    MaxCardLevel(String),
+    NotEnoughElixirForUpgrade(u32, u32),
 }
 
 impl fmt::Display for Error {
@@ -43,6 +51,16 @@ impl fmt::Display for Error {
             Error::CardNotInHand(name) => write!(f, "card {} is not in your hand", name),
             Error::OutOfMap(x, y) => write!(f, "position ({}, {}) is outside the map", x, y),
             Error::NotEnoughElixir(p_elixir, c_elixir, c_name) => write!(f, "not enough elixir (has {} and '{}' card need {})", p_elixir, c_name, c_elixir),
+
+            // Card upgrade
+            Error::UpgradeLocked => write!(f, "card upgrade is not unlocked"),
+            Error::UpgradeAlreadyUnlocked => write!(f, "card upgrade is already unlocked"),
+            Error::UpgradeInProgress(name) => write!(f, "card {} is already being upgraded", name),
+            Error::CardNotInDeck(name) => write!(f, "card {} is not in your deck", name),
+            Error::MaxCardLevel(name) => write!(f, "card {} is already at max level", name),
+            Error::NotEnoughElixirForUpgrade(player_elixir, cost) => {
+                write!(f, "not enough elixir (has {} and the upgrade needs {})", player_elixir, cost)
+            }
         }
     }
 }

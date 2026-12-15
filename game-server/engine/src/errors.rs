@@ -7,6 +7,9 @@ pub enum Error {
     PlayerAlreadyAlly(String),
     PlayerIsNotAlly(String),
     TargetIsSelf,
+
+    // Elements
+    ElementNotChose,
     ElementAlreadyChose,
 
     // Alliance
@@ -17,7 +20,13 @@ pub enum Error {
     UnknownCard(String),
     CardNotInHand(String),
     OutOfMap(f32, f32),
+    NoPath(f32, f32),
     NotEnoughElixir(u32, u32, String),
+    NotYourTerritory(f32, f32),
+    TooFarFromTerritory(f32, f32, u8),
+    CellOccupied(f32, f32),
+    CannotPlaceOnWater(f32, f32),
+    BuildingTerrain(f32, f32),
 
     // Card upgrade
     UpgradeLocked,
@@ -36,6 +45,9 @@ impl fmt::Display for Error {
             Error::PlayerAlreadyAlly(name) => write!(f, "player {} is already an ally", name),
             Error::PlayerIsNotAlly(name) => write!(f, "player {} is not an ally", name),
             Error::TargetIsSelf => write!(f, "you cannot target yourself"),
+
+            // Elements
+            Error::ElementNotChose => write!(f, "element is not chose"),
             Error::ElementAlreadyChose => write!(f, "element is already chose"),
 
             // Alliance
@@ -50,7 +62,17 @@ impl fmt::Display for Error {
             Error::UnknownCard(name) => write!(f, "unknown card {}", name),
             Error::CardNotInHand(name) => write!(f, "card {} is not in your hand", name),
             Error::OutOfMap(x, y) => write!(f, "position ({}, {}) is outside the map", x, y),
+            Error::NoPath(x, y) => write!(f, "no path to the target ({}, {})", x, y),
             Error::NotEnoughElixir(p_elixir, c_elixir, c_name) => write!(f, "not enough elixir (has {} and '{}' card need {})", p_elixir, c_name, c_elixir),
+            Error::NotYourTerritory(x, y) => write!(f, "position ({}, {}) is not in your territory", x, y),
+            Error::TooFarFromTerritory(x, y, range) => {
+                write!(f, "position ({}, {}) is more than {} cells away from your territory", x, y, range)
+            }
+            Error::CellOccupied(x, y) => write!(f, "position ({}, {}) already has a building", x, y),
+            Error::CannotPlaceOnWater(x, y) => write!(f, "position ({}, {}) is on water", x, y),
+            Error::BuildingTerrain(x, y) => {
+                write!(f, "position ({}, {}): buildings only go on plain, desert or forest", x, y)
+            }
 
             // Card upgrade
             Error::UpgradeLocked => write!(f, "card upgrade is not unlocked"),

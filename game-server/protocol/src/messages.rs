@@ -43,10 +43,13 @@ pub enum GameMsg {
         element: Element,
     },
     /// `card` = card name, (`x`, `y`) = world position (unit = hex radius, origin = center of hex (0, 0))
+    /// (`target_x`, `target_y`) = world position a unit walks to (ignored by buildings and spells)
     PlayCard {
         card: String,
         x: f32,
         y: f32,
+        target_x: f32,
+        target_y: f32,
     },
 
     UnlockCardUpgrade {},

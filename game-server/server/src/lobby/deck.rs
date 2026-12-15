@@ -16,8 +16,8 @@ pub fn handle(players: &Players, decks: &mut Decks, cards: &CardDatabase, from: 
 fn add_card(players: &Players, decks: &mut Decks, cards: &CardDatabase, from: UserId, name: String) {
     let Some(msg_sender) = players.get(&from) else { return };
 
-    // Check card exist
-    if cards.get_id_of(&name).is_none() {
+    // Check card exist (private cards are unknown to the players)
+    if cards.get_public_id_of(&name).is_none() {
         msg_sender.send_error(format!("unknown card {name}"));
         return;
     }
@@ -40,7 +40,7 @@ fn remove_card(players: &Players, decks: &mut Decks, cards: &CardDatabase, from:
     let Some(msg_sender) = players.get(&from) else { return };
 
     // Check card exist
-    if cards.get_id_of(&name).is_none() {
+    if cards.get_public_id_of(&name).is_none() {
         msg_sender.send_error(format!("unknown card {name}"));
         return;
     }
@@ -63,11 +63,11 @@ fn replace_card(players: &Players, decks: &mut Decks, cards: &CardDatabase, from
     let Some(msg_sender) = players.get(&from) else { return };
 
     // Check cards exists
-    if cards.get_id_of(&prev).is_none() {
+    if cards.get_public_id_of(&prev).is_none() {
         msg_sender.send_error(format!("unknown card {prev}"));
         return;
     }
-    if cards.get_id_of(&new).is_none() {
+    if cards.get_public_id_of(&new).is_none() {
         msg_sender.send_error(format!("unknown card {new}"));
         return;
     }

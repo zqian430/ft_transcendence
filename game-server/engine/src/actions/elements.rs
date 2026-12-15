@@ -1,5 +1,5 @@
 use super::utils::get_player_name;
-use crate::{Player, PlayerId, PlayerNames};
+use crate::player::{Player, PlayerId, PlayerNames};
 use game_protocol::{Element, GameEvent};
 
 pub fn chose_element(

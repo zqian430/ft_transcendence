@@ -6,7 +6,10 @@ mod messages;
 mod utils;
 
 pub use card::CardType;
-pub use events::{ChatEvent, GameEvent, MatchmakingEvent, PlayerState, SpecialGameEvent, SpecialGameEventKind};
+pub use events::{
+    ChatEvent, EntityId, EntityState, EntityUpdate, GameEvent, MatchmakingEvent, PlayerState, SpecialGameEvent,
+    SpecialGameEventKind,
+};
 pub use exchange::{ClientMsg, ServerMsg};
 pub use map::{Cell, CellKind, CellTerrain, Map};
 pub use messages::{DeckMsg, ChatMsg, GameMsg, MatchmakingMsg, TeamMode};

@@ -1,0 +1,40 @@
+//! what a player command does to the game (called by the `apply_commands` system)
+
+use bevy_ecs::prelude::*;
+use bevy_ecs::system::SystemParam;
+use game_protocol::GameEvent;
+
+use crate::cards::{Cards, Occupancy};
+use crate::exchange::EventTarget;
+use crate::map::Map;
+use crate::player::Names;
+use crate::systems::GameClock;
+use crate::territory::Territory;
+
+pub mod alliance;
+pub mod card_upgrades;
+pub mod cards;
+pub mod elements;
+pub mod snapshot;
+mod utils;
+
+pub use alliance::{accept_alliance, break_alliance, reject_alliance, request_alliance};
+pub use card_upgrades::{unlock_card_upgrade, upgrade_card};
+pub use cards::play_card;
+pub use elements::chose_element;
+pub use snapshot::generate_snapshot;
+
+/// events produced by an action
+pub type Responses = Vec<(EventTarget, GameEvent)>;
+
+/// everything of the world an action may need, besides the players
+#[derive(SystemParam)]
+pub struct ActionContext<'w, 's> {
+    pub names: Res<'w, Names>,
+    pub map: Res<'w, Map>,
+    pub cards: Res<'w, Cards>,
+    pub clock: Res<'w, GameClock>,
+    pub territory: Res<'w, Territory>,
+    pub occupancy: ResMut<'w, Occupancy>,
+    pub commands: Commands<'w, 's>,
+}

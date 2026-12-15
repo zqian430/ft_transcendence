@@ -1,0 +1,146 @@
+use std::collections::VecDeque;
+
+use game_protocol::{Cell, CellTerrain, GameEvent};
+use hexx::{Hex, Vec2};
+
+use super::utils::get_player_name;
+use super::{ActionContext, Responses};
+use crate::cards::{Card, CardType, MovePath, Position};
+use crate::exchange::EventTarget;
+use crate::errors::Error;
+use crate::map::{Map, move_cost};
+use crate::player::{Player, PlayerId};
+
+/// play `card` from the player's hand at the world position `pos`,
+/// a unit then walks to the world position `target`
+pub fn play_card(
+    player: PlayerId,
+    datas: &mut Player,
+    card: String,
+    pos: Vec2,
+    target: Vec2,
+    ctx: &mut ActionContext,
+) -> Result<Responses, Error> {
+    let cards = &ctx.cards.0;
+    let map = &ctx.map;
+
+    // Check the card is one of the first cards of the deck, with the stats of its level
+    let card_datas = datas
+        .deck
+        .hand_contains_card(&card)
+        .cloned()
+        .ok_or_else(|| Error::CardNotInHand(card.clone()))?;
+
+    let card_id = cards
+        .get_id_of(&card)
+        .ok_or_else(|| Error::UnknownCard(card.clone()))?;
+
+    // Check player elixir capacity
+    if datas.elixir < card_datas.cost {
+        return Err(Error::NotEnoughElixir(datas.elixir, card_datas.cost, card_datas.name.clone()));
+    }
+
+    // Check the position is on the map
+    let position = Position::from_world(pos);
+    if !map.contains(position.hex()) {
+        return Err(Error::OutOfMap(pos.x, pos.y));
+    }
+
+    check_placement(player, &card_datas, position, pos, ctx)?;
+
+    // Route of a unit, checked before anything is spent
+    let route = match card_datas.card_type {
+        CardType::Unit { .. } => Some(unit_route(map, position, target)?),
+        _ => None,
+    };
+
+    // Apply the card
+    match card_datas.card_type {
+        // TODO: apply the spell effect around `position`
+        CardType::Spell { .. } => {}
+        CardType::Unit { .. } | CardType::Building { .. } => {
+            let entity = ctx.occupancy.deploy(
+                &mut ctx.commands,
+                map,
+                Some(player),
+                card_id,
+                &card_datas,
+                position,
+            );
+            if let (Some(entity), Some(route)) = (entity, route) {
+                ctx.commands.entity(entity).insert(route);
+            }
+        }
+    }
+
+    // Update player datas
+    datas.deck.cycle(card.clone());
+    datas.elixir -= card_datas.cost;
+
+    Ok(vec![(
+        EventTarget::All,
+        GameEvent::CardPlayed {
+            player: get_player_name(&ctx.names.0, player),
+            card,
+            x: pos.x,
+            y: pos.y,
+        },
+    )])
+}
+
+/// where a card can be played (never on Water):
+/// - spell: at most `range` cells away from the player's territory
+/// - unit: inside the player's territory
+/// - building: inside the player's territory, on plain, desert or forest, on a cell without a building
+fn check_placement(
+    player: PlayerId,
+    card: &Card,
+    position: Position,
+    pos: Vec2,
+    ctx: &ActionContext,
+) -> Result<(), Error> {
+    let hex = position.hex();
+    if let CardType::Spell { range, .. } = card.card_type {
+        if !ctx.territory.is_near(hex, player, range as u32) {
+            return Err(Error::TooFarFromTerritory(pos.x, pos.y, range));
+        } else if ctx.map.get_cell(hex).is_some_and(|cell| cell.terrain == CellTerrain::Water) {
+            return Err(Error::CannotPlaceOnWater(pos.x, pos.y));
+        }
+
+        return Ok(());
+    }
+
+    if !ctx.territory.is_owned_by(hex, player) {
+        return Err(Error::NotYourTerritory(pos.x, pos.y));
+    }
+
+    if ctx.map.get_cell(hex).is_some_and(|cell| cell.terrain == CellTerrain::Water) {
+        return Err(Error::CannotPlaceOnWater(pos.x, pos.y));
+    }
+    if matches!(card.card_type, CardType::Building { .. }) {
+        if ctx.occupancy.has_building(hex) {
+            return Err(Error::CellOccupied(pos.x, pos.y));
+        }
+        if ctx.map.get_cell(hex).is_some_and(|cell| matches!(cell.terrain, CellTerrain::Mountain | CellTerrain::Mud)) {
+            return Err(Error::BuildingTerrain(pos.x, pos.y));
+        }
+    }
+    Ok(())
+}
+
+/// fastest route (terrain move costs, no Water) from `start` to the world position `target`
+fn unit_route(map: &Map, start: Position, target: Vec2) -> Result<MovePath, Error> {
+    let goal = Position::from_world(target);
+    if !map.contains(goal.hex()) {
+        return Err(Error::OutOfMap(target.x, target.y));
+    }
+
+    let mut cells: VecDeque<Hex> = map
+        .path(start.hex(), goal.hex(), |cell: &Cell| move_cost(cell.terrain))
+        .ok_or(Error::NoPath(target.x, target.y))?
+        .into();
+    // the path begins with the start cell, where the unit already is
+    cells.pop_front();
+
+    Ok(MovePath { cells, goal: target })
+}

@@ -40,6 +40,7 @@ WORKDIR /app
 # Copy only the compiled executable from step 1, owned by our restricted user
 COPY --from=builder --chown=gameuser:gameuser /usr/local/bin/app /app/server
 COPY engine/cards.json /app/engine/cards.json
+COPY engine/private_cards.json /app/engine/private_cards.json
 
 USER gameuser
 

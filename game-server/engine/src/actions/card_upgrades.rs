@@ -8,7 +8,8 @@ use crate::constants::{
     CARD_UPGRADE_UNLOCK_COST, MAX_CARD_LEVEL,
 };
 use crate::errors::Error;
-use crate::{EventTarget, Player, PlayerId};
+use crate::exchange::EventTarget;
+use crate::player::{Player, PlayerId};
 
 /// pay CARD_UPGRADE_UNLOCK_COST elixir to be able to upgrade cards
 pub fn unlock_card_upgrade(player: PlayerId, datas: &mut Player) -> Result<Responses, Error> {
@@ -31,7 +32,8 @@ fn upgrade_cost(target_level: u8) -> u32 {
 }
 
 /// start upgrading `card` to its next level, only one upgrade at a time
-pub fn upgrade_card(player: PlayerId, datas: &mut Player, card: String) -> Result<Responses, Error> {
+/// `now`: time of the current tick (GameClock)
+pub fn upgrade_card(player: PlayerId, datas: &mut Player, card: String, now: Instant) -> Result<Responses, Error> {
     if !datas.deck.upgrade_unlocked {
         return Err(Error::UpgradeLocked);
     }
@@ -57,7 +59,7 @@ pub fn upgrade_card(player: PlayerId, datas: &mut Player, card: String) -> Resul
 
     // Start the upgrade, it ends in finish_card_upgrade
     let duration = CARD_UPGRADE_DURATION_PER_LEVEL * target_level as u32;
-    datas.deck.upgrade_in_progress = Some((card.clone(), Instant::now() + duration));
+    datas.deck.upgrade_in_progress = Some((card.clone(), now + duration));
 
     Ok(vec![(
         EventTarget::Player(player),

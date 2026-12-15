@@ -12,11 +12,18 @@ pub const MANDATORY_AIR_PER_PLAYER: u16 = 500;
 pub const BASE_VISION_RADIUS: u32 = 2;
 /// number of cells seen around a deployed unit or building
 pub const UNIT_VISION_RADIUS: u32 = 1;
+/// number of cells owned around its base by a player at the start of the game
+pub const BASE_TERRITORY_RADIUS: u32 = 2;
+
+// Movement
+/// world units (hex radius) crossed per second by a unit of speed 1 on a cell of move cost 1
+pub const UNIT_SPEED_SCALE: f32 = 1.0;
 
 // Cards
 /// number of playable cards: the first ones of the deck
-pub const HAND_SIZE: usize = 5;
+pub const HAND_SIZE: usize = 4;
 pub const CARDS_JSON: &str = "../cards.json";
+pub const PRIVATE_CARDS_JSON: &str = "../private_cards.json";
 
 // Elixir
 pub const STARTING_ELIXIR: u32 = 10;

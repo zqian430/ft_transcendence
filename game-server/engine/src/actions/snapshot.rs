@@ -1,6 +1,7 @@
 use super::utils::{get_names_from_ids, get_player_name};
-use crate::{Player, PlayerId, PlayerNames, map::Map};
-use game_protocol::{GameEvent, PlayerState};
+use crate::map::Map;
+use crate::player::{Player, PlayerId, PlayerNames};
+use game_protocol::{EntityState, GameEvent, PlayerState};
 
 /// everything this player must know about the game.
 pub fn generate_snapshot(
@@ -8,6 +9,7 @@ pub fn generate_snapshot(
     players: &[&Player],
     players_names: &PlayerNames,
     map: &Map,
+    entities: Vec<EntityState>,
 ) -> Option<GameEvent> {
     let player_data = players.get(player.0 as usize)?;
     let mut teammates = Vec::new();
@@ -39,5 +41,6 @@ pub fn generate_snapshot(
         map: player_data
             .element
             .map(|_| map.to_protocol(&player_data.explored)),
+        entities,
     })
 }

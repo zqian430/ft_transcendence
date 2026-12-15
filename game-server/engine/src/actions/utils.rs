@@ -1,4 +1,4 @@
-use crate::{PlayerId, PlayerNames};
+use crate::player::{PlayerId, PlayerNames};
 
 /// name of a player, empty string if the id is unknown.
 pub(crate) fn get_player_name(players_names: &PlayerNames, id: PlayerId) -> String {

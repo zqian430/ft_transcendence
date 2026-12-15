@@ -4,11 +4,11 @@ use std::collections::HashMap;
 
 use fastnoise_lite::*;
 use hexx::{Hex, Vec2, hex};
-use rand::seq::{IndexedRandom, IteratorRandom};
+use rand::seq::{IndexedRandom, IteratorRandom, SliceRandom};
 
 use super::Map;
 use super::coords::hex_at_grid;
-use crate::constants::{EASY_MODE, MANDATORY_AIR_PER_PLAYER, MAX_MAP_GENERATIONS, MIN_BASE_DISTANCE, RATIO_TERRAIN};
+use crate::constants::{BASE_PLACEMENT_ATTEMPTS, EASY_MODE, MANDATORY_AIR_PER_PLAYER, MAX_MAP_GENERATIONS, MIN_BASE_DISTANCE, RATIO_TERRAIN};
 use game_protocol::{Cell, CellKind, CellTerrain};
 
 fn init_map(noise: FastNoiseLite, width: u8, height: u8) -> HashMap<Hex, Cell> {
@@ -217,21 +217,29 @@ impl Map {
             .collect()
     }
 
+    /// greedy random placement: shuffles the candidates and keeps each one far enough
+    /// from the bases already placed, retries with another order if it fails
     fn place_bases(candidates: &[Hex], nb_players: usize) -> Option<Vec<Hex>> {
         if candidates.len() < nb_players {
             return None;
         }
-        let bases: Vec<Hex> = candidates
-            .sample(&mut rand::rng(), nb_players)
-            .copied()
-            .collect();
-
-        let far_enough = bases.iter().enumerate().all(|(i, a)| {
-            bases[i + 1..]
-                .iter()
-                .all(|b| a.unsigned_distance_to(*b) >= MIN_BASE_DISTANCE as u32)
-        });
-        far_enough.then_some(bases)
+        let mut order = candidates.to_vec();
+        for _ in 0..BASE_PLACEMENT_ATTEMPTS {
+            order.shuffle(&mut rand::rng());
+            let mut bases: Vec<Hex> = Vec::with_capacity(nb_players);
+            for &candidate in &order {
+                let far_enough = bases
+                    .iter()
+                    .all(|base| base.unsigned_distance_to(candidate) >= MIN_BASE_DISTANCE as u32);
+                if far_enough {
+                    bases.push(candidate);
+                    if bases.len() == nb_players {
+                        return Some(bases);
+                    }
+                }
+            }
+        }
+        None
     }
 
     /// EASY_MODE: resources between the teams, else on random cells

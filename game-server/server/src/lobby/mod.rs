@@ -196,9 +196,16 @@ impl Lobby {
         for user in match_info.teams.iter().flatten() {
             self.in_game.insert(user.clone(), game_id);
         }
-        let [team_a, team_b] = &match_info.teams;
-        self.notify_match_found(team_a, team_b, &game_sender);
-        self.notify_match_found(team_b, team_a, &game_sender);
+        for (i, team) in match_info.teams.iter().enumerate() {
+            let opponents: Vec<UserId> = match_info
+                .teams
+                .iter()
+                .enumerate()
+                .filter(|(j, _)| *j != i)
+                .flat_map(|(_, other)| other.iter().cloned())
+                .collect();
+            self.notify_match_found(team, &opponents, &game_sender);
+        }
 
         let player_senders: HashMap<UserId, ClientMsgSender> = match_info
             .teams

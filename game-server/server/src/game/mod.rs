@@ -54,16 +54,14 @@ impl fmt::Display for GameId {
 pub async fn run(
     id: GameId,
     team_mode: TeamMode,
-    teams: [Vec<UserId>; 2],
+    teams: Vec<Vec<UserId>>,
     user_senders: HashMap<UserId, ClientMsgSender>,
     decks: HashMap<UserId, Vec<String>>,
     mut inputs: mpsc::Receiver<GameInput>,
     cards: Arc<CardDatabase>,
 ) -> GameId {
     info!(
-        "game {id} started in {team_mode:?}: {:?} vs {:?}",
-        teams[0], teams[1]
-    );
+        "game {id} started in {team_mode:?}: {teams:?}");
 
     let mut engine = match Engine::new(&teams, &decks, cards) {
         Ok(engine) => engine,

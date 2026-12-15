@@ -1,6 +1,12 @@
 # login/register: 10 requests per minute per client IP (against password guessing)
 limit_req_zone $binary_remote_addr zone=auth:10m rate=10r/m;
 
+# file types missing from nginx's default list (wasm is already in it)
+types {
+    model/gltf+json   gltf;
+    model/gltf-binary glb;
+}
+
 server {
     listen ${NGINX_HTTPS_PORT} ssl;
     server_name ${DOMAIN_NAME};
@@ -17,7 +23,13 @@ server {
     location / {
         root /usr/share/nginx/html;
         index index.html;
-        try_files $uri $uri/ /index.html;
+        # a missing file is a real 404, never index.html
+        try_files $uri $uri/ =404;
+    }
+
+    # no icon yet: empty answer, so the browser console stays clean
+    location = /favicon.ico {
+        return 204;
     }
 
     # plain HTTP sent to this HTTPS port: redirect to HTTPS

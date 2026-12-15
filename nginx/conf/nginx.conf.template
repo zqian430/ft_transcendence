@@ -9,6 +9,10 @@ server {
     ssl_certificate_key /etc/nginx/ssl/transcendence.key;
     ssl_protocols TLSv1.2 TLSv1.3;
 
+    # send the .gz files prepared by the Dockerfile to browsers that accept gzip
+    gzip_static on;
+    gzip_vary on;
+
     # Static files: the game front (Bevy, compiled to wasm)
     location / {
         root /usr/share/nginx/html;

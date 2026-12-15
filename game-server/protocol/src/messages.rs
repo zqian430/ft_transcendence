@@ -20,7 +20,7 @@ pub enum ChatMsg {
 }
 
 // Matchmaking
-#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TeamMode {
     Solo,
     Duo,
@@ -29,7 +29,7 @@ pub enum TeamMode {
 #[derive(Serialize, Deserialize, Debug)]
 #[serde(tag = "type", content = "payload", deny_unknown_fields)]
 pub enum MatchmakingMsg {
-    JoinQueue { team_mode: TeamMode },
+    JoinQueue { team_mode: TeamMode, nb_teams: u8 },
     LeaveQueue {},
 }
 

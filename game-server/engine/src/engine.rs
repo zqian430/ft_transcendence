@@ -49,7 +49,7 @@ fn init_world(cards: Arc<CardDatabase>) -> World {
 }
 
 /// cells each team sees at the start: around the bases of its players (base of player i = bases[i])
-fn init_team_visions(teams: &[Vec<String>; 2], map: &Map) -> Vec<HashSet<Hex>> {
+fn init_team_visions(teams: &[Vec<String>], map: &Map) -> Vec<HashSet<Hex>> {
     let mut team_visions = Vec::new();
     let mut first_id = 0;
     for users in teams {
@@ -100,7 +100,7 @@ fn build_deck(name: &str, decks: &HashMap<String, Vec<String>>, cards: &CardData
 
 fn init_players(
     world: &mut World,
-    teams: &[Vec<String>; 2],
+    teams: &[Vec<String>],
     team_visions: &[HashSet<Hex>],
     decks: &HashMap<String, Vec<String>>,
     cards: &CardDatabase,
@@ -147,7 +147,7 @@ fn init_players(
 impl Engine {
     /// teams are lists of player names, PlayerIds are given in order, team 0 first
     pub fn new(
-        teams: &[Vec<String>; 2],
+        teams: &[Vec<String>],
         decks: &HashMap<String, Vec<String>>,
         cards: Arc<CardDatabase>,
     ) -> Result<Self, String> {

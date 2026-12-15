@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 use game_protocol::{MatchmakingEvent, MatchmakingMsg, ServerMsg, TeamMode};
 use tracing::info;
@@ -13,16 +13,19 @@ fn team_size(team_mode: TeamMode) -> usize {
     }
 }
 
+/// maximum number of players in a game
+pub const MAX_PLAYERS: usize = 6;
+
 /// returned to the lobby when enough players were found to start a game
 pub struct MatchInfo {
     pub team_mode: TeamMode,
-    pub teams: [Vec<UserId>; 2],
+    pub teams: Vec<Vec<UserId>>,
 }
 
 #[derive(Default)]
 pub struct Matchmaking {
-    solo_queue: VecDeque<UserId>,
-    duo_queue: VecDeque<UserId>,
+    /// one queue per (team mode, number of teams)
+    queues: HashMap<(TeamMode, u8), VecDeque<UserId>>,
 }
 
 impl Matchmaking {
@@ -41,7 +44,7 @@ impl Matchmaking {
         let msg_sender = players.get(&from)?;
 
         match msg {
-            MatchmakingMsg::JoinQueue { team_mode } => {
+            MatchmakingMsg::JoinQueue { team_mode, nb_teams } => {
                 if let Some(game_id) = in_game.get(&from) {
                     msg_sender.send_error(format!("already in game {game_id}"));
                     return None;
@@ -50,10 +53,17 @@ impl Matchmaking {
                     msg_sender.send_error("already in queue");
                     return None;
                 }
-                info!("player {from} joined the {team_mode:?} queue");
-                self.queue_mut(team_mode).push_back(from);
+                let nb_players = team_size(team_mode) * nb_teams as usize;
+                if nb_teams < 2 || nb_players > MAX_PLAYERS {
+                    msg_sender.send_error(format!(
+                        "invalid number of teams: {nb_teams} (max {MAX_PLAYERS} players)"
+                    ));
+                    return None;
+                }
+                info!("player {from} joined the {team_mode:?} x{nb_teams} queue");
+                self.queue_mut(team_mode, nb_teams).push_back(from);
                 msg_sender.send(ServerMsg::Matchmaking(MatchmakingEvent::Joined {}));
-                self.get_match(team_mode)
+                self.get_match(team_mode, nb_teams)
             }
             MatchmakingMsg::LeaveQueue {} => {
                 if self.remove(&from) {
@@ -69,38 +79,36 @@ impl Matchmaking {
 
     ///removes the user from all queues, returns whether the user was removed
     pub fn remove(&mut self, to_remove: &UserId) -> bool {
-        let before = self.solo_queue.len() + self.duo_queue.len();
-        self.solo_queue.retain(|user| user != to_remove);
-        self.duo_queue.retain(|user| user != to_remove);
-        before != self.solo_queue.len() + self.duo_queue.len()
+        let mut removed = false;
+        for queue in self.queues.values_mut() {
+            let before = queue.len();
+            queue.retain(|user| user != to_remove);
+            removed |= queue.len() != before;
+        }
+        removed
     }
 
     pub fn is_in_queue(&self, user: &UserId) -> bool {
-        self.solo_queue.contains(user) || self.duo_queue.contains(user)
+        self.queues.values().any(|queue| queue.contains(user))
     }
 
-    fn queue_mut(&mut self, team_mode: TeamMode) -> &mut VecDeque<UserId> {
-        match team_mode {
-            TeamMode::Solo => &mut self.solo_queue,
-            TeamMode::Duo => &mut self.duo_queue,
-        }
+    fn queue_mut(&mut self, team_mode: TeamMode, nb_teams: u8) -> &mut VecDeque<UserId> {
+        self.queues.entry((team_mode, nb_teams)).or_default()
     }
 
-    /// takes the first players of the queue if there are enough to fill two teams
-    fn get_match(&mut self, team_mode: TeamMode) -> Option<MatchInfo> {
+    /// takes the first players of the queue if there are enough to fill every team
+    fn get_match(&mut self, team_mode: TeamMode, nb_teams: u8) -> Option<MatchInfo> {
         let team_size = team_size(team_mode);
-        let queue = self.queue_mut(team_mode);
+        let queue = self.queue_mut(team_mode, nb_teams);
 
-        if queue.len() < team_size * 2 {
+        if queue.len() < team_size * nb_teams as usize {
             return None;
         }
-        let team_a: Vec<UserId> = queue.drain(..team_size).collect();
-        let team_b: Vec<UserId> = queue.drain(..team_size).collect();
-        info!("match found between teams: {team_a:?} vs {team_b:?}");
+        let teams: Vec<Vec<UserId>> = (0..nb_teams)
+            .map(|_| queue.drain(..team_size).collect())
+            .collect();
+        info!("match found between teams: {teams:?}");
 
-        Some(MatchInfo {
-            team_mode,
-            teams: [team_a, team_b],
-        })
+        Some(MatchInfo { team_mode, teams })
     }
 }

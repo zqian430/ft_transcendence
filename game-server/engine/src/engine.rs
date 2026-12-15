@@ -16,7 +16,7 @@ use crate::constants::{
 };
 use crate::deployed::Occupancy;
 use crate::map::Map;
-use crate::player::{Names, Player, PlayerId, PlayerNames, Players, Team};
+use crate::player::{Names, Player, PlayerId, PlayerNames, PlayerStats, Players, Team};
 use crate::engine_struct::*;
 use crate::errors::Error;
 use crate::vision;
@@ -114,6 +114,7 @@ fn init_players(
                 invitations: Vec::new(),
                 alliances: Vec::new(),
                 elixir: STARTING_ELIXIR,
+                stats: PlayerStats::default(),
                 explored: team_visions[team].clone(),
                 deck: build_deck(name, decks, cards)?,
             };
@@ -161,6 +162,7 @@ impl Engine {
         schedule.add_systems(
             (
                 advance_tick,
+                remove_expired_modifiers,
                 regen_elixir,
                 refresh_hand,
                 apply_commands,
@@ -218,7 +220,15 @@ fn advance_tick(mut tick: ResMut<Tick>) {
     tick.0 += 1;
 }
 
-/// gives elixir to player every ELIXIR_REGEN_INTERVAL
+/// removes the temporary stat modifiers that are over
+fn remove_expired_modifiers(mut query: Query<&mut Player>) {
+    let current_time = Instant::now();
+    for mut player in &mut query {
+        player.stats.remove_expired(current_time);
+    }
+}
+
+/// gives elixir to player every ELIXIR_REGEN_INTERVAL, amount scaled by the player elixir multiplier
 fn regen_elixir(
     mut last_regen: ResMut<LastElixirRegen>,
     boost_end: Res<ElixirBoostEnd>,
@@ -237,9 +247,11 @@ fn regen_elixir(
     while current_time.duration_since(last_regen.0) >= interval {
         last_regen.0 += interval;
         for mut player in &mut query {
+            // rounded up when the multiplier gives a non integer amount
+            let amount = (ELIXIR_REGEN_AMOUNT as f32 * player.stats.elixir_multiplier()).ceil() as u32;
             player.elixir = player
                 .elixir
-                .saturating_add(ELIXIR_REGEN_AMOUNT)
+                .saturating_add(amount)
                 .min(MAX_ELIXIR);
         }
     }

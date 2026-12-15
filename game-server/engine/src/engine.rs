@@ -17,7 +17,7 @@ use crate::map::Map;
 use crate::player::{Names, Player, PlayerId, PlayerNames, PlayerStats, Players, Team};
 use crate::systems::{
     ElixirBoostEnd, ElixirRegen, EventNoise, Every, GameClock, HandRefresh, KnownEntities, LastEventCheck,
-    PendingSpells, ScheduledEvent, advance_clock, after, apply_commands, apply_spells, attack, entity_state,
+    PendingSpells, ScheduledEvent, advance_clock, after, apply_commands, apply_spells, attack, engage, entity_state,
     finish_card_upgrade, handle_events, move_units, random_event_noise, refresh_hand, regen_elixir, remove_dead,
     remove_expired_buffs, remove_expired_modifiers, sync_entities,
     update_vision,
@@ -201,6 +201,7 @@ impl Engine {
                 apply_commands,
                 handle_events.run_if(after(START_GAME_EVENTS_AT)),
                 apply_spells,
+                engage,
                 attack,
                 remove_dead,
                 move_units,

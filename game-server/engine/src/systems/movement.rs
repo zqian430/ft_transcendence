@@ -11,8 +11,6 @@ use crate::map::{Map, move_cost};
 use crate::map::coords::hex_to_world;
 
 /// moves every unit with a MovePath at its speed (card, buffs and element of its owner),
-/// slowed down by the terrain of the cell it is on.
-/// the MovePath is removed when the goal is reached, or if the unit is stuck (Water)
 pub(crate) fn move_units(
     clock: Res<GameClock>,
     map: Res<Map>,

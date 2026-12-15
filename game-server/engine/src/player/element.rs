@@ -10,13 +10,9 @@ use crate::constants::{
 /// modifiers applied to every card of a player
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ElementBonus {
-    /// multiplies the damage dealt by his entities and spells
     pub damage: f32,
-    /// multiplies the elixir cost of his cards
     pub cost: f32,
-    /// multiplies the movement speed of his units
     pub speed: f32,
-    /// added to the protection of his entities
     pub protection: i32,
 }
 

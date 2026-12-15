@@ -6,7 +6,12 @@ use hexx::Hex;
 use super::clock::GameClock;
 use game_protocol::GameEvent;
 
-use crate::cards::{AttackCooldown, Base, Buffs, Effects, Health, Occupancy, Owner, Position, Reach};
+use crate::actions::cards::unit_route;
+use crate::cards::{
+    AttackCooldown, Base, Buffs, Destination, Effects, Engaged, Health, MovePath, Occupancy, Owner, Position, Reach, Unit,
+};
+use crate::constants::UNIT_DETECTION_EXTRA_RANGE;
+use crate::map::Map;
 use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
 use crate::combat::{self, Relations};
 use crate::player::{Names, Player, PlayerId};
@@ -17,6 +22,75 @@ struct Target {
     hex: Hex,
     owner: Option<PlayerId>,
     protection: i32,
+}
+
+/// notices the closest living enemy within `range + UNIT_DETECTION_EXTRA_RANGE` cells:
+pub(crate) fn engage(
+    map: Res<Map>,
+    players: Query<&Player>,
+    targets: Query<(Entity, &Position, Option<&Owner>, &Health)>,
+    units: Query<
+        (Entity, &Position, Option<&Owner>, &Reach, &Effects, Option<&Destination>, Option<&Engaged>, Has<MovePath>),
+        With<Unit>,
+    >,
+    mut commands: Commands,
+) {
+    let relations = Relations::new(players.iter());
+
+    for (entity, pos, owner, reach, effects, destination, engaged, has_path) in &units {
+        if effects.opps.damage == 0 {
+            continue;
+        }
+        let owner = owner.map(|owner| owner.0);
+        let detection = reach.range as u32 + UNIT_DETECTION_EXTRA_RANGE;
+
+        // Closest living enemy it can notice
+        let enemy = targets
+            .iter()
+            .filter(|(_, _, other, health)| health.0 > 0 && relations.are_enemies(owner, other.map(|o| o.0)))
+            .map(|(target, target_pos, _, _)| (target_pos.hex().unsigned_distance_to(pos.hex()), target, target_pos))
+            .filter(|(distance, _, _)| *distance <= detection)
+            .min_by_key(|(distance, target, _)| (*distance, *target));
+
+        match enemy {
+            // In range: stop and fight
+            Some((distance, target, target_pos)) if distance <= reach.range as u32 => {
+                let mut unit = commands.entity(entity);
+                if has_path {
+                    unit.remove::<MovePath>();
+                }
+                let now = Engaged { target, target_hex: target_pos.hex() };
+                if engaged != Some(&now) {
+                    unit.insert(now);
+                }
+            }
+            // Noticed but too far: walk to it, new path only if needed
+            Some((_, target, target_pos)) => {
+                let now = Engaged { target, target_hex: target_pos.hex() };
+                if has_path && engaged == Some(&now) {
+                    continue;
+                }
+                if let Ok(route) = unit_route(&map, *pos, target_pos.world()) {
+                    commands.entity(entity).insert((route, now));
+                }
+            }
+            // Fight over (or nothing around): back to its destination
+            None => {
+                if engaged.is_none() {
+                    continue;
+                }
+                let mut unit = commands.entity(entity);
+                unit.remove::<Engaged>();
+                let route = destination
+                    .filter(|destination| destination.0.distance(pos.world()) > 0.01)
+                    .and_then(|destination| unit_route(&map, *pos, destination.0).ok());
+                match route {
+                    Some(route) => unit.insert(route),
+                    None => unit.remove::<MovePath>(),
+                };
+            }
+        }
+    }
 }
 
 /// every entity with damage attacks the closest enemy within its `range`,

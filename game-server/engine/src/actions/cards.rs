@@ -6,7 +6,7 @@ use hexx::{Hex, Vec2};
 
 use super::utils::get_player_name;
 use super::{ActionContext, Responses};
-use crate::cards::{Card, CardType, MovePath, Position};
+use crate::cards::{Card, CardType, Destination, Engaged, MovePath, Position};
 use crate::exchange::EventTarget;
 use crate::errors::Error;
 use crate::map::{Map, move_cost};
@@ -75,7 +75,7 @@ pub fn play_card(
                 position,
             );
             if let (Some(entity), Some(route)) = (entity, route) {
-                ctx.commands.entity(entity).insert(route);
+                ctx.commands.entity(entity).insert((route, Destination(target)));
             }
         }
     }
@@ -117,9 +117,10 @@ pub fn update_card_target(
         return Err(Error::NotAUnit(id));
     }
 
-    // New route from its current position, replaces the previous one
+    // New route from its current position, replaces the previous one;
+    // a fight in progress is reconsidered by the engage system at the next tick
     let route = unit_route(&ctx.map, *position, new_target)?;
-    ctx.commands.entity(entity).insert(route);
+    ctx.commands.entity(entity).insert((route, Destination(new_target))).remove::<Engaged>();
 
     Ok(vec![])
 }
@@ -162,7 +163,7 @@ fn check_placement(
 }
 
 /// fastest route (terrain move costs, no Water) from `start` to the world position `target`
-fn unit_route(map: &Map, start: Position, target: Vec2) -> Result<MovePath, Error> {
+pub(crate) fn unit_route(map: &Map, start: Position, target: Vec2) -> Result<MovePath, Error> {
     let goal = Position::from_world(target);
     if !map.contains(goal.hex()) {
         return Err(Error::OutOfMap(target.x, target.y));

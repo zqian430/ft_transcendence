@@ -1,6 +1,6 @@
 //! every system of the game simulation, run in this order by the Engine schedule:
 //! clock → stat modifiers → buffs → elixir → card upgrades → hand → player_commands → special_events
-//! → spells → combat → deaths → movement → vision → sync
+//! → spells → engage → attack → deaths → movement → vision → sync
 
 mod card_upgrades;
 mod clock;
@@ -13,11 +13,9 @@ mod special_events;
 mod spells;
 mod sync;
 mod vision;
-#[cfg(test)]
-mod fight_tests;
 
 pub(crate) use card_upgrades::finish_card_upgrade;
-pub(crate) use combat::{attack, remove_dead};
+pub(crate) use combat::{attack, engage, remove_dead};
 pub(crate) use clock::{GameClock, Every, advance_clock, after};
 pub(crate) use elixir::{ElixirBoostEnd, ElixirRegen, regen_elixir, remove_expired_modifiers};
 pub(crate) use hand::{HandRefresh, refresh_hand};

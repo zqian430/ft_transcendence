@@ -23,8 +23,6 @@ pub struct SpellCast {
 pub struct PendingSpells(pub Vec<SpellCast>);
 
 /// applies each spell to every entity within its radius:
-/// `opps_effects` on the enemies of the caster, `team_effects` on the others.
-/// damage and heal are instant, the other effects last `duration` seconds
 pub(crate) fn apply_spells(
     clock: Res<GameClock>,
     mut spells: ResMut<PendingSpells>,

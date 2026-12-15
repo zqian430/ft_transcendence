@@ -137,6 +137,18 @@ pub struct MovePath {
     pub goal: Vec2,
 }
 
+/// where the player sent a unit (PlayCard target, UpdateCardTarget): it goes back there after a fight
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub struct Destination(pub Vec2);
+
+/// a unit busy with an enemy: walking to it until it is in range, or fighting it.
+/// `target_hex`: cell of the enemy when the path to it was computed (a new path is needed if it moves)
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Engaged {
+    pub target: Entity,
+    pub target_hex: Hex,
+}
+
 /// marker of a building
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Building;

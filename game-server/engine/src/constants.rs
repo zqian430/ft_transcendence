@@ -10,11 +10,8 @@ pub const BASE_PLACEMENT_ATTEMPTS: usize = 50;
 pub const MANDATORY_AIR_PER_PLAYER: u16 = 500;
 
 // Map usage
-/// number of cells seen around a base at the start of the game
 pub const BASE_VISION_RADIUS: u32 = 2;
-/// number of cells seen around a deployed unit or building
 pub const UNIT_VISION_RADIUS: u32 = 1;
-/// number of cells owned around its base by a player at the start of the game
 pub const BASE_TERRITORY_RADIUS: u32 = 2;
 
 // Movement
@@ -24,6 +21,9 @@ pub const UNIT_SPEED_SCALE: f32 = 1.0;
 // Combat
 /// time between two attacks of an entity with an attack_speed of 1
 pub const BASE_ATTACK_PERIOD: Duration = Duration::from_secs(1);
+/// a unit notices the enemies at most `range + UNIT_DETECTION_EXTRA_RANGE` cells away:
+/// it walks to the closest one until it is in range, fights it, then goes back to its destination
+pub const UNIT_DETECTION_EXTRA_RANGE: u32 = 2;
 /// attack_speed under this value is raised to it (no infinite attack period)
 pub const MIN_ATTACK_SPEED: f32 = 0.1;
 /// protection (percent of the damage ignored) is kept in [MIN_PROTECTION, MAX_PROTECTION]:

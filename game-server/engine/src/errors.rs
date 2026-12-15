@@ -28,6 +28,11 @@ pub enum Error {
     CannotPlaceOnWater(f32, f32),
     BuildingTerrain(f32, f32),
 
+    // Deployed entities
+    UnknownEntity(u64),
+    NotYourEntity(u64),
+    NotAUnit(u64),
+
     // Card upgrade
     UpgradeLocked,
     UpgradeAlreadyUnlocked,
@@ -73,6 +78,9 @@ impl fmt::Display for Error {
             Error::BuildingTerrain(x, y) => {
                 write!(f, "position ({}, {}): buildings only go on plain, desert or forest", x, y)
             }
+            Error::UnknownEntity(id) => write!(f, "unknown unit {} (dead or never seen)", id),
+            Error::NotYourEntity(id) => write!(f, "unit {} is not yours", id),
+            Error::NotAUnit(id) => write!(f, "{} is a building, only units can move", id),
 
             // Card upgrade
             Error::UpgradeLocked => write!(f, "card upgrade is not unlocked"),

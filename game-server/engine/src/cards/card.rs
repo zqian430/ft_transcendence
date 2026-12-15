@@ -12,22 +12,13 @@ use crate::constants::{
 pub use game_protocol::CardType;
 
 /// what a card does to the entities it reaches, `team_effects` on its side, `opps_effects` on the others:
-/// - spell: applied once at the impact, to every entity within `radius`.
-///   `damage` and `health` are instant, `protection`, `speed` and `attack_speed` last `duration` seconds
-/// - unit / building: `team_effects` are its own stats (protection, speed, attack_speed),
-///   `opps_effects.damage` is the damage of each of its attacks
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct CardEffect {
-    /// instant damage
     pub damage: u32,
-    /// percent of the damage taken that is ignored (can be negative)
     pub protection: i32,
-    /// instant heal, never above the max health
     pub health: u32,
-    /// movement speed multiplier
     pub speed: f32,
-    /// attack speed multiplier
     pub attack_speed: f32,
 }
 

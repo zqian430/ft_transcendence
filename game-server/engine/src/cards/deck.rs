@@ -9,10 +9,8 @@ pub struct Deck {
     /// base stats of the cards, the level is applied when a card is drawn
     pub all_cards: Vec<Card>,
     pub current_cards: Vec<Card>,
-    /// level of each card, cards missing from the map are level 1
     card_levels: HashMap<String, u8>,
     pub upgrade_unlocked: bool,
-    /// card being upgraded and when its upgrade ends
     pub upgrade_in_progress: Option<(String, Instant)>,
 }
 

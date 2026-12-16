@@ -7,6 +7,7 @@ use game_protocol::GameEvent;
 use crate::cards::{Cards, Occupancy, Owner, Position, Unit};
 use crate::exchange::EventTarget;
 use crate::map::Map;
+use crate::passives::Passives;
 use crate::player::Names;
 use crate::systems::{GameClock, PendingSpells};
 use crate::territory::Territory;
@@ -15,6 +16,7 @@ pub mod alliance;
 pub mod card_upgrades;
 pub mod cards;
 pub mod elements;
+pub mod passives;
 pub mod snapshot;
 mod utils;
 
@@ -22,6 +24,7 @@ pub use alliance::{accept_alliance, break_alliance, reject_alliance, request_all
 pub use card_upgrades::{unlock_card_upgrade, upgrade_card};
 pub use cards::{play_card, update_card_target};
 pub use elements::chose_element;
+pub use passives::{unlock_passive_tree, upgrade_passive};
 pub use snapshot::generate_snapshot;
 
 /// events produced by an action
@@ -33,6 +36,7 @@ pub struct ActionContext<'w, 's> {
     pub names: Res<'w, Names>,
     pub map: Res<'w, Map>,
     pub cards: Res<'w, Cards>,
+    pub passives: Res<'w, Passives>,
     pub clock: Res<'w, GameClock>,
     pub territory: Res<'w, Territory>,
     pub occupancy: ResMut<'w, Occupancy>,

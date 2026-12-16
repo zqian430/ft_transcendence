@@ -41,6 +41,7 @@ WORKDIR /app
 COPY --from=builder --chown=gameuser:gameuser /usr/local/bin/app /app/server
 COPY engine/cards.json /app/engine/cards.json
 COPY engine/private_cards.json /app/engine/private_cards.json
+COPY engine/passives_tree.json /app/engine/passives_tree.json
 
 USER gameuser
 

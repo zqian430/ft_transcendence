@@ -26,21 +26,8 @@ impl Territory {
         self.0.insert(hex, player)
     }
 
-    /// makes `hex` neutral again, returns its previous owner
-    pub fn release(&mut self, hex: Hex) -> Option<PlayerId> {
-        self.0.remove(&hex)
-    }
-
     /// true if `hex` is owned by `player` or at most `distance` cells away from one of his cells
     pub fn is_near(&self, hex: Hex, player: PlayerId, distance: u32) -> bool {
         hex.range(distance).any(|cell| self.is_owned_by(cell, player))
-    }
-
-    /// every cell owned by `player`
-    pub fn cells_of(&self, player: PlayerId) -> impl Iterator<Item = Hex> + '_ {
-        self.0
-            .iter()
-            .filter(move |&(_, &owner)| owner == player)
-            .map(|(&hex, _)| hex)
     }
 }

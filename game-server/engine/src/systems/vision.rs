@@ -20,10 +20,19 @@ pub(crate) fn update_vision(
     map: Res<Map>,
     mut events: ResMut<PendingEvents>,
 ) {
+    if moved.is_empty() {
+        return;
+    }
+    let vision_radius: HashMap<PlayerId, u32> = players
+        .iter()
+        .map(|(id, player)| (*id, player.card_vision_radius()))
+        .collect();
+
     let mut seen_by_player: HashMap<PlayerId, HashSet<Hex>> = HashMap::new();
-    for (position, player) in &moved {
-        let cells = map.cells_around(position.hex(), UNIT_VISION_RADIUS);
-        seen_by_player.entry(player.0).or_default().extend(cells);
+    for (position, owner) in &moved {
+        let radius = vision_radius.get(&owner.0).copied().unwrap_or(UNIT_VISION_RADIUS);
+        let cells = map.cells_around(position.hex(), radius);
+        seen_by_player.entry(owner.0).or_default().extend(cells);
     }
     if seen_by_player.is_empty() {
         return;

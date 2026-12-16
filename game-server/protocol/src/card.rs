@@ -20,3 +20,21 @@ pub enum CardType {
         radius: u8,
     },
 }
+
+/// card being upgraded
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct CardUpgradeState {
+    pub card: String,
+    /// level reached at the end of the upgrade
+    pub level: u8,
+    pub remaining_secs: u16,
+}
+
+/// what a player knows about his card upgrades
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct CardUpgradesState {
+    pub unlocked: bool,
+    /// level of every card of the deck
+    pub levels: Vec<(String, u8)>,
+    pub in_progress: Option<CardUpgradeState>,
+}

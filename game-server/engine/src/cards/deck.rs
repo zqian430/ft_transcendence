@@ -45,11 +45,6 @@ impl Deck {
         res
     }
 
-    /// index of the card named `name` in the hand, if it is there
-    pub fn hand_index(&self, name: &str) -> Option<usize> {
-        self.hand().iter().position(|c| c.name == name)
-    }
-
     pub fn hand_contains_card(&self, name: &str) -> Option<&Card> {
         self.hand().iter().find(|c| c.name == name)
     }

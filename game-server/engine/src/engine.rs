@@ -14,28 +14,30 @@ use crate::constants::{
 
 use crate::exchange::{EventTarget, GameCommand, OutgoingEvent, PendingCommands, PendingEvents, PendingSnapshots};
 use crate::map::Map;
-use crate::player::{Names, Player, PlayerId, PlayerNames, PlayerStats, Players, Team};
+use crate::passives::Passives;
+use crate::player::{Names, PassiveProgress, Player, PlayerId, PlayerNames, PlayerStats, Players, Team};
 use crate::systems::{
     ElixirBoostEnd, ElixirRegen, EventNoise, Every, GameClock, HandRefresh, KnownEntities, LastEventCheck,
     PendingSpells, ScheduledEvent, advance_clock, after, apply_commands, apply_spells, attack, engage, entity_state,
-    finish_card_upgrade, handle_events, move_units, random_event_noise, refresh_hand, regen_elixir, remove_dead,
+    finish_card_upgrade, finish_passive_upgrade, handle_events, move_units, random_event_noise, refresh_hand, regen_elixir, remove_dead,
     remove_expired_buffs, remove_expired_modifiers, sync_entities,
     update_vision,
 };
 use crate::territory::Territory;
-use game_protocol::GameEvent;
+use game_protocol::{GameEvent, PassiveTree};
 
 pub struct Engine {
     world: World,
     schedule: Schedule,
 }
 
-fn init_world(cards: Arc<CardDatabase>) -> World {
+fn init_world(cards: Arc<CardDatabase>, passive_tree: Arc<PassiveTree>) -> World {
     let start = Instant::now();
     let mut world = World::new();
     world.insert_resource(GameClock::new(start));
     world.init_resource::<PendingCommands>();
     world.insert_resource(Cards(cards));
+    world.insert_resource(Passives(passive_tree));
     world.init_resource::<PendingEvents>();
     world.init_resource::<PendingSnapshots>();
     world.insert_resource(ScheduledEvent(None));
@@ -147,6 +149,7 @@ fn init_players(
                 alliances: Vec::new(),
                 elixir: STARTING_ELIXIR,
                 stats: PlayerStats::default(),
+                passives: PassiveProgress::default(),
                 explored: team_visions[team].clone(),
                 deck: build_deck(name, decks, cards)?,
             };
@@ -172,9 +175,10 @@ impl Engine {
         teams: &[Vec<String>],
         decks: &HashMap<String, Vec<String>>,
         cards: Arc<CardDatabase>,
+        passive_tree: Arc<PassiveTree>,
     ) -> Result<Self, String> {
         // Init world/map/players
-        let mut world = init_world(Arc::clone(&cards));
+        let mut world = init_world(Arc::clone(&cards), passive_tree);
         let nb_players = teams.iter().map(|users| users.len()).sum::<usize>() as u8;
         let map = Map::new(nb_players, teams[0].len() as u8)?;
         let team_visions = init_team_visions(teams, &map);
@@ -197,6 +201,7 @@ impl Engine {
                 remove_expired_buffs,
                 regen_elixir,
                 finish_card_upgrade,
+                finish_passive_upgrade,
                 refresh_hand,
                 apply_commands,
                 handle_events.run_if(after(START_GAME_EVENTS_AT)),
@@ -245,7 +250,8 @@ impl Engine {
                 Some(entity_state(entity, pos, health, buffs, card, owner, cards, names, now))
             })
             .collect();
-        actions::generate_snapshot(player, &all, names, self.world.resource::<Map>(), entities)
+        let passive_tree = &self.world.resource::<Passives>().0;
+        actions::generate_snapshot(player, &all, names, self.world.resource::<Map>(), entities, passive_tree, now)
     }
 
     /// add this command to the pending commands

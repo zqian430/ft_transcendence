@@ -62,6 +62,11 @@ pub enum GameMsg {
         card: String,
     },
 
+    UnlockPassiveTree {},
+    UpgradePassive {
+        node: String,
+    },
+
     // Alliance commands
     RequestAlliance {
         to_player: String,

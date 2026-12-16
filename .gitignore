@@ -4,3 +4,4 @@
 /game-front/trunk-*.tar.gz
 secrets
 .env
+backups/

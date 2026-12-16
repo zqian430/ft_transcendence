@@ -2,7 +2,7 @@
 COMPOSE = docker compose
 HOOKS = .githooks
 
-.PHONY: all hooks build up down restart logs clean fclean
+.PHONY: all hooks build up down restart logs clean fclean backup restore
 
 # Default behavior when running just "make"
 all: hooks build
@@ -15,10 +15,12 @@ hooks:
 
 # Force a rebuild and restart the containers
 build: secrets/google_client_secret.txt secrets/jwt_private.pem secrets/jwt_public.pem secrets/internal_api_secret.txt
+	@mkdir -p backups
 	$(COMPOSE) up --build -d
 
 # Start the containers in the background (detached)
 up: secrets/google_client_secret.txt secrets/jwt_private.pem secrets/jwt_public.pem secrets/internal_api_secret.txt
+	@mkdir -p backups
 	$(COMPOSE) up -d
 
 # Optional Google login secret: empty file if missing, so compose can start
@@ -51,6 +53,15 @@ restart: down up
 # Show live logs (Ctrl+C to exit)
 logs:
 	$(COMPOSE) logs -f
+
+# Save the database now (it is also saved automatically once a day)
+backup:
+	$(COMPOSE) exec backup backup.sh
+
+# Restore the newest backup, or a given one: make restore FILE=db_....dump
+restore:
+	$(COMPOSE) exec backup restore.sh $(FILE)
+	$(COMPOSE) restart admin-server
 
 # Remove stopped containers and unused networks
 clean:

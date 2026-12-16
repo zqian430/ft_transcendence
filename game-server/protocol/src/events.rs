@@ -26,6 +26,13 @@ pub enum MatchmakingEvent {
 }
 
 // Game
+/// what a player knows about another player
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct PlayerState {
+    pub name: String,
+    pub element: Option<Element>,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "type", content = "payload")]
 pub enum SpecialGameEvent {

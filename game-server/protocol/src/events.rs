@@ -32,6 +32,8 @@ pub enum SpecialGameEvent {
     RobberGoblin,
     PicoloDeleteCard(u8),
     CarbsBoost(u8),
+    /// the health of every unit and building was halved
+    Nuke,
 }
 
 /// which special event is coming, without its datas (computed when it happens)
@@ -41,6 +43,7 @@ pub enum SpecialGameEventKind {
     RobberGoblin,
     PicoloDeleteCard,
     CarbsBoost,
+    Nuke,
 }
 
 /// what a player knows about another player

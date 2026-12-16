@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use crate::cards::{Buffs, Effects};
+use crate::cards::{AttackSpeed, Buffs, Protection, Unit};
 use crate::constants::{BASE_ATTACK_PERIOD, MAX_PROTECTION, MIN_ATTACK_SPEED, MIN_PROTECTION};
 use crate::player::{ElementBonus, Player, PlayerId, Team};
 
@@ -51,21 +51,21 @@ impl Relations {
     }
 }
 
-/// movement speed multiplier of a unit
-pub fn speed(effects: &Effects, buffs: &Buffs, bonus: ElementBonus) -> f32 {
-    (effects.team.speed * buffs.speed() * bonus.speed).max(0.0)
+/// movement speed of a unit: base speed of its card, buffs and malus, element of its owner
+pub fn speed(unit: &Unit, buffs: &Buffs, bonus: ElementBonus) -> f32 {
+    (unit.speed * buffs.speed() * bonus.speed).max(0.0)
 }
 
-/// time between two attacks
-pub fn attack_period(effects: &Effects, buffs: &Buffs) -> Duration {
-    let attack_speed = (effects.team.attack_speed * buffs.attack_speed()).max(MIN_ATTACK_SPEED);
+/// time between two attacks: base attack speed of its card, buffs and malus
+pub fn attack_period(attack_speed: &AttackSpeed, buffs: &Buffs) -> Duration {
+    let attack_speed = (attack_speed.0 * buffs.attack_speed()).max(MIN_ATTACK_SPEED);
     BASE_ATTACK_PERIOD.div_f32(attack_speed)
 }
 
-/// percent of the damage taken that is ignored
-pub fn protection(effects: &Effects, buffs: &Buffs, bonus: ElementBonus) -> i32 {
-    (effects.team.protection + buffs.protection() + bonus.protection)
-        .clamp(MIN_PROTECTION, MAX_PROTECTION)
+/// percent of the damage taken that is ignored: base protection of its card, buffs and malus,
+/// element of its owner
+pub fn protection(protection: &Protection, buffs: &Buffs, bonus: ElementBonus) -> i32 {
+    (protection.0 + buffs.protection() + bonus.protection).clamp(MIN_PROTECTION, MAX_PROTECTION)
 }
 
 /// damage really taken by an entity with this protection

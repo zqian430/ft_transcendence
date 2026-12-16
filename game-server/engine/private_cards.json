@@ -8,7 +8,7 @@
   {
     "name": "Robber Goblin",
     "cost": 0,
-    "card_type": { "type": "Unit", "specs": { "health": 120, "range": 1, "radius": 0} },
+    "card_type": { "type": "Unit", "specs": { "health": 120, "range": 1, "radius": 0 } },
     "rarity": "Epic"
   }
 ]

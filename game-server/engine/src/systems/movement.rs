@@ -3,7 +3,7 @@
 use bevy_ecs::prelude::*;
 
 use super::clock::GameClock;
-use crate::cards::{Buffs, Effects, MovePath, Occupancy, Owner, Position, Unit};
+use crate::cards::{Buffs, MovePath, Occupancy, Owner, Position, Unit};
 use crate::combat::{self, Relations};
 use crate::constants::UNIT_SPEED_SCALE;
 use crate::map::coords::hex_to_world;
@@ -16,23 +16,20 @@ pub(crate) fn move_units(
     map: Res<Map>,
     mut occupancy: ResMut<Occupancy>,
     players: Query<&Player>,
-    mut units: Query<
-        (
-            Entity,
-            &mut Position,
-            &mut MovePath,
-            &Effects,
-            &Buffs,
-            Option<&Owner>,
-        ),
-        With<Unit>,
-    >,
+    mut units: Query<(
+        Entity,
+        &mut Position,
+        &mut MovePath,
+        &Unit,
+        &Buffs,
+        Option<&Owner>,
+    )>,
     mut commands: Commands,
 ) {
     let relations = Relations::new(players.iter());
-    for (entity, mut pos, mut path, effects, buffs, owner) in &mut units {
+    for (entity, mut pos, mut path, unit, buffs, owner) in &mut units {
         // distance this unit can cover during this tick on a cell of move cost 1
-        let speed = combat::speed(effects, buffs, relations.bonus(owner.map(|owner| owner.0)));
+        let speed = combat::speed(unit, buffs, relations.bonus(owner.map(|owner| owner.0)));
         let mut budget = speed * UNIT_SPEED_SCALE * clock.delta_secs();
 
         while budget > 0.0 {

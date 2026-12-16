@@ -6,7 +6,7 @@ use bevy_ecs::prelude::*;
 use hexx::Hex;
 
 use super::clock::GameClock;
-use crate::cards::{Buff, Buffs, Card, CardType, Effects, Health, MaxHealth, Owner, Position};
+use crate::cards::{Buff, Buffs, Card, CardType, Health, MaxHealth, Owner, Position, Protection};
 use crate::combat::{self, Relations};
 use crate::player::{Player, PlayerId};
 
@@ -30,7 +30,7 @@ pub(crate) fn apply_spells(
     mut targets: Query<(
         &Position,
         Option<&Owner>,
-        &Effects,
+        &Protection,
         &MaxHealth,
         &mut Health,
         &mut Buffs,
@@ -51,7 +51,7 @@ pub(crate) fn apply_spells(
         let caster = Some(spell.caster);
         let caster_bonus = relations.bonus(caster);
 
-        for (pos, owner, effects, max_health, mut health, mut buffs) in &mut targets {
+        for (pos, owner, base_protection, max_health, mut health, mut buffs) in &mut targets {
             if pos.hex().unsigned_distance_to(spell.hex) > radius as u32 {
                 continue;
             }
@@ -64,7 +64,8 @@ pub(crate) fn apply_spells(
 
             // Instant: damage then heal
             if effect.damage > 0 || effect.health > 0 {
-                let protection = combat::protection(effects, &buffs, relations.bonus(owner));
+                let protection =
+                    combat::protection(base_protection, &buffs, relations.bonus(owner));
                 let damage =
                     combat::damage_taken(caster_bonus.damage_of(effect.damage), protection);
                 let new_health = health
@@ -79,7 +80,7 @@ pub(crate) fn apply_spells(
 
             // Lasting: protection, speed, attack speed
             if duration > 0 && effect.is_lasting() {
-                buffs.0.push(Buff {
+                buffs.apply(Buff {
                     source: spell.card.name.clone(),
                     effect: effect.clone(),
                     expires_at: clock.now + Duration::from_secs(duration as u64),

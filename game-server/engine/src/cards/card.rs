@@ -73,25 +73,35 @@ fn boost_card_type(card_type: &CardType, level: u8) -> CardType {
             health,
             range,
             radius,
+            speed,
+            attack_speed,
+            protection,
         } => CardType::Unit {
             health: get_boosted_u32(health, HEALTH_BONUS_PER_LEVEL, level),
             range: get_boosted_u8(range, RANGE_BONUS_PER_LEVEL, level),
             radius,
+            speed: get_boosted_f32(speed, SPEED_BONUS_PER_LEVEL, level),
+            attack_speed,
+            protection,
         },
         CardType::Building {
             health,
             range,
             radius,
+            attack_speed,
+            protection,
         } => CardType::Building {
             health: get_boosted_u32(health, HEALTH_BONUS_PER_LEVEL, level),
             range: get_boosted_u8(range, RANGE_BONUS_PER_LEVEL, level),
             radius,
+            attack_speed,
+            protection,
         },
     }
 }
 
-/// `card` with the stats of `level`: health and range from its type,
-/// damage and heal from its effects, and the speed of a unit
+/// `card` with the stats of `level`: health, range and unit speed from its type,
+/// damage and heal from its effects
 pub fn boost_card(card: &Card, level: u8) -> Card {
     let mut boosted = card.clone();
     boosted.card_type = boost_card_type(&card.card_type, level);
@@ -99,10 +109,6 @@ pub fn boost_card(card: &Card, level: u8) -> Card {
         get_boosted_u32(card.opps_effects.damage, DAMAGE_BONUS_PER_LEVEL, level);
     boosted.team_effects.health =
         get_boosted_u32(card.team_effects.health, HEALTH_BONUS_PER_LEVEL, level);
-    if matches!(card.card_type, CardType::Unit { .. }) {
-        boosted.team_effects.speed =
-            get_boosted_f32(card.team_effects.speed, SPEED_BONUS_PER_LEVEL, level);
-    }
     boosted
 }
 

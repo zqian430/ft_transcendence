@@ -53,13 +53,6 @@ pub enum SpecialGameEventKind {
     Nuke,
 }
 
-/// what a player knows about another player
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct PlayerState {
-    pub name: String,
-    pub element: Option<Element>,
-}
-
 /// id of a deployed unit or building, stable for its whole life
 pub type EntityId = u64;
 

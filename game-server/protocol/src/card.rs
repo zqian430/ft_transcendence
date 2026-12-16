@@ -6,17 +6,19 @@ fn one() -> f32 {
 }
 
 /// stats of a card, depending on what it deploys (its damage is in the effects of the card, engine side).
-/// own stats of a unit or building, optional in the card data:
-/// - `speed`: base movement speed of a unit (default 1.0)
-/// - `attack_speed`: base attacks per BASE_ATTACK_PERIOD (default 1.0)
-/// - `protection`: percent of the damage taken that is ignored, can be negative (default 0)
+/// optional fields of a spell:
+/// - `reveal`: its caster (and his friends) sees its zone from the cast until the end of its effect (default false)
+/// - `delay`: seconds between the cast and the effect, every player is warned at the cast (default 0)
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "type", content = "specs", deny_unknown_fields)]
 pub enum CardType {
     Spell {
         radius: u8,
-        range: u8,
         duration: u8,
+        #[serde(default)]
+        reveal: bool,
+        #[serde(default)]
+        delay: u8,
     },
     Unit {
         health: u32,

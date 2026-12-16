@@ -32,6 +32,8 @@ pub enum SpecialGameEvent {
     RobberGoblin,
     PicoloDeleteCard(u8),
     CarbsBoost(u8),
+    /// the health of every unit and building was halved
+    Nuke,
 }
 
 /// which special event is coming, without its datas (computed when it happens)
@@ -41,6 +43,7 @@ pub enum SpecialGameEventKind {
     RobberGoblin,
     PicoloDeleteCard,
     CarbsBoost,
+    Nuke,
 }
 
 /// what a player knows about another player
@@ -96,9 +99,18 @@ pub enum GameEvent {
         player: String,
         element: Element,
     },
+    /// cells explored for the first time: their terrain is now known
     CellsRevealed {
         cells: Vec<(Hex, Cell)>,
         bases: Vec<Hex>,
+    },
+    /// changes of the cells the player sees right now (what stands on them is shown),
+    /// the other explored cells only show their terrain
+    VisionChanged {
+        /// cells seen from now on
+        visible: Vec<Hex>,
+        /// cells no longer seen, back to the terrain only
+        hidden: Vec<Hex>,
     },
     Error {
         message: String,
@@ -116,6 +128,8 @@ pub enum GameEvent {
         invitations: Vec<String>,
         alliances: Vec<String>,
         map: Option<Map>,
+        /// explored cells the player sees right now (replaces the previous ones)
+        visible: Vec<Hex>,
         /// every unit and building the player currently sees (replaces the known ones)
         entities: Vec<EntityState>,
         card_upgrades: CardUpgradesState,
@@ -142,6 +156,15 @@ pub enum GameEvent {
         card: String,
         x: f32,
         y: f32,
+    },
+    /// a spell with a delay was cast: its effect hits every entity within `radius` cells of (x, y) in `in_secs` seconds
+    SpellIncoming {
+        player: String,
+        card: String,
+        x: f32,
+        y: f32,
+        radius: u8,
+        in_secs: u8,
     },
     NewHand {
         player: String,

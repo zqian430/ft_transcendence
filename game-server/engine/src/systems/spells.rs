@@ -1,6 +1,6 @@
-//! effects of the spells played during the tick
+//! effects of the spells, applied when their delay is over
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use bevy_ecs::prelude::*;
 use hexx::Hex;
@@ -10,19 +10,21 @@ use crate::cards::{Buff, Buffs, Card, CardType, Health, MaxHealth, Owner, Positi
 use crate::combat::{self, Relations};
 use crate::player::{Player, PlayerId};
 
-/// a spell played by `caster` on `hex`, applied by `apply_spells` in the same tick
+/// a spell played by `caster` on `hex`, applied by `apply_spells` at `effect_at`
 #[derive(Debug)]
 pub struct SpellCast {
     pub caster: PlayerId,
     /// the card with the stats of its level
     pub card: Card,
     pub hex: Hex,
+    /// cast time + delay of the spell
+    pub effect_at: Instant,
 }
 
 #[derive(Resource, Debug, Default)]
 pub struct PendingSpells(pub Vec<SpellCast>);
 
-/// applies each spell to every entity within its radius:
+/// applies each spell whose delay is over to every entity within its radius:
 pub(crate) fn apply_spells(
     clock: Res<GameClock>,
     mut spells: ResMut<PendingSpells>,
@@ -36,12 +38,16 @@ pub(crate) fn apply_spells(
         &mut Buffs,
     )>,
 ) {
-    if spells.0.is_empty() {
+    if !spells.0.iter().any(|spell| spell.effect_at <= clock.now) {
         return;
     }
+    let (due, waiting) = std::mem::take(&mut spells.0)
+        .into_iter()
+        .partition::<Vec<_>, _>(|spell| spell.effect_at <= clock.now);
+    spells.0 = waiting;
     let relations = Relations::new(players.iter());
 
-    for spell in spells.0.drain(..) {
+    for spell in due {
         let CardType::Spell {
             radius, duration, ..
         } = spell.card.card_type

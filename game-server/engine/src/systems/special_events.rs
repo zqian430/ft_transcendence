@@ -9,7 +9,7 @@ use tracing::warn;
 
 use super::carbs::CarbsBoostEnd;
 use super::clock::GameClock;
-use crate::cards::{CardDatabase, Cards, Occupancy, Position};
+use crate::cards::{CardDatabase, Cards, Health, Occupancy, Position};
 use crate::constants::{CARBS_BOOST_DURATION, GAME_DURATION, HAND_SIZE};
 use crate::constants::{
     CHECK_EVENT_INTERVAL, EVENT_PREVENT_NOISE_SECS, EVENT_PROBA, EVENT_WARNING_DELAY,
@@ -49,6 +49,7 @@ pub(crate) fn handle_events(
     mut commands: Commands,
     clock: Res<GameClock>,
     mut boost_end: ResMut<CarbsBoostEnd>,
+    mut healths: Query<&mut Health>,
 ) {
     let current_time = clock.now;
     // Execute events after preventing all players
@@ -61,6 +62,7 @@ pub(crate) fn handle_events(
                 }
                 SpecialGameEventKind::PicoloDeleteCard => event_picolo_delete_card(&mut players),
                 SpecialGameEventKind::CarbsBoost => event_carbs_boost(&clock, &mut boost_end),
+                SpecialGameEventKind::Nuke => event_nuke(&mut healths),
             };
             for (target, event) in new_events {
                 events.0.push(OutgoingEvent { target, event });
@@ -79,9 +81,10 @@ pub(crate) fn handle_events(
             continue;
         }
 
-        let kind = match rand::random_range(0..3) {
+        let kind = match rand::random_range(0..4) {
             0 => SpecialGameEventKind::RobberGoblin,
             1 => SpecialGameEventKind::PicoloDeleteCard,
+            2 => SpecialGameEventKind::Nuke,
             _ => SpecialGameEventKind::CarbsBoost,
         };
         scheduled.0 = Some((kind, current_time + EVENT_WARNING_DELAY));
@@ -182,4 +185,48 @@ pub fn event_carbs_boost(
         EventTarget::All,
         GameEvent::SpecialGameEvent(SpecialGameEvent::CarbsBoost(boost_duration.as_secs() as u8)),
     )]
+}
+
+/// halves the health of every unit and building (bases included), rounded up so it kills nothing
+pub fn event_nuke(healths: &mut Query<&mut Health>) -> Vec<(EventTarget, GameEvent)> {
+    for mut health in healths.iter_mut() {
+        health.0 -= health.0 / 2;
+    }
+
+    vec![(
+        EventTarget::All,
+        GameEvent::SpecialGameEvent(SpecialGameEvent::Nuke),
+    )]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy_ecs::system::RunSystemOnce;
+
+    #[test]
+    fn nuke_halves_every_health_without_killing() {
+        let mut world = World::new();
+        let entities: Vec<Entity> = [1000, 51, 1]
+            .into_iter()
+            .map(|health| world.spawn(Health(health)).id())
+            .collect();
+
+        let events = world
+            .run_system_once(|mut healths: Query<&mut Health>| event_nuke(&mut healths))
+            .unwrap();
+
+        let healths: Vec<u32> = entities
+            .iter()
+            .map(|&entity| world.get::<Health>(entity).unwrap().0)
+            .collect();
+        assert_eq!(healths, [500, 26, 1]);
+        assert!(matches!(
+            events.as_slice(),
+            [(
+                EventTarget::All,
+                GameEvent::SpecialGameEvent(SpecialGameEvent::Nuke)
+            )]
+        ));
+    }
 }

@@ -15,6 +15,7 @@ use crate::cards::{
 use crate::constants::{
     BASE_CARD, BASE_TERRITORY_RADIUS, BASE_VISION_RADIUS, CARBS_REGEN_INTERVAL,
     CHECK_EVENT_INTERVAL, HAND_REGEN_INTERVAL, START_GAME_EVENTS_AT, STARTING_CARBS,
+    VISION_REFRESH_INTERVAL,
 };
 
 use crate::exchange::{
@@ -27,12 +28,14 @@ use crate::player::{
 };
 use crate::systems::{
     CarbsBoostEnd, CarbsRegen, EventNoise, Every, GameClock, HandRefresh, KnownEntities,
-    LastEventCheck, PendingSpells, ScheduledEvent, advance_clock, after, apply_commands,
-    apply_spells, attack, engage, entity_state, finish_card_upgrade, finish_passive_upgrade,
-    handle_events, move_units, random_event_noise, refresh_hand, regen_carbs, remove_dead,
-    remove_expired_buffs, remove_expired_modifiers, sync_entities, update_vision,
+    LastEventCheck, PendingSpells, ScheduledEvent, VisionRefresh, advance_clock, after,
+    apply_commands, apply_spells, attack, engage, entity_state, finish_card_upgrade,
+    finish_passive_upgrade, handle_events, move_units, random_event_noise, refresh_hand,
+    regen_carbs, remove_dead, remove_expired_buffs, remove_expired_modifiers, sync_entities,
+    update_vision,
 };
 use crate::territory::Territory;
+use crate::vision::TemporaryVisions;
 use game_protocol::{GameEvent, PassiveTree};
 
 pub struct Engine {
@@ -60,6 +63,8 @@ fn init_world(cards: Arc<CardDatabase>, passive_tree: Arc<PassiveTree>) -> World
     world.init_resource::<Occupancy>();
     world.init_resource::<KnownEntities>();
     world.init_resource::<PendingSpells>();
+    world.init_resource::<TemporaryVisions>();
+    world.insert_resource(VisionRefresh(Every::new(start, VISION_REFRESH_INTERVAL)));
 
     world
 }
@@ -178,6 +183,7 @@ fn init_players(
                 stats: PlayerStats::default(),
                 passives: PassiveProgress::default(),
                 explored: team_visions[team].clone(),
+                visible: HashSet::new(),
                 deck: build_deck(name, decks, cards)?,
             };
 

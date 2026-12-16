@@ -28,4 +28,4 @@ pub(crate) use special_events::{
 };
 pub(crate) use spells::{PendingSpells, SpellCast, apply_spells, remove_expired_buffs};
 pub(crate) use sync::{KnownEntities, entity_state, sync_entities};
-pub(crate) use vision::update_vision;
+pub(crate) use vision::{VisionRefresh, update_vision};

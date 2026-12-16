@@ -62,12 +62,14 @@ fn boost_card_type(card_type: &CardType, level: u8) -> CardType {
     match *card_type {
         CardType::Spell {
             radius,
-            range,
             duration,
+            reveal,
+            delay,
         } => CardType::Spell {
             radius,
-            range: get_boosted_u8(range, RANGE_BONUS_PER_LEVEL, level),
             duration,
+            reveal,
+            delay,
         },
         CardType::Unit {
             health,

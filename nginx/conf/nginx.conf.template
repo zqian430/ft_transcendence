@@ -63,6 +63,19 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
+    # status page: the /health answer of each server
+    location = /status/admin-server {
+        proxy_pass http://${ADMIN_SERVER_HOST}:${ADMIN_SERVER_PORT}/health;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 8s;
+    }
+
+    location = /status/game-server {
+        proxy_pass http://${GAME_SERVER_HOST}:${GAME_SERVER_PORT}/health;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 8s;
+    }
+
     # Administration Server REST API
     location /api/ {
         proxy_pass http://${ADMIN_SERVER_HOST}:${ADMIN_SERVER_PORT};

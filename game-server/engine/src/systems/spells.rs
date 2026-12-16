@@ -9,6 +9,7 @@ use super::clock::GameClock;
 use crate::cards::{Buff, Buffs, Card, CardType, Health, MaxHealth, Owner, Position, Protection};
 use crate::combat::{self, Relations};
 use crate::player::{Player, PlayerId};
+use crate::vision::TemporaryVisions;
 
 /// a spell played by `caster` on `hex`, applied by `apply_spells` in the same tick
 #[derive(Debug)]
@@ -22,10 +23,11 @@ pub struct SpellCast {
 #[derive(Resource, Debug, Default)]
 pub struct PendingSpells(pub Vec<SpellCast>);
 
-/// applies each spell to every entity within its radius:
+/// applies each spell to every entity within its radius, and reveals its zone if it is a vision spell:
 pub(crate) fn apply_spells(
     clock: Res<GameClock>,
     mut spells: ResMut<PendingSpells>,
+    mut visions: ResMut<TemporaryVisions>,
     players: Query<&Player>,
     mut targets: Query<(
         &Position,
@@ -43,11 +45,22 @@ pub(crate) fn apply_spells(
 
     for spell in spells.0.drain(..) {
         let CardType::Spell {
-            radius, duration, ..
+            radius,
+            duration,
+            reveal,
         } = spell.card.card_type
         else {
             continue;
         };
+        if reveal {
+            visions.reveal_zone(
+                spell.caster,
+                spell.hex,
+                radius as u32,
+                clock.now,
+                Duration::from_secs(duration as u64),
+            );
+        }
         let caster = Some(spell.caster);
         let caster_bonus = relations.bonus(caster);
 

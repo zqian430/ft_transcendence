@@ -148,7 +148,13 @@ fn check_placement(
     let hex = position.hex();
 
     if !ctx.territory.is_owned_by(hex, player) {
-        return Err(Error::NotYourTerritory(pos.x, pos.y));
+        let state = match card.card_type {
+            CardType::Spell { radius: _, duration: _, reveal } => !reveal,
+            _ => true,
+        };
+        if state {
+            return Err(Error::NotYourTerritory(pos.x, pos.y))
+        }
     }
 
     if ctx

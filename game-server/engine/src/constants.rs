@@ -25,6 +25,8 @@ pub const UNIT_SPEED_SCALE: f32 = 1.0;
 pub const BASE_ATTACK_PERIOD: Duration = Duration::from_secs(1);
 pub const UNIT_DETECTION_EXTRA_RANGE: u32 = 2;
 pub const HIT_EFFECT_DURATION: Duration = Duration::from_secs(3);
+/// how long the owner of an attacker sees the zone it hits (then its terrain stays explored)
+pub const ATTACK_REVEAL_DURATION: Duration = Duration::from_secs(3);
 pub const MIN_ATTACK_SPEED: f32 = 0.1;
 pub const MAX_PROTECTION: i32 = 80;
 pub const MIN_PROTECTION: i32 = -100;

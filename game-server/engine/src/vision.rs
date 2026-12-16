@@ -31,7 +31,7 @@ pub struct TemporaryVision {
     pub expires_at: Instant,
 }
 
-/// temporary visions in progress (vision spells, nuke...), removed when they expire
+/// temporary visions in progress (reveal spells, attacks...), removed when they expire
 #[derive(Resource, Debug, Default)]
 pub struct TemporaryVisions(pub Vec<TemporaryVision>);
 
@@ -45,20 +45,28 @@ impl TemporaryVisions {
         now: Instant,
         duration: Duration,
     ) {
-        self.0.push(TemporaryVision {
-            player,
-            area: VisionArea::Zone { center, radius },
-            expires_at: now + duration,
-        });
+        self.reveal(player, VisionArea::Zone { center, radius }, now + duration);
     }
 
-    /// `player` sees the whole map during `duration` (ex: a nuke before its crash)
+    /// `player` sees the whole map during `duration`
     pub fn reveal_map(&mut self, player: PlayerId, now: Instant, duration: Duration) {
-        self.0.push(TemporaryVision {
-            player,
-            area: VisionArea::WholeMap,
-            expires_at: now + duration,
-        });
+        self.reveal(player, VisionArea::WholeMap, now + duration);
+    }
+
+    /// the same vision given again (ex: a unit hitting the same cell) is extended instead of added
+    fn reveal(&mut self, player: PlayerId, area: VisionArea, expires_at: Instant) {
+        match self
+            .0
+            .iter_mut()
+            .find(|vision| vision.player == player && vision.area == area)
+        {
+            Some(vision) => vision.expires_at = vision.expires_at.max(expires_at),
+            None => self.0.push(TemporaryVision {
+                player,
+                area,
+                expires_at,
+            }),
+        }
     }
 
     /// removes the visions that are over

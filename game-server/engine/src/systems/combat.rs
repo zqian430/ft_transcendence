@@ -12,10 +12,13 @@ use crate::cards::{
     Health, MovePath, Occupancy, Owner, Position, Protection, Reach, Unit,
 };
 use crate::combat::{self, Relations};
-use crate::constants::{BASE_ATTACK_PERIOD, HIT_EFFECT_DURATION, UNIT_DETECTION_EXTRA_RANGE};
+use crate::constants::{
+    ATTACK_REVEAL_DURATION, BASE_ATTACK_PERIOD, HIT_EFFECT_DURATION, UNIT_DETECTION_EXTRA_RANGE,
+};
 use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
 use crate::map::Map;
 use crate::player::{Names, Player, PlayerId};
+use crate::vision::TemporaryVisions;
 
 /// what an attacker needs to know about a possible target
 struct Target {
@@ -118,6 +121,7 @@ pub(crate) fn engage(
 }
 
 /// every entity with damage attacks the closest enemy within its `range`, hitting every enemy
+/// within `radius` of it; its owner sees this zone for ATTACK_REVEAL_DURATION
 pub(crate) fn attack(
     clock: Res<GameClock>,
     cards: Res<Cards>,
@@ -135,6 +139,7 @@ pub(crate) fn attack(
     )>,
     mut healths: Query<&mut Health>,
     mut buffs: Query<&mut Buffs>,
+    mut visions: ResMut<TemporaryVisions>,
 ) {
     let relations = Relations::new(players.iter());
     let targets: Vec<Target> = attackers
@@ -180,6 +185,17 @@ pub(crate) fn attack(
         else {
             continue;
         };
+
+        // its owner sees the zone it hits for a while
+        if let Some(owner) = owner {
+            visions.reveal_zone(
+                owner,
+                target,
+                reach.radius as u32,
+                clock.now,
+                ATTACK_REVEAL_DURATION,
+            );
+        }
 
         // Hit every enemy around the target
         let damage = relations.bonus(owner).damage_of(effects.opps.damage);

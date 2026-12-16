@@ -14,20 +14,13 @@ use crate::exchange::EventTarget;
 use crate::map::Map;
 use crate::player::{Player, PlayerId};
 
-/// part of the map revealed by a temporary vision
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum VisionArea {
-    /// every cell at most `radius` cells away from `center`
-    Zone { center: Hex, radius: u32 },
-    /// the whole map
-    WholeMap,
-}
-
-/// vision given to `player` (shared with his teammates and allies) until `expires_at`
+/// vision of the cells at most `radius` cells away from `center`,
+/// given to `player` (shared with his teammates and allies) until `expires_at`
 #[derive(Debug, Clone)]
 pub struct TemporaryVision {
     pub player: PlayerId,
-    pub area: VisionArea,
+    pub center: Hex,
+    pub radius: u32,
     pub expires_at: Instant,
 }
 
@@ -37,6 +30,8 @@ pub struct TemporaryVisions(pub Vec<TemporaryVision>);
 
 impl TemporaryVisions {
     /// `player` sees the cells at most `radius` cells away from `center` during `duration`
+    /// (a radius bigger than the map reveals all of it);
+    /// the same zone given again (ex: a unit hitting the same cell) is extended instead of added
     pub fn reveal_zone(
         &mut self,
         player: PlayerId,
@@ -45,25 +40,15 @@ impl TemporaryVisions {
         now: Instant,
         duration: Duration,
     ) {
-        self.reveal(player, VisionArea::Zone { center, radius }, now + duration);
-    }
-
-    /// `player` sees the whole map during `duration`
-    pub fn reveal_map(&mut self, player: PlayerId, now: Instant, duration: Duration) {
-        self.reveal(player, VisionArea::WholeMap, now + duration);
-    }
-
-    /// the same vision given again (ex: a unit hitting the same cell) is extended instead of added
-    fn reveal(&mut self, player: PlayerId, area: VisionArea, expires_at: Instant) {
-        match self
-            .0
-            .iter_mut()
-            .find(|vision| vision.player == player && vision.area == area)
-        {
+        let expires_at = now + duration;
+        match self.0.iter_mut().find(|vision| {
+            vision.player == player && vision.center == center && vision.radius == radius
+        }) {
             Some(vision) => vision.expires_at = vision.expires_at.max(expires_at),
             None => self.0.push(TemporaryVision {
                 player,
-                area,
+                center,
+                radius,
                 expires_at,
             }),
         }

@@ -3,7 +3,7 @@
 //! a player sees (state visible) the cells seen by himself, his teammates and his allies:
 //! - their territory
 //! - the cells around their units and buildings (UNIT_VISION_RADIUS + vision passives)
-//! - their temporary visions (vision spells, whole map...)
+//! - their temporary visions (reveal spells, attacks...)
 //!
 //! every visible cell becomes explored for good: its terrain stays known once the vision is lost
 
@@ -19,12 +19,26 @@ use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
 use crate::map::Map;
 use crate::player::{Player, PlayerId, Team};
 use crate::territory::Territory;
-use crate::vision::{TemporaryVisions, VisionArea, cells_revealed};
+use crate::vision::{TemporaryVisions, cells_revealed};
 use game_protocol::GameEvent;
 
 /// when the vision of the players is computed again
 #[derive(Resource, Debug)]
 pub struct VisionRefresh(pub Every);
+
+/// cells of the map at most `radius` cells away from `center`;
+/// a zone bigger than the map (ex: a nuke) goes through the map cells instead of the whole hexagon
+fn zone_cells(map: &Map, center: Hex, radius: u32) -> Vec<Hex> {
+    let hexagon_size = 3 * radius as usize * (radius as usize + 1) + 1;
+    if hexagon_size <= map.cells.len() {
+        return map.cells_around(center, radius);
+    }
+    map.cells
+        .keys()
+        .filter(|cell| cell.unsigned_distance_to(center) <= radius)
+        .copied()
+        .collect()
+}
 
 /// updates the visible and explored cells of every player,
 /// sends him the cells he explored for the first time and the changes of his vision
@@ -49,7 +63,6 @@ pub(crate) fn update_vision(
         .map(|(id, player)| (*id, player.card_vision_radius()))
         .collect();
     let mut seen_by: HashMap<PlayerId, HashSet<Hex>> = HashMap::new();
-    let mut sees_all: HashSet<PlayerId> = HashSet::new();
     for &id in vision_radius.keys() {
         seen_by
             .entry(id)
@@ -67,15 +80,11 @@ pub(crate) fn update_vision(
             .extend(map.cells_around(position.hex(), radius));
     }
     for vision in &temporary.0 {
-        match vision.area {
-            VisionArea::Zone { center, radius } => seen_by
-                .entry(vision.player)
-                .or_default()
-                .extend(map.cells_around(center, radius)),
-            VisionArea::WholeMap => {
-                sees_all.insert(vision.player);
-            }
-        }
+        seen_by.entry(vision.player).or_default().extend(zone_cells(
+            &map,
+            vision.center,
+            vision.radius,
+        ));
     }
 
     // Who shares his vision with whom: teammates and allies
@@ -94,10 +103,6 @@ pub(crate) fn update_vision(
 
         let mut visible: HashSet<Hex> = HashSet::new();
         for friend in friends {
-            if sees_all.contains(&friend) {
-                visible = map.cells.keys().copied().collect();
-                break;
-            }
             if let Some(cells) = seen_by.get(&friend) {
                 visible.extend(cells);
             }

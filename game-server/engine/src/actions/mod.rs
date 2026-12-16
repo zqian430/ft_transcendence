@@ -11,6 +11,7 @@ use crate::passives::Passives;
 use crate::player::Names;
 use crate::systems::{GameClock, PendingSpells};
 use crate::territory::Territory;
+use crate::vision::TemporaryVisions;
 
 pub mod alliance;
 pub mod card_upgrades;
@@ -41,6 +42,7 @@ pub struct ActionContext<'w, 's> {
     pub territory: Res<'w, Territory>,
     pub occupancy: ResMut<'w, Occupancy>,
     pub spells: ResMut<'w, PendingSpells>,
+    pub visions: ResMut<'w, TemporaryVisions>,
     /// every deployed unit and building: owner, position, and whether it is a unit
     pub deployed: Query<'w, 's, (Option<&'static Owner>, &'static Position, Has<Unit>)>,
     pub commands: Commands<'w, 's>,

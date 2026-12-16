@@ -154,6 +154,15 @@ pub enum GameEvent {
         x: f32,
         y: f32,
     },
+    /// a spell with a delay was cast: its effect hits every entity within `radius` cells of (x, y) in `in_secs` seconds
+    SpellIncoming {
+        player: String,
+        card: String,
+        x: f32,
+        y: f32,
+        radius: u8,
+        in_secs: u8,
+    },
     NewHand {
         player: String,
         cards: Vec<String>,

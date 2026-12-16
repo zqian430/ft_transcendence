@@ -64,10 +64,12 @@ fn boost_card_type(card_type: &CardType, level: u8) -> CardType {
             radius,
             duration,
             reveal,
+            delay,
         } => CardType::Spell {
             radius,
             duration,
             reveal,
+            delay,
         },
         CardType::Unit {
             health,

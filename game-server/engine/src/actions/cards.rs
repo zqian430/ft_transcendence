@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::time::Duration;
 
 use bevy_ecs::prelude::Entity;
 use game_protocol::{Cell, CellTerrain, EntityId, GameEvent};
@@ -62,13 +63,48 @@ pub fn play_card(
     };
 
     // Apply the card
+    let mut responses = Vec::new();
+    let player_name = get_player_name(&ctx.names.0, player);
     match card_datas.card_type {
-        // applied to the entities around `position` by the apply_spells system
-        CardType::Spell { .. } => ctx.spells.0.push(SpellCast {
-            caster: player,
-            card: card_datas.clone(),
-            hex: position.hex(),
-        }),
+        // applied to the entities around `position` by the apply_spells system, after its delay
+        CardType::Spell {
+            radius,
+            duration,
+            reveal,
+            delay,
+        } => {
+            let delay = Duration::from_secs(delay as u64);
+            ctx.spells.0.push(SpellCast {
+                caster: player,
+                card: card_datas.clone(),
+                hex: position.hex(),
+                effect_at: ctx.clock.now + delay,
+            });
+            // the caster sees the zone from now until the end of the effect
+            if reveal {
+                ctx.visions.reveal_zone(
+                    player,
+                    position.hex(),
+                    radius as u32,
+                    ctx.clock.now,
+                    delay + Duration::from_secs(duration as u64),
+                );
+            }
+            // everybody is warned of a delayed spell
+            if !delay.is_zero() {
+                responses.push((
+                    EventTarget::All,
+                    GameEvent::SpellIncoming {
+                        player: player_name.clone(),
+                        card: card.clone(),
+                        x: pos.x,
+                        y: pos.y,
+                        radius,
+                        in_secs: delay.as_secs() as u8,
+                    },
+                ));
+            }
+        }
         CardType::Unit { .. } | CardType::Building { .. } => {
             let entity = ctx.occupancy.deploy(
                 &mut ctx.commands,
@@ -90,19 +126,21 @@ pub fn play_card(
     datas.deck.cycle(card.clone());
     datas.carbs -= cost;
 
-    Ok(vec![
+    responses.insert(
+        0,
         (
             EventTarget::All,
             GameEvent::CardPlayed {
-                player: get_player_name(&ctx.names.0, player),
+                player: player_name,
                 card,
                 x: pos.x,
                 y: pos.y,
             },
         ),
-        // the next card of the deck came in the hand
-        (EventTarget::Player(player), datas.new_hand_event()),
-    ])
+    );
+    // the next card of the deck came in the hand
+    responses.push((EventTarget::Player(player), datas.new_hand_event()));
+    Ok(responses)
 }
 
 /// sends the deployed unit `id` of `player` to the world position `new_target`:
@@ -148,12 +186,13 @@ fn check_placement(
     let hex = position.hex();
 
     if !ctx.territory.is_owned_by(hex, player) {
-        let state = match card.card_type {
-            CardType::Spell { radius: _, duration: _, reveal } => !reveal,
+        // a reveal spell can be played anywhere
+        let needs_territory = match card.card_type {
+            CardType::Spell { reveal, .. } => !reveal,
             _ => true,
         };
-        if state {
-            return Err(Error::NotYourTerritory(pos.x, pos.y))
+        if needs_territory {
+            return Err(Error::NotYourTerritory(pos.x, pos.y));
         }
     }
 

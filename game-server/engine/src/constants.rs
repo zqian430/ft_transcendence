@@ -88,7 +88,8 @@ const GAME_DURATION_TIME: u64 = 20 * 60; // 20 min
 const START_EVENT_RATIO: f64 = 0.25;
 
 pub const GAME_DURATION: Duration = Duration::from_secs(GAME_DURATION_TIME);
-pub const START_GAME_EVENTS_AT: Duration = Duration::from_secs((START_EVENT_RATIO * GAME_DURATION_TIME as f64) as u64);
+pub const START_GAME_EVENTS_AT: Duration =
+    Duration::from_secs((START_EVENT_RATIO * GAME_DURATION_TIME as f64) as u64);
 pub const CHECK_EVENT_INTERVAL: Duration = Duration::from_mins(4);
 pub const EVENT_PROBA: f64 = 0.15; // percent of chance to have an event at each event interval
 pub const EVENT_PREVENT_NOISE_SECS: u8 = 120;

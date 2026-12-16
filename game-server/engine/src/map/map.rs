@@ -45,7 +45,12 @@ impl Map {
 
     /// cheapest path from `from` to `to` (both included).
     /// `cost` = cost to enter a cell, None = impassable (ex: `move_cost` excludes Water)
-    pub fn path(&self, from: Hex, to: Hex, cost: impl Fn(&Cell) -> Option<u32>) -> Option<Vec<Hex>> {
+    pub fn path(
+        &self,
+        from: Hex,
+        to: Hex,
+        cost: impl Fn(&Cell) -> Option<u32>,
+    ) -> Option<Vec<Hex>> {
         a_star(from, to, |_, next| self.get_cell(next).and_then(&cost))
     }
 

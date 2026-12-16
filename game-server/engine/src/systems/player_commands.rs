@@ -6,7 +6,9 @@ use hexx::Vec2;
 
 use crate::actions::{self, ActionContext};
 use crate::errors::Error;
-use crate::exchange::{EventTarget, GameCommand, OutgoingEvent, PendingCommands, PendingEvents, PendingSnapshots};
+use crate::exchange::{
+    EventTarget, GameCommand, OutgoingEvent, PendingCommands, PendingEvents, PendingSnapshots,
+};
 use crate::player::{Player, PlayerId, PlayerNames, Players};
 
 /// executes every command received since the previous tick
@@ -48,7 +50,6 @@ pub(crate) fn apply_commands(
                 // Check Element is not already chosen
                 if datas.element.is_some() {
                     Err(Error::ElementAlreadyChose)
-
                 } else {
                     // Set player Element
                     Ok(vec![(
@@ -56,8 +57,17 @@ pub(crate) fn apply_commands(
                         actions::chose_element(&ctx.names.0, player, &mut datas, element),
                     )])
                 }
-            },
-            (GameMsg::PlayCard { card, x, y, target_x, target_y }, _) => actions::play_card(
+            }
+            (
+                GameMsg::PlayCard {
+                    card,
+                    x,
+                    y,
+                    target_x,
+                    target_y,
+                },
+                _,
+            ) => actions::play_card(
                 player,
                 &mut datas,
                 card,
@@ -65,9 +75,19 @@ pub(crate) fn apply_commands(
                 Vec2::new(target_x, target_y),
                 &mut ctx,
             ),
-            (GameMsg::UpdateCardTarget { id, new_target_x, new_target_y }, _) => {
-                actions::update_card_target(player, id, Vec2::new(new_target_x, new_target_y), &mut ctx)
-            }
+            (
+                GameMsg::UpdateCardTarget {
+                    id,
+                    new_target_x,
+                    new_target_y,
+                },
+                _,
+            ) => actions::update_card_target(
+                player,
+                id,
+                Vec2::new(new_target_x, new_target_y),
+                &mut ctx,
+            ),
             (GameMsg::UnlockCardUpgrade {}, _) => actions::unlock_card_upgrade(player, &mut datas),
             (GameMsg::UpgradeCard { card }, _) => {
                 actions::upgrade_card(player, &mut datas, card, ctx.clock.now)

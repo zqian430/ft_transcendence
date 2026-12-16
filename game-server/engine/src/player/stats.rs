@@ -38,15 +38,24 @@ impl PlayerStats {
     }
 
     pub fn elixir_flat_bonus(&self) -> u32 {
-        self.modifiers.iter().map(|modifier| modifier.elixir_flat_bonus).sum()
+        self.modifiers
+            .iter()
+            .map(|modifier| modifier.elixir_flat_bonus)
+            .sum()
     }
 
     pub fn max_elixir_bonus(&self) -> u32 {
-        self.modifiers.iter().map(|modifier| modifier.max_elixir_bonus).sum()
+        self.modifiers
+            .iter()
+            .map(|modifier| modifier.max_elixir_bonus)
+            .sum()
     }
 
     pub fn vision_bonus(&self) -> u32 {
-        self.modifiers.iter().map(|modifier| modifier.vision_bonus).sum()
+        self.modifiers
+            .iter()
+            .map(|modifier| modifier.vision_bonus)
+            .sum()
     }
 
     pub fn add_modifier(&mut self, modifier: StatModifier) {

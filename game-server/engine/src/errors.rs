@@ -76,15 +76,31 @@ impl fmt::Display for Error {
             Error::CardNotInHand(name) => write!(f, "card {} is not in your hand", name),
             Error::OutOfMap(x, y) => write!(f, "position ({}, {}) is outside the map", x, y),
             Error::NoPath(x, y) => write!(f, "no path to the target ({}, {})", x, y),
-            Error::NotEnoughElixir(p_elixir, c_elixir, c_name) => write!(f, "not enough elixir (has {} and '{}' card need {})", p_elixir, c_name, c_elixir),
-            Error::NotYourTerritory(x, y) => write!(f, "position ({}, {}) is not in your territory", x, y),
-            Error::TooFarFromTerritory(x, y, range) => {
-                write!(f, "position ({}, {}) is more than {} cells away from your territory", x, y, range)
+            Error::NotEnoughElixir(p_elixir, c_elixir, c_name) => write!(
+                f,
+                "not enough elixir (has {} and '{}' card need {})",
+                p_elixir, c_name, c_elixir
+            ),
+            Error::NotYourTerritory(x, y) => {
+                write!(f, "position ({}, {}) is not in your territory", x, y)
             }
-            Error::CellOccupied(x, y) => write!(f, "position ({}, {}) already has a building", x, y),
+            Error::TooFarFromTerritory(x, y, range) => {
+                write!(
+                    f,
+                    "position ({}, {}) is more than {} cells away from your territory",
+                    x, y, range
+                )
+            }
+            Error::CellOccupied(x, y) => {
+                write!(f, "position ({}, {}) already has a building", x, y)
+            }
             Error::CannotPlaceOnWater(x, y) => write!(f, "position ({}, {}) is on water", x, y),
             Error::BuildingTerrain(x, y) => {
-                write!(f, "position ({}, {}): buildings only go on plain, desert or forest", x, y)
+                write!(
+                    f,
+                    "position ({}, {}): buildings only go on plain, desert or forest",
+                    x, y
+                )
             }
             Error::UnknownEntity(id) => write!(f, "unknown unit {} (dead or never seen)", id),
             Error::NotYourEntity(id) => write!(f, "unit {} is not yours", id),
@@ -97,15 +113,23 @@ impl fmt::Display for Error {
             Error::CardNotInDeck(name) => write!(f, "card {} is not in your deck", name),
             Error::MaxCardLevel(name) => write!(f, "card {} is already at max level", name),
             Error::NotEnoughElixirForUpgrade(player_elixir, cost) => {
-                write!(f, "not enough elixir (has {} and the upgrade needs {})", player_elixir, cost)
+                write!(
+                    f,
+                    "not enough elixir (has {} and the upgrade needs {})",
+                    player_elixir, cost
+                )
             }
 
             // Passive tree
             Error::PassiveTreeLocked => write!(f, "passive tree is not unlocked"),
             Error::PassiveTreeAlreadyUnlocked => write!(f, "passive tree is already unlocked"),
-            Error::PassiveUpgradeInProgress(name) => write!(f, "passive {} is already being upgraded", name),
+            Error::PassiveUpgradeInProgress(name) => {
+                write!(f, "passive {} is already being upgraded", name)
+            }
             Error::UnknownPassive(name) => write!(f, "unknown passive {}", name),
-            Error::PassiveAlreadyCompleted(name) => write!(f, "passive {} is already completed", name),
+            Error::PassiveAlreadyCompleted(name) => {
+                write!(f, "passive {} is already completed", name)
+            }
             Error::PassiveParentNotCompleted(name, parent) => {
                 write!(f, "passive {} needs {} to be completed first", name, parent)
             }

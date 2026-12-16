@@ -44,7 +44,10 @@ impl Matchmaking {
         let msg_sender = players.get(&from)?;
 
         match msg {
-            MatchmakingMsg::JoinQueue { team_mode, nb_teams } => {
+            MatchmakingMsg::JoinQueue {
+                team_mode,
+                nb_teams,
+            } => {
                 if let Some(game_id) = in_game.get(&from) {
                     msg_sender.send_error(format!("already in game {game_id}"));
                     return None;

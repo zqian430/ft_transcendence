@@ -18,15 +18,36 @@ pub struct ElementBonus {
 
 impl ElementBonus {
     /// no element chosen, or neutral entities (game events)
-    pub const NONE: Self = Self { damage: 1.0, cost: 1.0, speed: 1.0, protection: 0 };
+    pub const NONE: Self = Self {
+        damage: 1.0,
+        cost: 1.0,
+        speed: 1.0,
+        protection: 0,
+    };
 
     pub fn of(element: Option<Element>) -> Self {
         match element {
             None => Self::NONE,
-            Some(Element::Fire) => Self { damage: FIRE_DAMAGE_MULTIPLIER, cost: FIRE_COST_MULTIPLIER, ..Self::NONE },
-            Some(Element::Air) => Self { speed: AIR_SPEED_MULTIPLIER, damage: AIR_DAMAGE_MULTIPLIER, ..Self::NONE },
-            Some(Element::Earth) => Self { protection: EARTH_PROTECTION_BONUS, speed: EARTH_SPEED_MULTIPLIER, ..Self::NONE },
-            Some(Element::Water) => Self { cost: WATER_COST_MULTIPLIER, protection: WATER_PROTECTION_BONUS, ..Self::NONE },
+            Some(Element::Fire) => Self {
+                damage: FIRE_DAMAGE_MULTIPLIER,
+                cost: FIRE_COST_MULTIPLIER,
+                ..Self::NONE
+            },
+            Some(Element::Air) => Self {
+                speed: AIR_SPEED_MULTIPLIER,
+                damage: AIR_DAMAGE_MULTIPLIER,
+                ..Self::NONE
+            },
+            Some(Element::Earth) => Self {
+                protection: EARTH_PROTECTION_BONUS,
+                speed: EARTH_SPEED_MULTIPLIER,
+                ..Self::NONE
+            },
+            Some(Element::Water) => Self {
+                cost: WATER_COST_MULTIPLIER,
+                protection: WATER_PROTECTION_BONUS,
+                ..Self::NONE
+            },
         }
     }
 

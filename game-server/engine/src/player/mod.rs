@@ -53,8 +53,14 @@ impl Player {
     /// elixir cost of each card of the hand, with his element
     pub fn hand_costs(&self) -> Vec<u32> {
         let bonus = self.element_bonus();
-        self.deck.get_hand_names().iter()
-            .map(|name| self.deck.hand_contains_card(name).map_or(0, |card| bonus.cost_of(card.cost)))
+        self.deck
+            .get_hand_names()
+            .iter()
+            .map(|name| {
+                self.deck
+                    .hand_contains_card(name)
+                    .map_or(0, |card| bonus.cost_of(card.cost))
+            })
             .collect()
     }
 

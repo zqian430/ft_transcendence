@@ -179,18 +179,41 @@ impl Occupancy {
         let base = (
             pos,
             CardRef(card_id),
-            Effects { team: card.team_effects.clone(), opps: card.opps_effects.clone() },
+            Effects {
+                team: card.team_effects.clone(),
+                opps: card.opps_effects.clone(),
+            },
             Buffs::default(),
             AttackCooldown::default(),
         );
         let entity = match card.card_type {
             CardType::Spell { .. } => return None,
-            CardType::Unit { health, range, radius } => commands
-                .spawn((base, Health(health), MaxHealth(health), Reach { range, radius }, Unit))
+            CardType::Unit {
+                health,
+                range,
+                radius,
+            } => commands
+                .spawn((
+                    base,
+                    Health(health),
+                    MaxHealth(health),
+                    Reach { range, radius },
+                    Unit,
+                ))
                 .id(),
-            CardType::Building { health, range, radius } => {
+            CardType::Building {
+                health,
+                range,
+                radius,
+            } => {
                 let entity = commands
-                    .spawn((base, Health(health), MaxHealth(health), Reach { range, radius }, Building))
+                    .spawn((
+                        base,
+                        Health(health),
+                        MaxHealth(health),
+                        Reach { range, radius },
+                        Building,
+                    ))
                     .id();
                 // indexed now: the spawn is deferred, a second building played in the same tick must see it
                 self.buildings.insert(pos.hex, entity);

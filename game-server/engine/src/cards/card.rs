@@ -24,7 +24,13 @@ pub struct CardEffect {
 
 impl Default for CardEffect {
     fn default() -> Self {
-        Self { damage: 0, protection: 0, health: 0, speed: 1.0, attack_speed: 1.0 }
+        Self {
+            damage: 0,
+            protection: 0,
+            health: 0,
+            speed: 1.0,
+            attack_speed: 1.0,
+        }
     }
 }
 
@@ -54,17 +60,29 @@ fn get_boosted_f32(value: f32, bonus_per_level: f64, level: u8) -> f32 {
 
 fn boost_card_type(card_type: &CardType, level: u8) -> CardType {
     match *card_type {
-        CardType::Spell { radius, range, duration } => CardType::Spell {
+        CardType::Spell {
+            radius,
+            range,
+            duration,
+        } => CardType::Spell {
             radius,
             range: get_boosted_u8(range, RANGE_BONUS_PER_LEVEL, level),
             duration,
         },
-        CardType::Unit { health, range, radius } => CardType::Unit {
+        CardType::Unit {
+            health,
+            range,
+            radius,
+        } => CardType::Unit {
             health: get_boosted_u32(health, HEALTH_BONUS_PER_LEVEL, level),
             range: get_boosted_u8(range, RANGE_BONUS_PER_LEVEL, level),
             radius,
         },
-        CardType::Building { health, range, radius } => CardType::Building {
+        CardType::Building {
+            health,
+            range,
+            radius,
+        } => CardType::Building {
             health: get_boosted_u32(health, HEALTH_BONUS_PER_LEVEL, level),
             range: get_boosted_u8(range, RANGE_BONUS_PER_LEVEL, level),
             radius,
@@ -77,10 +95,13 @@ fn boost_card_type(card_type: &CardType, level: u8) -> CardType {
 pub fn boost_card(card: &Card, level: u8) -> Card {
     let mut boosted = card.clone();
     boosted.card_type = boost_card_type(&card.card_type, level);
-    boosted.opps_effects.damage = get_boosted_u32(card.opps_effects.damage, DAMAGE_BONUS_PER_LEVEL, level);
-    boosted.team_effects.health = get_boosted_u32(card.team_effects.health, HEALTH_BONUS_PER_LEVEL, level);
+    boosted.opps_effects.damage =
+        get_boosted_u32(card.opps_effects.damage, DAMAGE_BONUS_PER_LEVEL, level);
+    boosted.team_effects.health =
+        get_boosted_u32(card.team_effects.health, HEALTH_BONUS_PER_LEVEL, level);
     if matches!(card.card_type, CardType::Unit { .. }) {
-        boosted.team_effects.speed = get_boosted_f32(card.team_effects.speed, SPEED_BONUS_PER_LEVEL, level);
+        boosted.team_effects.speed =
+            get_boosted_f32(card.team_effects.speed, SPEED_BONUS_PER_LEVEL, level);
     }
     boosted
 }
@@ -150,7 +171,11 @@ impl CardDatabase {
                 return Err(format!("card {} is defined twice", card.name));
             }
         }
-        Ok(Self { cards, ids, nb_public })
+        Ok(Self {
+            cards,
+            ids,
+            nb_public,
+        })
     }
 
     pub fn get_card(&self, id: CardId) -> Option<&Card> {

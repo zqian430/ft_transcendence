@@ -5,6 +5,7 @@ mod cards;
 mod combat;
 pub mod constants;
 mod engine;
+mod errors;
 mod exchange;
 mod map;
 mod passives;
@@ -12,7 +13,6 @@ mod player;
 mod systems;
 mod territory;
 mod vision;
-mod errors;
 
 pub use cards::CardDatabase;
 pub use engine::Engine;

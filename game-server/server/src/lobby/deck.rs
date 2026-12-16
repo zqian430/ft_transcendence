@@ -1,10 +1,15 @@
-
 use game_engine::{CardDatabase, constants::HAND_SIZE};
 use game_protocol::DeckMsg;
 
 use super::{Decks, Players, UserId};
 
-pub fn handle(players: &Players, decks: &mut Decks, cards: &CardDatabase, from: UserId, cmd: DeckMsg) {
+pub fn handle(
+    players: &Players,
+    decks: &mut Decks,
+    cards: &CardDatabase,
+    from: UserId,
+    cmd: DeckMsg,
+) {
     match cmd {
         DeckMsg::AddCard { name } => add_card(players, decks, cards, from, name),
         DeckMsg::RemoveCard { name } => remove_card(players, decks, cards, from, name),
@@ -13,8 +18,16 @@ pub fn handle(players: &Players, decks: &mut Decks, cards: &CardDatabase, from: 
     }
 }
 
-fn add_card(players: &Players, decks: &mut Decks, cards: &CardDatabase, from: UserId, name: String) {
-    let Some(msg_sender) = players.get(&from) else { return };
+fn add_card(
+    players: &Players,
+    decks: &mut Decks,
+    cards: &CardDatabase,
+    from: UserId,
+    name: String,
+) {
+    let Some(msg_sender) = players.get(&from) else {
+        return;
+    };
 
     // Check card exist (private cards are unknown to the players)
     if cards.get_public_id_of(&name).is_none() {
@@ -36,8 +49,16 @@ fn add_card(players: &Players, decks: &mut Decks, cards: &CardDatabase, from: Us
     deck.push(name);
 }
 
-fn remove_card(players: &Players, decks: &mut Decks, cards: &CardDatabase, from: UserId, name: String) {
-    let Some(msg_sender) = players.get(&from) else { return };
+fn remove_card(
+    players: &Players,
+    decks: &mut Decks,
+    cards: &CardDatabase,
+    from: UserId,
+    name: String,
+) {
+    let Some(msg_sender) = players.get(&from) else {
+        return;
+    };
 
     // Check card exist
     if cards.get_public_id_of(&name).is_none() {
@@ -59,8 +80,17 @@ fn remove_card(players: &Players, decks: &mut Decks, cards: &CardDatabase, from:
     deck.retain(|card| card != &name);
 }
 
-fn replace_card(players: &Players, decks: &mut Decks, cards: &CardDatabase, from: UserId, prev: String, new: String) {
-    let Some(msg_sender) = players.get(&from) else { return };
+fn replace_card(
+    players: &Players,
+    decks: &mut Decks,
+    cards: &CardDatabase,
+    from: UserId,
+    prev: String,
+    new: String,
+) {
+    let Some(msg_sender) = players.get(&from) else {
+        return;
+    };
 
     // Check cards exists
     if cards.get_public_id_of(&prev).is_none() {

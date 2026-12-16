@@ -28,6 +28,7 @@ impl Territory {
 
     /// true if `hex` is owned by `player` or at most `distance` cells away from one of his cells
     pub fn is_near(&self, hex: Hex, player: PlayerId, distance: u32) -> bool {
-        hex.range(distance).any(|cell| self.is_owned_by(cell, player))
+        hex.range(distance)
+            .any(|cell| self.is_owned_by(cell, player))
     }
 }

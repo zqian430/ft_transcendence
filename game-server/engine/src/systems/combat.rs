@@ -8,12 +8,13 @@ use game_protocol::GameEvent;
 
 use crate::actions::cards::unit_route;
 use crate::cards::{
-    AttackCooldown, Base, Buffs, Destination, Effects, Engaged, Health, MovePath, Occupancy, Owner, Position, Reach, Unit,
+    AttackCooldown, Base, Buffs, Destination, Effects, Engaged, Health, MovePath, Occupancy, Owner,
+    Position, Reach, Unit,
 };
-use crate::constants::UNIT_DETECTION_EXTRA_RANGE;
-use crate::map::Map;
-use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
 use crate::combat::{self, Relations};
+use crate::constants::UNIT_DETECTION_EXTRA_RANGE;
+use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
+use crate::map::Map;
 use crate::player::{Names, Player, PlayerId};
 
 /// what an attacker needs to know about a possible target
@@ -30,7 +31,16 @@ pub(crate) fn engage(
     players: Query<&Player>,
     targets: Query<(Entity, &Position, Option<&Owner>, &Health)>,
     units: Query<
-        (Entity, &Position, Option<&Owner>, &Reach, &Effects, Option<&Destination>, Option<&Engaged>, Has<MovePath>),
+        (
+            Entity,
+            &Position,
+            Option<&Owner>,
+            &Reach,
+            &Effects,
+            Option<&Destination>,
+            Option<&Engaged>,
+            Has<MovePath>,
+        ),
         With<Unit>,
     >,
     mut commands: Commands,
@@ -47,8 +57,16 @@ pub(crate) fn engage(
         // Closest living enemy it can notice
         let enemy = targets
             .iter()
-            .filter(|(_, _, other, health)| health.0 > 0 && relations.are_enemies(owner, other.map(|o| o.0)))
-            .map(|(target, target_pos, _, _)| (target_pos.hex().unsigned_distance_to(pos.hex()), target, target_pos))
+            .filter(|(_, _, other, health)| {
+                health.0 > 0 && relations.are_enemies(owner, other.map(|o| o.0))
+            })
+            .map(|(target, target_pos, _, _)| {
+                (
+                    target_pos.hex().unsigned_distance_to(pos.hex()),
+                    target,
+                    target_pos,
+                )
+            })
             .filter(|(distance, _, _)| *distance <= detection)
             .min_by_key(|(distance, target, _)| (*distance, *target));
 
@@ -59,14 +77,20 @@ pub(crate) fn engage(
                 if has_path {
                     unit.remove::<MovePath>();
                 }
-                let now = Engaged { target, target_hex: target_pos.hex() };
+                let now = Engaged {
+                    target,
+                    target_hex: target_pos.hex(),
+                };
                 if engaged != Some(&now) {
                     unit.insert(now);
                 }
             }
             // Noticed but too far: walk to it, new path only if needed
             Some((_, target, target_pos)) => {
-                let now = Engaged { target, target_hex: target_pos.hex() };
+                let now = Engaged {
+                    target,
+                    target_hex: target_pos.hex(),
+                };
                 if has_path && engaged == Some(&now) {
                     continue;
                 }
@@ -98,7 +122,15 @@ pub(crate) fn engage(
 pub(crate) fn attack(
     clock: Res<GameClock>,
     players: Query<&Player>,
-    mut attackers: Query<(Entity, &Position, Option<&Owner>, &Reach, &Effects, &Buffs, &mut AttackCooldown)>,
+    mut attackers: Query<(
+        Entity,
+        &Position,
+        Option<&Owner>,
+        &Reach,
+        &Effects,
+        &Buffs,
+        &mut AttackCooldown,
+    )>,
     mut healths: Query<&mut Health>,
 ) {
     let relations = Relations::new(players.iter());
@@ -114,7 +146,8 @@ pub(crate) fn attack(
             }
         })
         .collect();
-    let is_alive = |healths: &Query<&mut Health>, entity| healths.get(entity).is_ok_and(|health| health.0 > 0);
+    let is_alive =
+        |healths: &Query<&mut Health>, entity| healths.get(entity).is_ok_and(|health| health.0 > 0);
 
     for (entity, pos, owner, reach, effects, buffs, mut cooldown) in &mut attackers {
         if effects.opps.damage == 0 || cooldown.0.is_some_and(|ready_at| clock.now < ready_at) {
@@ -128,7 +161,9 @@ pub(crate) fn attack(
         // Closest living enemy in range
         let Some(target) = targets
             .iter()
-            .filter(|target| relations.are_enemies(owner, target.owner) && is_alive(&healths, target.entity))
+            .filter(|target| {
+                relations.are_enemies(owner, target.owner) && is_alive(&healths, target.entity)
+            })
             .map(|target| (target.hex.unsigned_distance_to(pos.hex()), target))
             .filter(|(distance, _)| *distance <= reach.range as u32)
             .min_by_key(|(distance, target)| (*distance, target.entity))
@@ -144,7 +179,9 @@ pub(crate) fn attack(
                 && relations.are_enemies(owner, victim.owner)
         }) {
             if let Ok(mut health) = healths.get_mut(victim.entity) {
-                let new_health = health.0.saturating_sub(combat::damage_taken(damage, victim.protection));
+                let new_health = health
+                    .0
+                    .saturating_sub(combat::damage_taken(damage, victim.protection));
                 if new_health != health.0 {
                     health.0 = new_health;
                 }
@@ -171,7 +208,9 @@ pub(crate) fn remove_dead(
         if let (true, Some(player)) = (is_base, owner.and_then(|owner| names.0.name_of(owner.0))) {
             events.0.push(OutgoingEvent {
                 target: EventTarget::All,
-                event: GameEvent::BaseDestroyed { player: player.to_string() },
+                event: GameEvent::BaseDestroyed {
+                    player: player.to_string(),
+                },
             });
         }
     }

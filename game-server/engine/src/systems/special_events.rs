@@ -2,16 +2,18 @@
 
 use std::time::{Duration, Instant};
 
+use bevy_ecs::prelude::*;
+use game_protocol::{GameEvent, SpecialGameEvent, SpecialGameEventKind};
 use hexx::hex;
 use tracing::warn;
-use bevy_ecs::prelude::*;
-use game_protocol::{GameEvent, SpecialGameEventKind, SpecialGameEvent};
 
 use super::clock::GameClock;
 use super::elixir::ElixirBoostEnd;
 use crate::cards::{CardDatabase, Cards, Occupancy, Position};
-use crate::constants::{CHECK_EVENT_INTERVAL, EVENT_PREVENT_NOISE_SECS, EVENT_PROBA, EVENT_WARNING_DELAY};
-use crate::constants::{HAND_SIZE, ELIXIR_BOOST_DURATION, GAME_DURATION};
+use crate::constants::{
+    CHECK_EVENT_INTERVAL, EVENT_PREVENT_NOISE_SECS, EVENT_PROBA, EVENT_WARNING_DELAY,
+};
+use crate::constants::{ELIXIR_BOOST_DURATION, GAME_DURATION, HAND_SIZE};
 use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
 use crate::map::Map;
 use crate::player::Player;
@@ -54,7 +56,9 @@ pub(crate) fn handle_events(
         if current_time >= at {
             scheduled.0 = None;
             let new_events = match kind {
-                SpecialGameEventKind::RobberGoblin => event_robber_goblin(&cards.0, &map, &mut occupancy, &mut commands),
+                SpecialGameEventKind::RobberGoblin => {
+                    event_robber_goblin(&cards.0, &map, &mut occupancy, &mut commands)
+                }
                 SpecialGameEventKind::PicoloDeleteCard => event_picolo_delete_card(&mut players),
                 SpecialGameEventKind::ElixirBoost => event_elixir_boost(&clock, &mut boost_end),
             };
@@ -120,18 +124,20 @@ pub fn event_robber_goblin(
     // Notify players
     vec![(
         EventTarget::All,
-        GameEvent::SpecialGameEvent(SpecialGameEvent::RobberGoblin)
+        GameEvent::SpecialGameEvent(SpecialGameEvent::RobberGoblin),
     )]
 }
 
-pub fn event_picolo_delete_card(player_datas: &mut Query<&mut Player>) -> Vec<(EventTarget, GameEvent)> {
+pub fn event_picolo_delete_card(
+    player_datas: &mut Query<&mut Player>,
+) -> Vec<(EventTarget, GameEvent)> {
     let mut new_events = Vec::new();
 
     // Chose the number of card to use
-    let nb_cards = rand::random_range(1..=HAND_SIZE/2);
+    let nb_cards = rand::random_range(1..=HAND_SIZE / 2);
     new_events.push((
         EventTarget::All,
-        GameEvent::SpecialGameEvent(SpecialGameEvent::PicoloDeleteCard(nb_cards as u8))
+        GameEvent::SpecialGameEvent(SpecialGameEvent::PicoloDeleteCard(nb_cards as u8)),
     ));
 
     // Delete nb_cards for each players
@@ -141,9 +147,8 @@ pub fn event_picolo_delete_card(player_datas: &mut Query<&mut Player>) -> Vec<(E
         // Get cards to use
         let mut hand = datas.deck.hand().to_vec();
         if hand.len() <= nb_cards {
-        // Not enough cards == use all of them
+            // Not enough cards == use all of them
             card_to_use.extend(hand);
-
         } else {
             // Add nb_cards random cards to use
             for _ in 0..nb_cards {
@@ -158,16 +163,16 @@ pub fn event_picolo_delete_card(player_datas: &mut Query<&mut Player>) -> Vec<(E
         }
 
         // Notify player
-        new_events.push((
-            EventTarget::Player(datas.id),
-            datas.new_hand_event()
-        ));
+        new_events.push((EventTarget::Player(datas.id), datas.new_hand_event()));
     }
 
     new_events
 }
 
-pub fn event_elixir_boost(clock: &GameClock, boost_end: &mut ElixirBoostEnd) -> Vec<(EventTarget, GameEvent)> {
+pub fn event_elixir_boost(
+    clock: &GameClock,
+    boost_end: &mut ElixirBoostEnd,
+) -> Vec<(EventTarget, GameEvent)> {
     let remaining = GAME_DURATION.saturating_sub(clock.elapsed());
     let boost_duration = ELIXIR_BOOST_DURATION.min(remaining);
 
@@ -175,6 +180,6 @@ pub fn event_elixir_boost(clock: &GameClock, boost_end: &mut ElixirBoostEnd) -> 
 
     vec![(
         EventTarget::All,
-        GameEvent::SpecialGameEvent(SpecialGameEvent::ElixirBoost(boost_duration.as_secs() as u8))
+        GameEvent::SpecialGameEvent(SpecialGameEvent::ElixirBoost(boost_duration.as_secs() as u8)),
     )]
 }

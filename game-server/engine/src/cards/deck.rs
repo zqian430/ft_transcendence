@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use crate::constants::HAND_SIZE;
 use super::card::{Card, CardRarity, boost_card};
+use crate::constants::HAND_SIZE;
 
 #[derive(Debug, Clone)]
 pub struct Deck {

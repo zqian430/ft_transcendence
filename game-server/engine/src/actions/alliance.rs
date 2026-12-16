@@ -3,10 +3,10 @@ use game_protocol::GameEvent;
 use super::Responses;
 use super::utils::get_player_name;
 use crate::errors::Error;
-use crate::map::Map;
-use crate::vision::share_explored;
 use crate::exchange::EventTarget;
+use crate::map::Map;
 use crate::player::{Player, PlayerId, PlayerNames};
+use crate::vision::share_explored;
 
 pub fn request_alliance(
     names: &PlayerNames,

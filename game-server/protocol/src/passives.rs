@@ -4,13 +4,13 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
 #[serde(tag = "type", content = "value", deny_unknown_fields)]
 pub enum PassiveBonus {
-    ElixirMultiplier(f32),
-    /// elixir added to each regeneration, before the multiplier
-    ElixirFlat(u32),
+    CarbsMultiplier(f32),
+    /// carbs added to each regeneration, before the multiplier
+    CarbsFlat(u32),
     /// 0.1 = -10% damage taken
     DamageReduction(f32),
-    /// added to maximum elixir
-    MaxElixir(u32),
+    /// added to maximum carbs
+    MaxCarbs(u32),
     /// cells of vision added around the deployed units and buildings
     CardVision(u32),
 }
@@ -19,7 +19,7 @@ pub enum PassiveBonus {
 #[serde(deny_unknown_fields)]
 pub struct PassiveNode {
     pub name: String,
-    /// elixir cost
+    /// carbs cost
     pub cost: u32,
     ///duration to buy the upgrade in seconds
     pub duration: u16,

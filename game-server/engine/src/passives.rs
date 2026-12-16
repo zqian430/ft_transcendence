@@ -54,18 +54,18 @@ pub fn find_passive<'a>(
 pub fn passive_modifier(node: &PassiveNode) -> StatModifier {
     let mut modifier = StatModifier {
         source: ModifierType::Passive(node.name.clone()),
-        elixir_multiplier: 1.0,
+        carbs_multiplier: 1.0,
         damage_reduction: 0.0,
-        elixir_flat_bonus: 0,
-        max_elixir_bonus: 0,
+        carbs_flat_bonus: 0,
+        max_carbs_bonus: 0,
         vision_bonus: 0,
         expires_at: None,
     };
     match node.bonus {
-        PassiveBonus::ElixirMultiplier(value) => modifier.elixir_multiplier = value,
-        PassiveBonus::ElixirFlat(value) => modifier.elixir_flat_bonus = value,
+        PassiveBonus::CarbsMultiplier(value) => modifier.carbs_multiplier = value,
+        PassiveBonus::CarbsFlat(value) => modifier.carbs_flat_bonus = value,
         PassiveBonus::DamageReduction(value) => modifier.damage_reduction = value,
-        PassiveBonus::MaxElixir(value) => modifier.max_elixir_bonus = value,
+        PassiveBonus::MaxCarbs(value) => modifier.max_carbs_bonus = value,
         PassiveBonus::CardVision(value) => modifier.vision_bonus = value,
     }
     modifier

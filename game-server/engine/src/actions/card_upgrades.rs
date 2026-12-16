@@ -11,19 +11,19 @@ use crate::errors::Error;
 use crate::exchange::EventTarget;
 use crate::player::{Player, PlayerId};
 
-/// pay CARD_UPGRADE_UNLOCK_COST elixir to be able to upgrade cards
+/// pay CARD_UPGRADE_UNLOCK_COST carbs to be able to upgrade cards
 pub fn unlock_card_upgrade(player: PlayerId, datas: &mut Player) -> Result<Responses, Error> {
     if datas.deck.upgrade_unlocked {
         return Err(Error::UpgradeAlreadyUnlocked);
     }
-    if datas.elixir < CARD_UPGRADE_UNLOCK_COST {
-        return Err(Error::NotEnoughElixirForUpgrade(
-            datas.elixir,
+    if datas.carbs < CARD_UPGRADE_UNLOCK_COST {
+        return Err(Error::NotEnoughCarbsForUpgrade(
+            datas.carbs,
             CARD_UPGRADE_UNLOCK_COST,
         ));
     }
 
-    datas.elixir -= CARD_UPGRADE_UNLOCK_COST;
+    datas.carbs -= CARD_UPGRADE_UNLOCK_COST;
     datas.deck.upgrade_unlocked = true;
 
     Ok(vec![(
@@ -32,7 +32,7 @@ pub fn unlock_card_upgrade(player: PlayerId, datas: &mut Player) -> Result<Respo
     )])
 }
 
-/// elixir cost to upgrade a card to `target_level`
+/// carbs cost to upgrade a card to `target_level`
 fn upgrade_cost(target_level: u8) -> u32 {
     CARD_UPGRADE_BASE_COST * CARD_UPGRADE_COST_MULTIPLIER.pow(target_level as u32 - 1)
 }
@@ -63,10 +63,10 @@ pub fn upgrade_card(
     // Pay the upgrade
     let target_level = current_level + 1;
     let cost = upgrade_cost(target_level);
-    if datas.elixir < cost {
-        return Err(Error::NotEnoughElixirForUpgrade(datas.elixir, cost));
+    if datas.carbs < cost {
+        return Err(Error::NotEnoughCarbsForUpgrade(datas.carbs, cost));
     }
-    datas.elixir -= cost;
+    datas.carbs -= cost;
 
     // Start the upgrade, it ends in finish_card_upgrade
     let duration = CARD_UPGRADE_DURATION_PER_LEVEL * target_level as u32;

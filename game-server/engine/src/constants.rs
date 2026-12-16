@@ -56,12 +56,12 @@ pub const PRIVATE_CARDS_JSON: &str = "../private_cards.json";
 /// private card deployed on the base of every player at the start of the game
 pub const BASE_CARD: &str = "Base";
 
-// Elixir
-pub const STARTING_ELIXIR: u32 = 10;
-pub const MAX_ELIXIR: u32 = 100000;
+// Carbs
+pub const STARTING_CARBS: u32 = 10;
+pub const MAX_CARBS: u32 = 100000;
 // TODO: multiply from the player stats
-pub const ELIXIR_REGEN_AMOUNT: u32 = 1;
-pub const ELIXIR_REGEN_INTERVAL: Duration = Duration::from_secs(1);
+pub const CARBS_REGEN_AMOUNT: u32 = 1;
+pub const CARBS_REGEN_INTERVAL: Duration = Duration::from_secs(1);
 
 // Deck
 pub const HAND_REGEN_INTERVAL: Duration = Duration::from_secs(45);
@@ -98,6 +98,6 @@ pub const EVENT_PROBA: f64 = 0.15; // percent of chance to have an event at each
 pub const EVENT_PREVENT_NOISE_SECS: u8 = 120;
 pub const EVENT_WARNING_DELAY: Duration = Duration::from_secs(30);
 
-// Elixir boost event
-pub const ELIXIR_BOOST_COEFF: f64 = 2.0;
-pub const ELIXIR_BOOST_DURATION: Duration = Duration::from_secs(2 * 60); // 2 min
+// Carbs boost event
+pub const CARBS_BOOST_COEFF: f64 = 2.0;
+pub const CARBS_BOOST_DURATION: Duration = Duration::from_secs(2 * 60); // 2 min

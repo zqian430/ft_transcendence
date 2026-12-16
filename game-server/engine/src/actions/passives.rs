@@ -17,14 +17,14 @@ pub fn unlock_passive_tree(
     if datas.passives.unlocked {
         return Err(Error::PassiveTreeAlreadyUnlocked);
     }
-    if datas.elixir < tree.unlock_cost {
-        return Err(Error::NotEnoughElixirForUpgrade(
-            datas.elixir,
+    if datas.carbs < tree.unlock_cost {
+        return Err(Error::NotEnoughCarbsForUpgrade(
+            datas.carbs,
             tree.unlock_cost,
         ));
     }
 
-    datas.elixir -= tree.unlock_cost;
+    datas.carbs -= tree.unlock_cost;
     datas.passives.unlocked = true;
 
     Ok(vec![(
@@ -73,10 +73,10 @@ pub fn upgrade_passive(
     }
 
     // Pay the upgrade
-    if datas.elixir < node.cost {
-        return Err(Error::NotEnoughElixirForUpgrade(datas.elixir, node.cost));
+    if datas.carbs < node.cost {
+        return Err(Error::NotEnoughCarbsForUpgrade(datas.carbs, node.cost));
     }
-    datas.elixir -= node.cost;
+    datas.carbs -= node.cost;
 
     // Start the upgrade, it ends in finish_passive_upgrade
     let duration = Duration::from_secs(node.duration as u64);

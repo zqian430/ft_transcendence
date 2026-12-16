@@ -51,7 +51,7 @@ impl ElementBonus {
         }
     }
 
-    /// elixir cost of a card, rounded, at least 1 for a card that is not free
+    /// carbs cost of a card, rounded, at least 1 for a card that is not free
     pub fn cost_of(&self, cost: u32) -> u32 {
         if cost == 0 {
             return 0;

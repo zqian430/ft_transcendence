@@ -13,11 +13,11 @@ pub enum ModifierType {
 #[derive(Debug, Clone)]
 pub struct StatModifier {
     pub source: ModifierType,
-    pub elixir_multiplier: f32,
+    pub carbs_multiplier: f32,
     pub damage_reduction: f32,
-    /// elixir added to each regeneration, before the multiplier
-    pub elixir_flat_bonus: u32,
-    pub max_elixir_bonus: u32,
+    /// carbs added to each regeneration, before the multiplier
+    pub carbs_flat_bonus: u32,
+    pub max_carbs_bonus: u32,
     /// cells of vision added around the deployed units and buildings
     pub vision_bonus: u32,
     pub expires_at: Option<Instant>,
@@ -29,25 +29,25 @@ pub struct PlayerStats {
 }
 
 impl PlayerStats {
-    /// product of every elixir multiplier, 1.0 without modifiers
-    pub fn elixir_multiplier(&self) -> f32 {
+    /// product of every carbs multiplier, 1.0 without modifiers
+    pub fn carbs_multiplier(&self) -> f32 {
         self.modifiers
             .iter()
-            .map(|modifier| modifier.elixir_multiplier)
+            .map(|modifier| modifier.carbs_multiplier)
             .product()
     }
 
-    pub fn elixir_flat_bonus(&self) -> u32 {
+    pub fn carbs_flat_bonus(&self) -> u32 {
         self.modifiers
             .iter()
-            .map(|modifier| modifier.elixir_flat_bonus)
+            .map(|modifier| modifier.carbs_flat_bonus)
             .sum()
     }
 
-    pub fn max_elixir_bonus(&self) -> u32 {
+    pub fn max_carbs_bonus(&self) -> u32 {
         self.modifiers
             .iter()
-            .map(|modifier| modifier.max_elixir_bonus)
+            .map(|modifier| modifier.max_carbs_bonus)
             .sum()
     }
 

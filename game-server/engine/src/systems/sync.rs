@@ -46,8 +46,13 @@ pub(crate) fn entity_state(
 ) -> EntityState {
     EntityState {
         id: entity_id(entity),
-        owner: owner.and_then(|owner| names.name_of(owner.0)).map(str::to_string),
-        card: cards.get_card(card.0).map(|card| card.name.clone()).unwrap_or_default(),
+        owner: owner
+            .and_then(|owner| names.name_of(owner.0))
+            .map(str::to_string),
+        card: cards
+            .get_card(card.0)
+            .map(|card| card.name.clone())
+            .unwrap_or_default(),
         x: pos.world().x,
         y: pos.world().y,
         health: health.0,
@@ -69,13 +74,21 @@ pub(crate) fn sync_entities(
     mut known: ResMut<KnownEntities>,
     mut events: ResMut<PendingEvents>,
     players: Query<(&PlayerId, &Player)>,
-    deployed: Query<(Entity, Ref<Position>, Ref<Health>, Ref<Buffs>, &CardRef, Option<&Owner>)>,
+    deployed: Query<(
+        Entity,
+        Ref<Position>,
+        Ref<Health>,
+        Ref<Buffs>,
+        &CardRef,
+        Option<&Owner>,
+    )>,
     clock: Res<GameClock>,
     map: Res<Map>,
     cards: Res<Cards>,
     names: Res<Names>,
 ) {
-    let players: Vec<(PlayerId, &Player)> = players.iter().map(|(id, player)| (*id, player)).collect();
+    let players: Vec<(PlayerId, &Player)> =
+        players.iter().map(|(id, player)| (*id, player)).collect();
 
     // Cells seen by each player alone: around his entities and his base
     let mut seen_by: HashMap<PlayerId, HashSet<Hex>> = HashMap::new();
@@ -85,13 +98,22 @@ pub(crate) fn sync_entities(
         .collect();
     for (_, pos, _, _, _, owner) in &deployed {
         if let Some(owner) = owner {
-            let radius = vision_radius.get(&owner.0).copied().unwrap_or(UNIT_VISION_RADIUS);
-            seen_by.entry(owner.0).or_default().extend(pos.hex().range(radius));
+            let radius = vision_radius
+                .get(&owner.0)
+                .copied()
+                .unwrap_or(UNIT_VISION_RADIUS);
+            seen_by
+                .entry(owner.0)
+                .or_default()
+                .extend(pos.hex().range(radius));
         }
     }
     for (id, _) in &players {
         if let Some(&base) = map.bases.get(id.0 as usize) {
-            seen_by.entry(*id).or_default().extend(base.range(BASE_VISION_RADIUS));
+            seen_by
+                .entry(*id)
+                .or_default()
+                .extend(base.range(BASE_VISION_RADIUS));
         }
     }
 
@@ -111,7 +133,11 @@ pub(crate) fn sync_entities(
         let known = known.0.entry(id).or_default();
 
         // Entities despawned since the previous tick
-        let removed: Vec<Entity> = known.iter().copied().filter(|&e| !deployed.contains(e)).collect();
+        let removed: Vec<Entity> = known
+            .iter()
+            .copied()
+            .filter(|&e| !deployed.contains(e))
+            .collect();
         for entity in &removed {
             known.remove(entity);
         }
@@ -120,12 +146,15 @@ pub(crate) fn sync_entities(
         let mut updated = Vec::new();
         let mut hidden = Vec::new();
         for (entity, pos, health, buffs, card, owner) in &deployed {
-            let is_visible = owner.is_some_and(|owner| friends.contains(&owner.0)) || visible.contains(&pos.hex());
+            let is_visible = owner.is_some_and(|owner| friends.contains(&owner.0))
+                || visible.contains(&pos.hex());
 
             match (is_visible, known.contains(&entity)) {
                 (true, false) => {
                     known.insert(entity);
-                    appeared.push(entity_state(entity, &pos, &health, &buffs, card, owner, &cards.0, &names.0, clock.now));
+                    appeared.push(entity_state(
+                        entity, &pos, &health, &buffs, card, owner, &cards.0, &names.0, clock.now,
+                    ));
                 }
                 (true, true) if pos.is_changed() || health.is_changed() || buffs.is_changed() => {
                     updated.push(EntityUpdate {

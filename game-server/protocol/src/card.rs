@@ -4,21 +4,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "type", content = "specs", deny_unknown_fields)]
 pub enum CardType {
-    Spell {
-        radius: u8,
-        range: u8,
-        duration: u8,
-    },
-    Unit {
-        health: u32,
-        range: u8,
-        radius: u8,
-    },
-    Building {
-        health: u32,
-        range: u8,
-        radius: u8,
-    },
+    Spell { radius: u8, range: u8, duration: u8 },
+    Unit { health: u32, range: u8, radius: u8 },
+    Building { health: u32, range: u8, radius: u8 },
 }
 
 /// card being upgraded

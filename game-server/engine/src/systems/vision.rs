@@ -5,8 +5,8 @@ use std::collections::{HashMap, HashSet};
 use bevy_ecs::prelude::*;
 use hexx::Hex;
 
-use crate::constants::UNIT_VISION_RADIUS;
 use crate::cards::{Owner, Position};
+use crate::constants::UNIT_VISION_RADIUS;
 use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
 use crate::map::Map;
 use crate::player::{Player, PlayerId, Team};
@@ -30,7 +30,10 @@ pub(crate) fn update_vision(
 
     let mut seen_by_player: HashMap<PlayerId, HashSet<Hex>> = HashMap::new();
     for (position, owner) in &moved {
-        let radius = vision_radius.get(&owner.0).copied().unwrap_or(UNIT_VISION_RADIUS);
+        let radius = vision_radius
+            .get(&owner.0)
+            .copied()
+            .unwrap_or(UNIT_VISION_RADIUS);
         let cells = map.cells_around(position.hex(), radius);
         seen_by_player.entry(owner.0).or_default().extend(cells);
     }

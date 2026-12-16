@@ -1,5 +1,5 @@
 use crate::events::{ChatEvent, GameEvent, MatchmakingEvent};
-use crate::messages::{DeckMsg, ChatMsg, GameMsg, MatchmakingMsg};
+use crate::messages::{ChatMsg, DeckMsg, GameMsg, MatchmakingMsg};
 use serde::{Deserialize, Serialize};
 
 /// msg sent by clients

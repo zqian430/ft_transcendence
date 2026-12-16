@@ -89,7 +89,7 @@ struct ConnectParams {
 /// received an http upgrade to websocket
 async fn websocket_upgrade(
     ws: WebSocketUpgrade,
-    Query(params): Query<ConnectParams>, // ?token=
+    Query(params): Query<ConnectParams>,             // ?token=
     State(lobby): State<mpsc::Sender<InnerCommand>>, // given by the server
 ) -> Response {
     let Some(user) = auth::verify(&params.token) else {

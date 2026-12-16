@@ -4,8 +4,8 @@ use super::utils::{get_names_from_ids, get_player_name};
 use crate::map::Map;
 use crate::player::{Player, PlayerId, PlayerNames};
 use game_protocol::{
-    CardUpgradeState, CardUpgradesState, EntityState, GameEvent, PassiveTree, PassiveUpgradeState, PassivesState,
-    PlayerState,
+    CardUpgradeState, CardUpgradesState, EntityState, GameEvent, PassiveTree, PassiveUpgradeState,
+    PassivesState, PlayerState,
 };
 
 /// seconds left before `ends_at`, rounded up
@@ -22,11 +22,14 @@ fn card_upgrades_state(player: &Player, now: Instant) -> CardUpgradesState {
             .iter()
             .map(|card| (card.name.clone(), deck.get_card_level(&card.name)))
             .collect(),
-        in_progress: deck.upgrade_in_progress.as_ref().map(|(card, ends_at)| CardUpgradeState {
-            card: card.clone(),
-            level: deck.get_card_level(card) + 1,
-            remaining_secs: remaining_secs(*ends_at, now),
-        }),
+        in_progress: deck
+            .upgrade_in_progress
+            .as_ref()
+            .map(|(card, ends_at)| CardUpgradeState {
+                card: card.clone(),
+                level: deck.get_card_level(card) + 1,
+                remaining_secs: remaining_secs(*ends_at, now),
+            }),
     }
 }
 
@@ -35,9 +38,11 @@ fn passives_state(player: &Player, tree: &PassiveTree, now: Instant) -> Passives
         tree: tree.clone(),
         unlocked: player.passives.unlocked,
         completed: player.passives.completed.clone(),
-        in_progress: player.passives.in_progress.as_ref().map(|(node, ends_at)| PassiveUpgradeState {
-            node: node.clone(),
-            remaining_secs: remaining_secs(*ends_at, now),
+        in_progress: player.passives.in_progress.as_ref().map(|(node, ends_at)| {
+            PassiveUpgradeState {
+                node: node.clone(),
+                remaining_secs: remaining_secs(*ends_at, now),
+            }
         }),
     }
 }

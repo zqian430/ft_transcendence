@@ -1,7 +1,7 @@
 //! all connected players are stored here, even the ones in a game
 
-mod deck;
 mod chat;
+mod deck;
 mod matchmaking;
 
 use std::{
@@ -10,7 +10,7 @@ use std::{
 };
 
 use game_engine::{CardDatabase, constants::HAND_SIZE};
-use game_protocol::{ClientMsg, MatchmakingMsg, MatchmakingEvent, PassiveTree, ServerMsg};
+use game_protocol::{ClientMsg, MatchmakingEvent, MatchmakingMsg, PassiveTree, ServerMsg};
 use tokio::{
     sync::{mpsc, oneshot},
     task::{JoinError, JoinSet},
@@ -162,7 +162,7 @@ impl Lobby {
                 }
 
                 deck::handle(&self.players, &mut self.decks, &self.cards, from, cmd)
-            },
+            }
             ClientMsg::Chat(msg) => chat::handle(&self.players, from, msg),
             ClientMsg::Matchmaking(msg) => {
                 if matches!(msg, MatchmakingMsg::JoinQueue { .. }) && !self.has_valid_deck(&from) {
@@ -229,7 +229,11 @@ impl Lobby {
             .teams
             .iter()
             .flatten()
-            .filter_map(|user| self.decks.get(user).map(|deck| (user.clone(), deck.clone())))
+            .filter_map(|user| {
+                self.decks
+                    .get(user)
+                    .map(|deck| (user.clone(), deck.clone()))
+            })
             .collect();
 
         self.running_games.spawn(game::run(
@@ -261,6 +265,8 @@ impl Lobby {
     }
 
     fn has_valid_deck(&self, user: &UserId) -> bool {
-        self.decks.get(user).is_some_and(|deck| deck.len() == 2 * HAND_SIZE)
+        self.decks
+            .get(user)
+            .is_some_and(|deck| deck.len() == 2 * HAND_SIZE)
     }
 }

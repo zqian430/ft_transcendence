@@ -17,13 +17,19 @@ pub fn unlock_card_upgrade(player: PlayerId, datas: &mut Player) -> Result<Respo
         return Err(Error::UpgradeAlreadyUnlocked);
     }
     if datas.elixir < CARD_UPGRADE_UNLOCK_COST {
-        return Err(Error::NotEnoughElixirForUpgrade(datas.elixir, CARD_UPGRADE_UNLOCK_COST));
+        return Err(Error::NotEnoughElixirForUpgrade(
+            datas.elixir,
+            CARD_UPGRADE_UNLOCK_COST,
+        ));
     }
 
     datas.elixir -= CARD_UPGRADE_UNLOCK_COST;
     datas.deck.upgrade_unlocked = true;
 
-    Ok(vec![(EventTarget::Player(player), GameEvent::CardUpgradeUnlocked {})])
+    Ok(vec![(
+        EventTarget::Player(player),
+        GameEvent::CardUpgradeUnlocked {},
+    )])
 }
 
 /// elixir cost to upgrade a card to `target_level`
@@ -33,7 +39,12 @@ fn upgrade_cost(target_level: u8) -> u32 {
 
 /// start upgrading `card` to its next level, only one upgrade at a time
 /// `now`: time of the current tick (GameClock)
-pub fn upgrade_card(player: PlayerId, datas: &mut Player, card: String, now: Instant) -> Result<Responses, Error> {
+pub fn upgrade_card(
+    player: PlayerId,
+    datas: &mut Player,
+    card: String,
+    now: Instant,
+) -> Result<Responses, Error> {
     if !datas.deck.upgrade_unlocked {
         return Err(Error::UpgradeLocked);
     }

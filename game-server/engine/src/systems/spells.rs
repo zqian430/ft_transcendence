@@ -27,7 +27,14 @@ pub(crate) fn apply_spells(
     clock: Res<GameClock>,
     mut spells: ResMut<PendingSpells>,
     players: Query<&Player>,
-    mut targets: Query<(&Position, Option<&Owner>, &Effects, &MaxHealth, &mut Health, &mut Buffs)>,
+    mut targets: Query<(
+        &Position,
+        Option<&Owner>,
+        &Effects,
+        &MaxHealth,
+        &mut Health,
+        &mut Buffs,
+    )>,
 ) {
     if spells.0.is_empty() {
         return;
@@ -35,7 +42,10 @@ pub(crate) fn apply_spells(
     let relations = Relations::new(players.iter());
 
     for spell in spells.0.drain(..) {
-        let CardType::Spell { radius, duration, .. } = spell.card.card_type else {
+        let CardType::Spell {
+            radius, duration, ..
+        } = spell.card.card_type
+        else {
             continue;
         };
         let caster = Some(spell.caster);
@@ -55,8 +65,13 @@ pub(crate) fn apply_spells(
             // Instant: damage then heal
             if effect.damage > 0 || effect.health > 0 {
                 let protection = combat::protection(effects, &buffs, relations.bonus(owner));
-                let damage = combat::damage_taken(caster_bonus.damage_of(effect.damage), protection);
-                let new_health = health.0.saturating_sub(damage).saturating_add(effect.health).min(max_health.0);
+                let damage =
+                    combat::damage_taken(caster_bonus.damage_of(effect.damage), protection);
+                let new_health = health
+                    .0
+                    .saturating_sub(damage)
+                    .saturating_add(effect.health)
+                    .min(max_health.0);
                 if new_health != health.0 {
                     health.0 = new_health;
                 }

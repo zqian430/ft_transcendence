@@ -1,27 +1,36 @@
 //! simulation of one game
 
-use std::{collections::{HashSet, HashMap}, sync::Arc, time::Instant};
 use bevy_ecs::{prelude::*, schedule::SingleThreadedExecutor, world::CommandQueue};
 use hexx::Hex;
-
-use crate::actions;
-use crate::cards::{Base, Card, CardDatabase, CardRef, Cards, Deck, Buffs, Health, Occupancy, Owner, Position};
-use crate::constants::{
-    BASE_CARD,
-    BASE_TERRITORY_RADIUS, BASE_VISION_RADIUS, CHECK_EVENT_INTERVAL, ELIXIR_REGEN_INTERVAL, HAND_REGEN_INTERVAL,
-    START_GAME_EVENTS_AT, STARTING_ELIXIR,
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+    time::Instant,
 };
 
-use crate::exchange::{EventTarget, GameCommand, OutgoingEvent, PendingCommands, PendingEvents, PendingSnapshots};
+use crate::actions;
+use crate::cards::{
+    Base, Buffs, Card, CardDatabase, CardRef, Cards, Deck, Health, Occupancy, Owner, Position,
+};
+use crate::constants::{
+    BASE_CARD, BASE_TERRITORY_RADIUS, BASE_VISION_RADIUS, CHECK_EVENT_INTERVAL,
+    ELIXIR_REGEN_INTERVAL, HAND_REGEN_INTERVAL, START_GAME_EVENTS_AT, STARTING_ELIXIR,
+};
+
+use crate::exchange::{
+    EventTarget, GameCommand, OutgoingEvent, PendingCommands, PendingEvents, PendingSnapshots,
+};
 use crate::map::Map;
 use crate::passives::Passives;
-use crate::player::{Names, PassiveProgress, Player, PlayerId, PlayerNames, PlayerStats, Players, Team};
+use crate::player::{
+    Names, PassiveProgress, Player, PlayerId, PlayerNames, PlayerStats, Players, Team,
+};
 use crate::systems::{
-    ElixirBoostEnd, ElixirRegen, EventNoise, Every, GameClock, HandRefresh, KnownEntities, LastEventCheck,
-    PendingSpells, ScheduledEvent, advance_clock, after, apply_commands, apply_spells, attack, engage, entity_state,
-    finish_card_upgrade, finish_passive_upgrade, handle_events, move_units, random_event_noise, refresh_hand, regen_elixir, remove_dead,
-    remove_expired_buffs, remove_expired_modifiers, sync_entities,
-    update_vision,
+    ElixirBoostEnd, ElixirRegen, EventNoise, Every, GameClock, HandRefresh, KnownEntities,
+    LastEventCheck, PendingSpells, ScheduledEvent, advance_clock, after, apply_commands,
+    apply_spells, attack, engage, entity_state, finish_card_upgrade, finish_passive_upgrade,
+    handle_events, move_units, random_event_noise, refresh_hand, regen_elixir, remove_dead,
+    remove_expired_buffs, remove_expired_modifiers, sync_entities, update_vision,
 };
 use crate::territory::Territory;
 use game_protocol::{GameEvent, PassiveTree};
@@ -44,7 +53,9 @@ fn init_world(cards: Arc<CardDatabase>, passive_tree: Arc<PassiveTree>) -> World
     world.init_resource::<ElixirBoostEnd>();
     world.insert_resource(ElixirRegen(Every::new(start, ELIXIR_REGEN_INTERVAL)));
     world.insert_resource(HandRefresh(Every::new(start, HAND_REGEN_INTERVAL)));
-    world.insert_resource(LastEventCheck(start + START_GAME_EVENTS_AT - CHECK_EVENT_INTERVAL));
+    world.insert_resource(LastEventCheck(
+        start + START_GAME_EVENTS_AT - CHECK_EVENT_INTERVAL,
+    ));
     world.insert_resource(EventNoise(random_event_noise()));
     world.init_resource::<Occupancy>();
     world.init_resource::<KnownEntities>();
@@ -85,9 +96,19 @@ fn init_territory(nb_players: u8, map: &Map) -> Territory {
 }
 
 /// deploys the base of every player (base of player i = bases[i]), a building of the private card BASE_CARD
-fn init_bases(world: &mut World, map: &Map, cards: &CardDatabase, nb_players: u8) -> Result<(), String> {
-    let card_id = cards.get_id_of(BASE_CARD).ok_or(format!("private card {BASE_CARD:?} not found"))?;
-    let card = cards.get_card(card_id).ok_or(format!("private card {BASE_CARD:?} not found"))?.clone();
+fn init_bases(
+    world: &mut World,
+    map: &Map,
+    cards: &CardDatabase,
+    nb_players: u8,
+) -> Result<(), String> {
+    let card_id = cards
+        .get_id_of(BASE_CARD)
+        .ok_or(format!("private card {BASE_CARD:?} not found"))?;
+    let card = cards
+        .get_card(card_id)
+        .ok_or(format!("private card {BASE_CARD:?} not found"))?
+        .clone();
 
     world.resource_scope(|world, mut occupancy: Mut<Occupancy>| {
         let mut queue = CommandQueue::default();
@@ -97,7 +118,9 @@ fn init_bases(world: &mut World, map: &Map, cards: &CardDatabase, nb_players: u8
                 continue;
             };
             let pos = Position::at_center(hex);
-            if let Some(entity) = occupancy.deploy(&mut commands, map, Some(PlayerId(id)), card_id, &card, pos) {
+            if let Some(entity) =
+                occupancy.deploy(&mut commands, map, Some(PlayerId(id)), card_id, &card, pos)
+            {
                 commands.entity(entity).insert(Base);
             }
         }
@@ -107,7 +130,11 @@ fn init_bases(world: &mut World, map: &Map, cards: &CardDatabase, nb_players: u8
 }
 
 /// converts the card names chosen in the lobby into a Deck
-fn build_deck(name: &str, decks: &HashMap<String, Vec<String>>, cards: &CardDatabase) -> Result<Deck, String> {
+fn build_deck(
+    name: &str,
+    decks: &HashMap<String, Vec<String>>,
+    cards: &CardDatabase,
+) -> Result<Deck, String> {
     let deck_cards: Vec<Card> = decks
         .get(name)
         .ok_or(format!("{name} has no deck"))?
@@ -212,7 +239,8 @@ impl Engine {
                 move_units,
                 update_vision,
                 sync_entities,
-            ).chain()
+            )
+                .chain(),
         );
 
         Ok(Self { world, schedule })
@@ -247,11 +275,21 @@ impl Engine {
                 let buffs = self.world.get::<Buffs>(entity)?;
                 let card = self.world.get::<CardRef>(entity)?;
                 let owner = self.world.get::<Owner>(entity);
-                Some(entity_state(entity, pos, health, buffs, card, owner, cards, names, now))
+                Some(entity_state(
+                    entity, pos, health, buffs, card, owner, cards, names, now,
+                ))
             })
             .collect();
         let passive_tree = &self.world.resource::<Passives>().0;
-        actions::generate_snapshot(player, &all, names, self.world.resource::<Map>(), entities, passive_tree, now)
+        actions::generate_snapshot(
+            player,
+            &all,
+            names,
+            self.world.resource::<Map>(),
+            entities,
+            passive_tree,
+            now,
+        )
     }
 
     /// add this command to the pending commands

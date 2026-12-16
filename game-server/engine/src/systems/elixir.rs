@@ -45,10 +45,7 @@ pub(crate) fn regen_elixir(
             let base_amount = ELIXIR_REGEN_AMOUNT + player.stats.elixir_flat_bonus();
             let amount = (base_amount as f32 * player.stats.elixir_multiplier()).ceil() as u32;
             let max_elixir = player.max_elixir();
-            player.elixir = player
-                .elixir
-                .saturating_add(amount)
-                .min(max_elixir);
+            player.elixir = player.elixir.saturating_add(amount).min(max_elixir);
         }
     }
 }

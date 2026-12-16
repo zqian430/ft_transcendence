@@ -19,7 +19,12 @@ pub struct GameClock {
 
 impl GameClock {
     pub fn new(start: Instant) -> Self {
-        Self { start, now: start, delta: Duration::ZERO, tick: 0 }
+        Self {
+            start,
+            now: start,
+            delta: Duration::ZERO,
+            tick: 0,
+        }
     }
 
     /// time elapsed since the start of the game
@@ -48,7 +53,10 @@ pub struct Every {
 
 impl Every {
     pub fn new(start: Instant, interval: Duration) -> Self {
-        Self { last: start, interval }
+        Self {
+            last: start,
+            interval,
+        }
     }
 
     /// number of whole intervals elapsed since the last call (0 if none), consumes them

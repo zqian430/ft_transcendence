@@ -61,8 +61,7 @@ pub async fn run(
     cards: Arc<CardDatabase>,
     passive_tree: Arc<PassiveTree>,
 ) -> GameId {
-    info!(
-        "game {id} started in {team_mode:?}: {teams:?}");
+    info!("game {id} started in {team_mode:?}: {teams:?}");
 
     let mut engine = match Engine::new(&teams, &decks, cards, passive_tree) {
         Ok(engine) => engine,

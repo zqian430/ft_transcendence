@@ -8,7 +8,10 @@ use rand::seq::{IndexedRandom, IteratorRandom, SliceRandom};
 
 use super::Map;
 use super::coords::hex_at_grid;
-use crate::constants::{BASE_PLACEMENT_ATTEMPTS, EASY_MODE, MANDATORY_AIR_PER_PLAYER, MAX_MAP_GENERATIONS, MIN_BASE_DISTANCE, RATIO_TERRAIN};
+use crate::constants::{
+    BASE_PLACEMENT_ATTEMPTS, EASY_MODE, MANDATORY_AIR_PER_PLAYER, MAX_MAP_GENERATIONS,
+    MIN_BASE_DISTANCE, RATIO_TERRAIN,
+};
 use game_protocol::{Cell, CellKind, CellTerrain};
 
 fn init_map(noise: FastNoiseLite, width: u8, height: u8) -> HashMap<Hex, Cell> {
@@ -41,7 +44,10 @@ fn init_map(noise: FastNoiseLite, width: u8, height: u8) -> HashMap<Hex, Cell> {
             };
 
             // Insert cell inside map
-            cells.insert(hex_at_grid(x as i32, y as i32), Cell::new(CellKind::Basic, terrain));
+            cells.insert(
+                hex_at_grid(x as i32, y as i32),
+                Cell::new(CellKind::Basic, terrain),
+            );
         }
     }
 
@@ -66,7 +72,14 @@ fn get_cell_of_type(cells: &HashMap<Hex, Cell>, cell_type: CellTerrain) -> Hex {
 /// teammates are as close as possible
 fn assign_teams(bases: &mut Vec<Hex>, team_size: u8) {
     let mut best = None;
-    search_teams(bases, team_size as usize, &mut Vec::new(), &mut vec![false; bases.len()], 0, &mut best);
+    search_teams(
+        bases,
+        team_size as usize,
+        &mut Vec::new(),
+        &mut vec![false; bases.len()],
+        0,
+        &mut best,
+    );
 
     if let Some((_, order)) = best {
         *bases = order.iter().map(|&i| bases[i]).collect();
@@ -84,7 +97,10 @@ fn search_teams(
     best: &mut Option<(u32, Vec<usize>)>,
 ) {
     // Already worse than the best solution
-    if best.as_ref().is_some_and(|(best_cost, _)| cost >= *best_cost) {
+    if best
+        .as_ref()
+        .is_some_and(|(best_cost, _)| cost >= *best_cost)
+    {
         return;
     }
     if order.len() == bases.len() {
@@ -102,7 +118,10 @@ fn search_teams(
         if used[i] {
             continue;
         }
-        let added: u32 = teammates.iter().map(|&t| bases[i].unsigned_distance_to(bases[t])).sum();
+        let added: u32 = teammates
+            .iter()
+            .map(|&t| bases[i].unsigned_distance_to(bases[t]))
+            .sum();
         used[i] = true;
         order.push(i);
         search_teams(bases, team_size, order, used, cost + added, best);
@@ -122,7 +141,9 @@ impl Map {
 
         for _ in 0..MAX_MAP_GENERATIONS {
             let mut map = Self::generate_terrain(size, size);
-            if let Some(mut bases) = Self::place_bases(&map.get_base_candidates(), nb_players as usize) {
+            if let Some(mut bases) =
+                Self::place_bases(&map.get_base_candidates(), nb_players as usize)
+            {
                 if EASY_MODE {
                     assign_teams(&mut bases, team_size);
                 }
@@ -278,7 +299,12 @@ impl Map {
         let team_bases: Vec<Hex> = self
             .bases
             .chunks(team_size as usize)
-            .map(|team| Hex::round((team.iter().map(|base| base.as_vec2()).sum::<Vec2>() / team.len() as f32).to_array()))
+            .map(|team| {
+                Hex::round(
+                    (team.iter().map(|base| base.as_vec2()).sum::<Vec2>() / team.len() as f32)
+                        .to_array(),
+                )
+            })
             .collect();
 
         // Get resources candidates

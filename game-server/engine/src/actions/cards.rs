@@ -7,11 +7,11 @@ use hexx::{Hex, Vec2};
 use super::utils::get_player_name;
 use super::{ActionContext, Responses};
 use crate::cards::{Card, CardType, Destination, Engaged, MovePath, Position};
-use crate::exchange::EventTarget;
 use crate::errors::Error;
+use crate::exchange::EventTarget;
 use crate::map::{Map, move_cost};
-use crate::systems::SpellCast;
 use crate::player::{Player, PlayerId};
+use crate::systems::SpellCast;
 
 /// play `card` from the player's hand at the world position `pos`,
 /// a unit then walks to the world position `target`
@@ -40,7 +40,11 @@ pub fn play_card(
     // Check player elixir capacity, the cost depends on his element
     let cost = datas.element_bonus().cost_of(card_datas.cost);
     if datas.elixir < cost {
-        return Err(Error::NotEnoughElixir(datas.elixir, cost, card_datas.name.clone()));
+        return Err(Error::NotEnoughElixir(
+            datas.elixir,
+            cost,
+            card_datas.name.clone(),
+        ));
     }
 
     // Check the position is on the map
@@ -75,7 +79,9 @@ pub fn play_card(
                 position,
             );
             if let (Some(entity), Some(route)) = (entity, route) {
-                ctx.commands.entity(entity).insert((route, Destination(target)));
+                ctx.commands
+                    .entity(entity)
+                    .insert((route, Destination(target)));
             }
         }
     }
@@ -109,7 +115,10 @@ pub fn update_card_target(
 ) -> Result<Responses, Error> {
     // Check the entity exists (not dead) and belongs to the player
     let entity = Entity::try_from_bits(id).ok_or(Error::UnknownEntity(id))?;
-    let (owner, position, is_unit) = ctx.deployed.get(entity).map_err(|_| Error::UnknownEntity(id))?;
+    let (owner, position, is_unit) = ctx
+        .deployed
+        .get(entity)
+        .map_err(|_| Error::UnknownEntity(id))?;
     if owner.is_none_or(|owner| owner.0 != player) {
         return Err(Error::NotYourEntity(id));
     }
@@ -120,7 +129,10 @@ pub fn update_card_target(
     // New route from its current position, replaces the previous one;
     // a fight in progress is reconsidered by the engage system at the next tick
     let route = unit_route(&ctx.map, *position, new_target)?;
-    ctx.commands.entity(entity).insert((route, Destination(new_target))).remove::<Engaged>();
+    ctx.commands
+        .entity(entity)
+        .insert((route, Destination(new_target)))
+        .remove::<Engaged>();
 
     Ok(vec![])
 }
@@ -137,7 +149,11 @@ fn check_placement(
     if let CardType::Spell { range, .. } = card.card_type {
         if !ctx.territory.is_near(hex, player, range as u32) {
             return Err(Error::TooFarFromTerritory(pos.x, pos.y, range));
-        } else if ctx.map.get_cell(hex).is_some_and(|cell| cell.terrain == CellTerrain::Water) {
+        } else if ctx
+            .map
+            .get_cell(hex)
+            .is_some_and(|cell| cell.terrain == CellTerrain::Water)
+        {
             return Err(Error::CannotPlaceOnWater(pos.x, pos.y));
         }
 
@@ -148,14 +164,22 @@ fn check_placement(
         return Err(Error::NotYourTerritory(pos.x, pos.y));
     }
 
-    if ctx.map.get_cell(hex).is_some_and(|cell| cell.terrain == CellTerrain::Water) {
+    if ctx
+        .map
+        .get_cell(hex)
+        .is_some_and(|cell| cell.terrain == CellTerrain::Water)
+    {
         return Err(Error::CannotPlaceOnWater(pos.x, pos.y));
     }
     if matches!(card.card_type, CardType::Building { .. }) {
         if ctx.occupancy.has_building(hex) {
             return Err(Error::CellOccupied(pos.x, pos.y));
         }
-        if ctx.map.get_cell(hex).is_some_and(|cell| matches!(cell.terrain, CellTerrain::Mountain | CellTerrain::Mud)) {
+        if ctx
+            .map
+            .get_cell(hex)
+            .is_some_and(|cell| matches!(cell.terrain, CellTerrain::Mountain | CellTerrain::Mud))
+        {
             return Err(Error::BuildingTerrain(pos.x, pos.y));
         }
     }
@@ -170,11 +194,16 @@ pub(crate) fn unit_route(map: &Map, start: Position, target: Vec2) -> Result<Mov
     }
 
     let mut cells: VecDeque<Hex> = map
-        .path(start.hex(), goal.hex(), |cell: &Cell| move_cost(cell.terrain))
+        .path(start.hex(), goal.hex(), |cell: &Cell| {
+            move_cost(cell.terrain)
+        })
         .ok_or(Error::NoPath(target.x, target.y))?
         .into();
     // the path begins with the start cell, where the unit already is
     cells.pop_front();
 
-    Ok(MovePath { cells, goal: target })
+    Ok(MovePath {
+        cells,
+        goal: target,
+    })
 }

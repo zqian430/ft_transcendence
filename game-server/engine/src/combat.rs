@@ -17,7 +17,16 @@ impl Relations {
     pub fn new<'a>(players: impl Iterator<Item = &'a Player>) -> Self {
         Self {
             players: players
-                .map(|player| (player.id, (player.team, player.alliances.clone(), player.element_bonus())))
+                .map(|player| {
+                    (
+                        player.id,
+                        (
+                            player.team,
+                            player.alliances.clone(),
+                            player.element_bonus(),
+                        ),
+                    )
+                })
                 .collect(),
         }
     }
@@ -55,7 +64,8 @@ pub fn attack_period(effects: &Effects, buffs: &Buffs) -> Duration {
 
 /// percent of the damage taken that is ignored
 pub fn protection(effects: &Effects, buffs: &Buffs, bonus: ElementBonus) -> i32 {
-    (effects.team.protection + buffs.protection() + bonus.protection).clamp(MIN_PROTECTION, MAX_PROTECTION)
+    (effects.team.protection + buffs.protection() + bonus.protection)
+        .clamp(MIN_PROTECTION, MAX_PROTECTION)
 }
 
 /// damage really taken by an entity with this protection

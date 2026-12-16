@@ -268,7 +268,8 @@ impl Engine {
             .collect();
         let names = &self.world.resource::<Names>().0;
         let cards = &self.world.resource::<Cards>().0;
-        let now = self.world.resource::<GameClock>().now;
+        let clock = self.world.resource::<GameClock>();
+        let now = clock.now;
 
         // the entities the player already knows: the next updates will be about them
         let entities = self
@@ -294,7 +295,7 @@ impl Engine {
             self.world.resource::<Map>(),
             entities,
             passive_tree,
-            now,
+            clock,
         )
     }
 

@@ -117,6 +117,8 @@ pub enum GameEvent {
     },
 
     Snapshot {
+        /// seconds left before the end of the game
+        remaining_secs: u16,
         element: Option<Element>,
         carbs: u32,
         /// names of the playable cards

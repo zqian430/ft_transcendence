@@ -7,13 +7,13 @@ use game_protocol::{GameEvent, SpecialGameEvent, SpecialGameEventKind};
 use hexx::hex;
 use tracing::warn;
 
+use super::carbs::CarbsBoostEnd;
 use super::clock::GameClock;
-use super::elixir::ElixirBoostEnd;
 use crate::cards::{CardDatabase, Cards, Occupancy, Position};
+use crate::constants::{CARBS_BOOST_DURATION, GAME_DURATION, HAND_SIZE};
 use crate::constants::{
     CHECK_EVENT_INTERVAL, EVENT_PREVENT_NOISE_SECS, EVENT_PROBA, EVENT_WARNING_DELAY,
 };
-use crate::constants::{ELIXIR_BOOST_DURATION, GAME_DURATION, HAND_SIZE};
 use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
 use crate::map::Map;
 use crate::player::Player;
@@ -48,7 +48,7 @@ pub(crate) fn handle_events(
     mut occupancy: ResMut<Occupancy>,
     mut commands: Commands,
     clock: Res<GameClock>,
-    mut boost_end: ResMut<ElixirBoostEnd>,
+    mut boost_end: ResMut<CarbsBoostEnd>,
 ) {
     let current_time = clock.now;
     // Execute events after preventing all players
@@ -60,7 +60,7 @@ pub(crate) fn handle_events(
                     event_robber_goblin(&cards.0, &map, &mut occupancy, &mut commands)
                 }
                 SpecialGameEventKind::PicoloDeleteCard => event_picolo_delete_card(&mut players),
-                SpecialGameEventKind::ElixirBoost => event_elixir_boost(&clock, &mut boost_end),
+                SpecialGameEventKind::CarbsBoost => event_carbs_boost(&clock, &mut boost_end),
             };
             for (target, event) in new_events {
                 events.0.push(OutgoingEvent { target, event });
@@ -82,7 +82,7 @@ pub(crate) fn handle_events(
         let kind = match rand::random_range(0..3) {
             0 => SpecialGameEventKind::RobberGoblin,
             1 => SpecialGameEventKind::PicoloDeleteCard,
-            _ => SpecialGameEventKind::ElixirBoost,
+            _ => SpecialGameEventKind::CarbsBoost,
         };
         scheduled.0 = Some((kind, current_time + EVENT_WARNING_DELAY));
 
@@ -169,17 +169,17 @@ pub fn event_picolo_delete_card(
     new_events
 }
 
-pub fn event_elixir_boost(
+pub fn event_carbs_boost(
     clock: &GameClock,
-    boost_end: &mut ElixirBoostEnd,
+    boost_end: &mut CarbsBoostEnd,
 ) -> Vec<(EventTarget, GameEvent)> {
     let remaining = GAME_DURATION.saturating_sub(clock.elapsed());
-    let boost_duration = ELIXIR_BOOST_DURATION.min(remaining);
+    let boost_duration = CARBS_BOOST_DURATION.min(remaining);
 
     boost_end.0 = Some(clock.now + boost_duration);
 
     vec![(
         EventTarget::All,
-        GameEvent::SpecialGameEvent(SpecialGameEvent::ElixirBoost(boost_duration.as_secs() as u8)),
+        GameEvent::SpecialGameEvent(SpecialGameEvent::CarbsBoost(boost_duration.as_secs() as u8)),
     )]
 }

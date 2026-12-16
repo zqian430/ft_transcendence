@@ -13,8 +13,8 @@ use crate::cards::{
     Base, Buffs, Card, CardDatabase, CardRef, Cards, Deck, Health, Occupancy, Owner, Position,
 };
 use crate::constants::{
-    BASE_CARD, BASE_TERRITORY_RADIUS, BASE_VISION_RADIUS, CHECK_EVENT_INTERVAL,
-    ELIXIR_REGEN_INTERVAL, HAND_REGEN_INTERVAL, START_GAME_EVENTS_AT, STARTING_ELIXIR,
+    BASE_CARD, BASE_TERRITORY_RADIUS, BASE_VISION_RADIUS, CARBS_REGEN_INTERVAL,
+    CHECK_EVENT_INTERVAL, HAND_REGEN_INTERVAL, START_GAME_EVENTS_AT, STARTING_CARBS,
 };
 
 use crate::exchange::{
@@ -26,10 +26,10 @@ use crate::player::{
     Names, PassiveProgress, Player, PlayerId, PlayerNames, PlayerStats, Players, Team,
 };
 use crate::systems::{
-    ElixirBoostEnd, ElixirRegen, EventNoise, Every, GameClock, HandRefresh, KnownEntities,
+    CarbsBoostEnd, CarbsRegen, EventNoise, Every, GameClock, HandRefresh, KnownEntities,
     LastEventCheck, PendingSpells, ScheduledEvent, advance_clock, after, apply_commands,
     apply_spells, attack, engage, entity_state, finish_card_upgrade, finish_passive_upgrade,
-    handle_events, move_units, random_event_noise, refresh_hand, regen_elixir, remove_dead,
+    handle_events, move_units, random_event_noise, refresh_hand, regen_carbs, remove_dead,
     remove_expired_buffs, remove_expired_modifiers, sync_entities, update_vision,
 };
 use crate::territory::Territory;
@@ -50,8 +50,8 @@ fn init_world(cards: Arc<CardDatabase>, passive_tree: Arc<PassiveTree>) -> World
     world.init_resource::<PendingEvents>();
     world.init_resource::<PendingSnapshots>();
     world.insert_resource(ScheduledEvent(None));
-    world.init_resource::<ElixirBoostEnd>();
-    world.insert_resource(ElixirRegen(Every::new(start, ELIXIR_REGEN_INTERVAL)));
+    world.init_resource::<CarbsBoostEnd>();
+    world.insert_resource(CarbsRegen(Every::new(start, CARBS_REGEN_INTERVAL)));
     world.insert_resource(HandRefresh(Every::new(start, HAND_REGEN_INTERVAL)));
     world.insert_resource(LastEventCheck(
         start + START_GAME_EVENTS_AT - CHECK_EVENT_INTERVAL,
@@ -174,7 +174,7 @@ fn init_players(
                 element: None,
                 invitations: Vec::new(),
                 alliances: Vec::new(),
-                elixir: STARTING_ELIXIR,
+                carbs: STARTING_CARBS,
                 stats: PlayerStats::default(),
                 passives: PassiveProgress::default(),
                 explored: team_visions[team].clone(),
@@ -226,7 +226,7 @@ impl Engine {
                 advance_clock,
                 remove_expired_modifiers,
                 remove_expired_buffs,
-                regen_elixir,
+                regen_carbs,
                 finish_card_upgrade,
                 finish_passive_upgrade,
                 refresh_hand,

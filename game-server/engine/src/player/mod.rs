@@ -9,7 +9,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::cards::Deck;
-use crate::constants::{MAX_ELIXIR, UNIT_VISION_RADIUS};
+use crate::constants::{MAX_CARBS, UNIT_VISION_RADIUS};
 use bevy_ecs::prelude::{Component, Entity, Resource};
 use game_protocol::{Element, GameEvent};
 use hexx::Hex;
@@ -28,7 +28,7 @@ pub struct Player {
     pub element: Option<Element>,
     pub invitations: Vec<PlayerId>,
     pub alliances: Vec<PlayerId>,
-    pub elixir: u32,
+    pub carbs: u32,
     pub stats: PlayerStats,
     pub passives: PassiveProgress,
     pub deck: Deck,
@@ -41,8 +41,8 @@ impl Player {
         UNIT_VISION_RADIUS + self.stats.vision_bonus()
     }
 
-    pub fn max_elixir(&self) -> u32 {
-        MAX_ELIXIR.saturating_add(self.stats.max_elixir_bonus())
+    pub fn max_carbs(&self) -> u32 {
+        MAX_CARBS.saturating_add(self.stats.max_carbs_bonus())
     }
 
     /// bonus and malus of his element (none before he chooses it)
@@ -50,7 +50,7 @@ impl Player {
         ElementBonus::of(self.element)
     }
 
-    /// elixir cost of each card of the hand, with his element
+    /// carbs cost of each card of the hand, with his element
     pub fn hand_costs(&self) -> Vec<u32> {
         let bonus = self.element_bonus();
         self.deck

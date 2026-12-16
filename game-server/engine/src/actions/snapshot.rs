@@ -77,7 +77,7 @@ pub fn generate_snapshot(
 
     Some(GameEvent::Snapshot {
         element: player_data.element,
-        elixir: player_data.elixir,
+        carbs: player_data.carbs,
         hand: player_data.deck.get_hand_names(),
         hand_costs: player_data.hand_costs(),
         teammates,

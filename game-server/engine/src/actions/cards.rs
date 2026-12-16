@@ -37,11 +37,11 @@ pub fn play_card(
         .get_id_of(&card)
         .ok_or_else(|| Error::UnknownCard(card.clone()))?;
 
-    // Check player elixir capacity, the cost depends on his element
+    // Check player carbs capacity, the cost depends on his element
     let cost = datas.element_bonus().cost_of(card_datas.cost);
-    if datas.elixir < cost {
-        return Err(Error::NotEnoughElixir(
-            datas.elixir,
+    if datas.carbs < cost {
+        return Err(Error::NotEnoughCarbs(
+            datas.carbs,
             cost,
             card_datas.name.clone(),
         ));
@@ -88,7 +88,7 @@ pub fn play_card(
 
     // Update player datas
     datas.deck.cycle(card.clone());
-    datas.elixir -= cost;
+    datas.carbs -= cost;
 
     Ok(vec![
         (

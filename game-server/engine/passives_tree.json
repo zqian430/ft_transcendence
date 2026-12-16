@@ -2,22 +2,22 @@
   "unlock_cost": 10,
   "nodes": [
     {
-      "name": "Elixir I",
+      "name": "Carbs I",
       "cost": 5,
       "duration": 20,
-      "bonus": { "type": "ElixirMultiplier", "value": 1.1 },
+      "bonus": { "type": "CarbsMultiplier", "value": 1.1 },
       "children": [
         {
-          "name": "Elixir II",
+          "name": "Carbs II",
           "cost": 10,
           "duration": 30,
-          "bonus": { "type": "ElixirFlat", "value": 1 }
+          "bonus": { "type": "CarbsFlat", "value": 1 }
         },
         {
           "name": "Reservoir I",
           "cost": 8,
           "duration": 25,
-          "bonus": { "type": "MaxElixir", "value": 5 }
+          "bonus": { "type": "MaxCarbs", "value": 5 }
         }
       ]
     },

@@ -31,7 +31,7 @@ pub enum MatchmakingEvent {
 pub enum SpecialGameEvent {
     RobberGoblin,
     PicoloDeleteCard(u8),
-    ElixirBoost(u8),
+    CarbsBoost(u8),
 }
 
 /// which special event is coming, without its datas (computed when it happens)
@@ -40,7 +40,7 @@ pub enum SpecialGameEvent {
 pub enum SpecialGameEventKind {
     RobberGoblin,
     PicoloDeleteCard,
-    ElixirBoost,
+    CarbsBoost,
 }
 
 /// what a player knows about another player
@@ -106,10 +106,10 @@ pub enum GameEvent {
 
     Snapshot {
         element: Option<Element>,
-        elixir: u32,
+        carbs: u32,
         /// names of the playable cards
         hand: Vec<String>,
-        /// elixir cost of each card of `hand`, with the element of the player
+        /// carbs cost of each card of `hand`, with the element of the player
         hand_costs: Vec<u32>,
         teammates: Vec<PlayerState>,
         opponents: Vec<PlayerState>,
@@ -146,7 +146,7 @@ pub enum GameEvent {
     NewHand {
         player: String,
         cards: Vec<String>,
-        /// elixir cost of each card, with the element of the player
+        /// carbs cost of each card, with the element of the player
         costs: Vec<u32>,
     },
 

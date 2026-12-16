@@ -21,7 +21,7 @@ pub enum Error {
     CardNotInHand(String),
     OutOfMap(f32, f32),
     NoPath(f32, f32),
-    NotEnoughElixir(u32, u32, String),
+    NotEnoughCarbs(u32, u32, String),
     NotYourTerritory(f32, f32),
     TooFarFromTerritory(f32, f32, u8),
     CellOccupied(f32, f32),
@@ -39,7 +39,7 @@ pub enum Error {
     UpgradeInProgress(String),
     CardNotInDeck(String),
     MaxCardLevel(String),
-    NotEnoughElixirForUpgrade(u32, u32),
+    NotEnoughCarbsForUpgrade(u32, u32),
 
     // Passive tree
     PassiveTreeLocked,
@@ -76,10 +76,10 @@ impl fmt::Display for Error {
             Error::CardNotInHand(name) => write!(f, "card {} is not in your hand", name),
             Error::OutOfMap(x, y) => write!(f, "position ({}, {}) is outside the map", x, y),
             Error::NoPath(x, y) => write!(f, "no path to the target ({}, {})", x, y),
-            Error::NotEnoughElixir(p_elixir, c_elixir, c_name) => write!(
+            Error::NotEnoughCarbs(p_carbs, c_carbs, c_name) => write!(
                 f,
-                "not enough elixir (has {} and '{}' card need {})",
-                p_elixir, c_name, c_elixir
+                "not enough carbs (has {} and '{}' card need {})",
+                p_carbs, c_name, c_carbs
             ),
             Error::NotYourTerritory(x, y) => {
                 write!(f, "position ({}, {}) is not in your territory", x, y)
@@ -112,11 +112,11 @@ impl fmt::Display for Error {
             Error::UpgradeInProgress(name) => write!(f, "card {} is already being upgraded", name),
             Error::CardNotInDeck(name) => write!(f, "card {} is not in your deck", name),
             Error::MaxCardLevel(name) => write!(f, "card {} is already at max level", name),
-            Error::NotEnoughElixirForUpgrade(player_elixir, cost) => {
+            Error::NotEnoughCarbsForUpgrade(player_carbs, cost) => {
                 write!(
                     f,
-                    "not enough elixir (has {} and the upgrade needs {})",
-                    player_elixir, cost
+                    "not enough carbs (has {} and the upgrade needs {})",
+                    player_carbs, cost
                 )
             }
 

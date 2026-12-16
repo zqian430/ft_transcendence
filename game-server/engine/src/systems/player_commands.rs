@@ -72,6 +72,12 @@ pub(crate) fn apply_commands(
             (GameMsg::UpgradeCard { card }, _) => {
                 actions::upgrade_card(player, &mut datas, card, ctx.clock.now)
             }
+            (GameMsg::UnlockPassiveTree {}, _) => {
+                actions::unlock_passive_tree(player, &mut datas, &ctx.passives.0)
+            }
+            (GameMsg::UpgradePassive { node }, _) => {
+                actions::upgrade_passive(player, &mut datas, &ctx.passives.0, node, ctx.clock.now)
+            }
 
             (GameMsg::RequestAlliance { .. }, Some((other, mut other_datas))) => {
                 actions::request_alliance(&ctx.names.0, player, &datas, other, &mut other_datas)

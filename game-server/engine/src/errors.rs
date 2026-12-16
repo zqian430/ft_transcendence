@@ -40,6 +40,14 @@ pub enum Error {
     CardNotInDeck(String),
     MaxCardLevel(String),
     NotEnoughElixirForUpgrade(u32, u32),
+
+    // Passive tree
+    PassiveTreeLocked,
+    PassiveTreeAlreadyUnlocked,
+    PassiveUpgradeInProgress(String),
+    UnknownPassive(String),
+    PassiveAlreadyCompleted(String),
+    PassiveParentNotCompleted(String, String),
 }
 
 impl fmt::Display for Error {
@@ -90,6 +98,16 @@ impl fmt::Display for Error {
             Error::MaxCardLevel(name) => write!(f, "card {} is already at max level", name),
             Error::NotEnoughElixirForUpgrade(player_elixir, cost) => {
                 write!(f, "not enough elixir (has {} and the upgrade needs {})", player_elixir, cost)
+            }
+
+            // Passive tree
+            Error::PassiveTreeLocked => write!(f, "passive tree is not unlocked"),
+            Error::PassiveTreeAlreadyUnlocked => write!(f, "passive tree is already unlocked"),
+            Error::PassiveUpgradeInProgress(name) => write!(f, "passive {} is already being upgraded", name),
+            Error::UnknownPassive(name) => write!(f, "unknown passive {}", name),
+            Error::PassiveAlreadyCompleted(name) => write!(f, "passive {} is already completed", name),
+            Error::PassiveParentNotCompleted(name, parent) => {
+                write!(f, "passive {} needs {} to be completed first", name, parent)
             }
         }
     }

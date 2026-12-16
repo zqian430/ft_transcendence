@@ -7,7 +7,7 @@ use std::{collections::HashMap, fmt, sync::Arc};
 use game_engine::{
     CardDatabase, Engine, EventTarget, GameCommand, OutgoingEvent, PlayerId, PlayerNames,
 };
-use game_protocol::{GameMsg, ServerMsg, TeamMode};
+use game_protocol::{GameMsg, PassiveTree, ServerMsg, TeamMode};
 use tokio::{
     sync::mpsc,
     time::{MissedTickBehavior, interval, sleep},
@@ -59,11 +59,12 @@ pub async fn run(
     decks: HashMap<UserId, Vec<String>>,
     mut inputs: mpsc::Receiver<GameInput>,
     cards: Arc<CardDatabase>,
+    passive_tree: Arc<PassiveTree>,
 ) -> GameId {
     info!(
         "game {id} started in {team_mode:?}: {teams:?}");
 
-    let mut engine = match Engine::new(&teams, &decks, cards) {
+    let mut engine = match Engine::new(&teams, &decks, cards, passive_tree) {
         Ok(engine) => engine,
         Err(err) => {
             warn!("game {id} could not start: {err}");

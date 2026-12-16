@@ -3,9 +3,10 @@ mod events;
 mod exchange;
 mod map;
 mod messages;
+mod passives;
 mod utils;
 
-pub use card::CardType;
+pub use card::{CardType, CardUpgradeState, CardUpgradesState};
 pub use events::{
     ChatEvent, EntityId, BuffState, EntityState, EntityUpdate, GameEvent, MatchmakingEvent, PlayerState, SpecialGameEvent,
     SpecialGameEventKind,
@@ -13,4 +14,5 @@ pub use events::{
 pub use exchange::{ClientMsg, ServerMsg};
 pub use map::{Cell, CellKind, CellTerrain, Map};
 pub use messages::{DeckMsg, ChatMsg, GameMsg, MatchmakingMsg, TeamMode};
+pub use passives::{PassiveBonus, PassiveNode, PassiveTree, PassiveUpgradeState, PassivesState};
 pub use utils::Element;

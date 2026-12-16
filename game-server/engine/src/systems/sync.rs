@@ -79,9 +79,14 @@ pub(crate) fn sync_entities(
 
     // Cells seen by each player alone: around his entities and his base
     let mut seen_by: HashMap<PlayerId, HashSet<Hex>> = HashMap::new();
+    let vision_radius: HashMap<PlayerId, u32> = players
+        .iter()
+        .map(|(id, player)| (*id, player.card_vision_radius()))
+        .collect();
     for (_, pos, _, _, _, owner) in &deployed {
         if let Some(owner) = owner {
-            seen_by.entry(owner.0).or_default().extend(pos.hex().range(UNIT_VISION_RADIUS));
+            let radius = vision_radius.get(&owner.0).copied().unwrap_or(UNIT_VISION_RADIUS);
+            seen_by.entry(owner.0).or_default().extend(pos.hex().range(radius));
         }
     }
     for (id, _) in &players {

@@ -10,7 +10,7 @@ use std::{
 };
 
 use game_engine::{CardDatabase, constants::HAND_SIZE};
-use game_protocol::{ClientMsg, MatchmakingMsg, MatchmakingEvent, ServerMsg};
+use game_protocol::{ClientMsg, MatchmakingMsg, MatchmakingEvent, PassiveTree, ServerMsg};
 use tokio::{
     sync::{mpsc, oneshot},
     task::{JoinError, JoinSet},
@@ -64,11 +64,16 @@ pub struct Lobby {
     game_ids: GameIdCounter,
     running_games: JoinSet<GameId>,
     cards: Arc<CardDatabase>,
+    passive_tree: Arc<PassiveTree>,
     decks: Decks,
 }
 
 impl Lobby {
-    pub fn new(msg_receiver: mpsc::Receiver<InnerCommand>, cards: Arc<CardDatabase>) -> Self {
+    pub fn new(
+        msg_receiver: mpsc::Receiver<InnerCommand>,
+        cards: Arc<CardDatabase>,
+        passive_tree: Arc<PassiveTree>,
+    ) -> Self {
         Self {
             msg_receiver,
             players: Players::new(),
@@ -78,6 +83,7 @@ impl Lobby {
             game_ids: GameIdCounter::new(),
             running_games: JoinSet::new(),
             cards,
+            passive_tree,
             decks: Decks::new(),
         }
     }
@@ -234,6 +240,7 @@ impl Lobby {
             decks,
             game_receiver,
             Arc::clone(&self.cards),
+            Arc::clone(&self.passive_tree),
         ));
         self.games.insert(game_id, game_sender);
     }

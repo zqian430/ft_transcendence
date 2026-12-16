@@ -7,7 +7,7 @@ use hexx::{Hex, Vec2};
 
 use super::card::{Card, CardEffect, CardId, CardType};
 use crate::map::Map;
-use crate::map::coords::{hex_norm, hex_to_world, world_to_hex};
+use crate::map::coords::{hex_to_world, world_to_hex};
 use crate::player::PlayerId;
 
 /// precise position of a deployed card, plus the hex that contains it
@@ -41,16 +41,6 @@ impl Position {
 
     pub fn world(&self) -> Vec2 {
         self.world
-    }
-
-    /// offset from the center of its hex ((0, 0) = center)
-    pub fn local(&self) -> Vec2 {
-        self.world - hex_to_world(self.hex)
-    }
-
-    /// 0.0 at the center of its hex, 1.0 on its border
-    pub fn distance_from_center(&self) -> f32 {
-        hex_norm(self.local())
     }
 }
 
@@ -166,11 +156,6 @@ pub struct Occupancy {
 }
 
 impl Occupancy {
-    /// every entity on `hex`, of any player
-    pub fn at(&self, hex: Hex) -> &[Entity] {
-        self.entities.get(&hex).map_or(&[], Vec::as_slice)
-    }
-
     /// true if a building stands on `hex` (units can share a cell with it)
     pub fn has_building(&self, hex: Hex) -> bool {
         self.buildings.contains_key(&hex)

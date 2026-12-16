@@ -1,12 +1,15 @@
 mod element;
+mod passives;
 mod stats;
 pub use element::ElementBonus;
+pub use passives::PassiveProgress;
 pub use stats::{ModifierType, PlayerStats, StatModifier};
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::cards::Deck;
+use crate::constants::{MAX_ELIXIR, UNIT_VISION_RADIUS};
 use bevy_ecs::prelude::{Component, Entity, Resource};
 use game_protocol::{Element, GameEvent};
 use hexx::Hex;
@@ -27,12 +30,21 @@ pub struct Player {
     pub alliances: Vec<PlayerId>,
     pub elixir: u32,
     pub stats: PlayerStats,
+    pub passives: PassiveProgress,
     pub deck: Deck,
     /// cells already seen by the player, the rest of the map isnt sent
     pub explored: HashSet<Hex>,
 }
 
 impl Player {
+    pub fn card_vision_radius(&self) -> u32 {
+        UNIT_VISION_RADIUS + self.stats.vision_bonus()
+    }
+
+    pub fn max_elixir(&self) -> u32 {
+        MAX_ELIXIR.saturating_add(self.stats.max_elixir_bonus())
+    }
+
     /// bonus and malus of his element (none before he chooses it)
     pub fn element_bonus(&self) -> ElementBonus {
         ElementBonus::of(self.element)

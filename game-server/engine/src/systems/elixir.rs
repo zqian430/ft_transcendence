@@ -5,7 +5,7 @@ use std::time::Instant;
 use bevy_ecs::prelude::*;
 
 use super::clock::{Every, GameClock};
-use crate::constants::{ELIXIR_BOOST_COEFF, ELIXIR_REGEN_AMOUNT, ELIXIR_REGEN_INTERVAL, MAX_ELIXIR};
+use crate::constants::{ELIXIR_BOOST_COEFF, ELIXIR_REGEN_AMOUNT, ELIXIR_REGEN_INTERVAL};
 use crate::player::Player;
 
 /// rhythm of the elixir regeneration
@@ -24,7 +24,7 @@ pub(crate) fn remove_expired_modifiers(clock: Res<GameClock>, mut query: Query<&
 }
 
 /// gives elixir to every player every ELIXIR_REGEN_INTERVAL (faster during an elixir boost),
-/// amount scaled by the player elixir multiplier
+/// amount = (ELIXIR_REGEN_AMOUNT + player flat bonus) * player multiplier, up to the player max elixir
 pub(crate) fn regen_elixir(
     clock: Res<GameClock>,
     mut regen: ResMut<ElixirRegen>,
@@ -42,11 +42,13 @@ pub(crate) fn regen_elixir(
     for _ in 0..regen.0.elapsed_count(clock.now) {
         for mut player in &mut query {
             // rounded up when the multiplier gives a non integer amount
-            let amount = (ELIXIR_REGEN_AMOUNT as f32 * player.stats.elixir_multiplier()).ceil() as u32;
+            let base_amount = ELIXIR_REGEN_AMOUNT + player.stats.elixir_flat_bonus();
+            let amount = (base_amount as f32 * player.stats.elixir_multiplier()).ceil() as u32;
+            let max_elixir = player.max_elixir();
             player.elixir = player
                 .elixir
                 .saturating_add(amount)
-                .min(MAX_ELIXIR);
+                .min(max_elixir);
         }
     }
 }

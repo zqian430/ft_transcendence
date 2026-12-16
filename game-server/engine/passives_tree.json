@@ -1,0 +1,39 @@
+{
+  "unlock_cost": 10,
+  "nodes": [
+    {
+      "name": "Elixir I",
+      "cost": 5,
+      "duration": 20,
+      "bonus": { "type": "ElixirMultiplier", "value": 1.1 },
+      "children": [
+        {
+          "name": "Elixir II",
+          "cost": 10,
+          "duration": 30,
+          "bonus": { "type": "ElixirFlat", "value": 1 }
+        },
+        {
+          "name": "Reservoir I",
+          "cost": 8,
+          "duration": 25,
+          "bonus": { "type": "MaxElixir", "value": 5 }
+        }
+      ]
+    },
+    {
+      "name": "Armor I",
+      "cost": 5,
+      "duration": 20,
+      "bonus": { "type": "DamageReduction", "value": 0.1 },
+      "children": [
+        {
+          "name": "Scouts I",
+          "cost": 8,
+          "duration": 30,
+          "bonus": { "type": "CardVision", "value": 1 }
+        }
+      ]
+    }
+  ]
+}

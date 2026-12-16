@@ -7,12 +7,13 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use game_engine::CardDatabase;
+use game_engine::{CardDatabase, parse_passive_tree};
 use game_server::{
     auth, client,
     constants::{
-        CARDS_PATH_ENV, CLIENT_MAX_MSG_SIZE, DEFAULT_CARDS_PATH, DEFAULT_PRIVATE_CARDS_PATH,
-        LOBBY_CHANNEL_SIZE, PRIVATE_CARDS_PATH_ENV, SERVER_LISTEN_HOST, SERVER_PORT_ENV,
+        CARDS_PATH_ENV, CLIENT_MAX_MSG_SIZE, DEFAULT_CARDS_PATH, DEFAULT_PASSIVE_TREE_PATH,
+        DEFAULT_PRIVATE_CARDS_PATH, LOBBY_CHANNEL_SIZE, PASSIVE_TREE_PATH_ENV,
+        PRIVATE_CARDS_PATH_ENV, SERVER_LISTEN_HOST, SERVER_PORT_ENV,
     },
     lobby::{InnerCommand, Lobby},
 };
@@ -47,13 +48,21 @@ async fn main() {
     );
     let cards = Arc::new(cards);
 
+    // passive tree, same for every player of every game
+    let (passive_tree_path, passive_tree_json) =
+        read(PASSIVE_TREE_PATH_ENV, DEFAULT_PASSIVE_TREE_PATH);
+    let passive_tree = parse_passive_tree(&passive_tree_json)
+        .unwrap_or_else(|err| panic!("invalid passive tree in {passive_tree_path}: {err}"));
+    tracing::info!("passive tree loaded from {passive_tree_path}");
+    let passive_tree = Arc::new(passive_tree);
+
     // load the public key from env
     LazyLock::force(&auth::PUBLIC_KEY);
     tracing::info!("JWT public key loaded");
 
     let (lobby_msg_sender, lobby_msg_receiver) = mpsc::channel(LOBBY_CHANNEL_SIZE);
     // start the lobby
-    tokio::spawn(Lobby::new(lobby_msg_receiver, cards).run());
+    tokio::spawn(Lobby::new(lobby_msg_receiver, cards, passive_tree).run());
 
     let app = Router::new()
         .route("/health", get(|| async { "ok\n" }))

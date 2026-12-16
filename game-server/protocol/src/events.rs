@@ -1,5 +1,6 @@
-use crate::card::CardType;
+use crate::card::{CardType, CardUpgradesState};
 use crate::map::{Cell, Map};
+use crate::passives::PassivesState;
 use crate::utils::Element;
 use hexx::Hex;
 use serde::{Deserialize, Serialize};
@@ -117,6 +118,8 @@ pub enum GameEvent {
         map: Option<Map>,
         /// every unit and building the player currently sees (replaces the known ones)
         entities: Vec<EntityState>,
+        card_upgrades: CardUpgradesState,
+        passives: PassivesState,
     },
 
     // Alliance events
@@ -158,6 +161,15 @@ pub enum GameEvent {
         card: String,
         level: u8,
         card_info: CardType,
+    },
+
+    PassiveTreeUnlocked {},
+    PassiveUpgradeStarted {
+        node: String,
+        duration: u16,
+    },
+    PassiveUpgradeFinished {
+        node: String,
     },
 
     // Deployed units and buildings, sent at the end of each tick

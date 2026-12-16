@@ -1,7 +1,46 @@
+use std::time::Instant;
+
 use super::utils::{get_names_from_ids, get_player_name};
 use crate::map::Map;
 use crate::player::{Player, PlayerId, PlayerNames};
-use game_protocol::{EntityState, GameEvent, PlayerState};
+use game_protocol::{
+    CardUpgradeState, CardUpgradesState, EntityState, GameEvent, PassiveTree, PassiveUpgradeState, PassivesState,
+    PlayerState,
+};
+
+/// seconds left before `ends_at`, rounded up
+fn remaining_secs(ends_at: Instant, now: Instant) -> u16 {
+    ends_at.saturating_duration_since(now).as_secs_f32().ceil() as u16
+}
+
+fn card_upgrades_state(player: &Player, now: Instant) -> CardUpgradesState {
+    let deck = &player.deck;
+    CardUpgradesState {
+        unlocked: deck.upgrade_unlocked,
+        levels: deck
+            .all_cards
+            .iter()
+            .map(|card| (card.name.clone(), deck.get_card_level(&card.name)))
+            .collect(),
+        in_progress: deck.upgrade_in_progress.as_ref().map(|(card, ends_at)| CardUpgradeState {
+            card: card.clone(),
+            level: deck.get_card_level(card) + 1,
+            remaining_secs: remaining_secs(*ends_at, now),
+        }),
+    }
+}
+
+fn passives_state(player: &Player, tree: &PassiveTree, now: Instant) -> PassivesState {
+    PassivesState {
+        tree: tree.clone(),
+        unlocked: player.passives.unlocked,
+        completed: player.passives.completed.clone(),
+        in_progress: player.passives.in_progress.as_ref().map(|(node, ends_at)| PassiveUpgradeState {
+            node: node.clone(),
+            remaining_secs: remaining_secs(*ends_at, now),
+        }),
+    }
+}
 
 /// everything this player must know about the game.
 pub fn generate_snapshot(
@@ -10,6 +49,8 @@ pub fn generate_snapshot(
     players_names: &PlayerNames,
     map: &Map,
     entities: Vec<EntityState>,
+    passive_tree: &PassiveTree,
+    current_time: Instant,
 ) -> Option<GameEvent> {
     let player_data = players.get(player.0 as usize)?;
     let mut teammates = Vec::new();
@@ -43,5 +84,7 @@ pub fn generate_snapshot(
             .element
             .map(|_| map.to_protocol(&player_data.explored)),
         entities,
+        card_upgrades: card_upgrades_state(player_data, current_time),
+        passives: passives_state(player_data, passive_tree, current_time),
     })
 }

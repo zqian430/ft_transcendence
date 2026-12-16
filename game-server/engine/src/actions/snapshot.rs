@@ -1,8 +1,10 @@
 use std::time::Instant;
 
 use super::utils::{get_names_from_ids, get_player_name};
+use crate::constants::GAME_DURATION;
 use crate::map::Map;
 use crate::player::{Player, PlayerId, PlayerNames};
+use crate::systems::GameClock;
 use game_protocol::{
     CardUpgradeState, CardUpgradesState, EntityState, GameEvent, PassiveTree, PassiveUpgradeState,
     PassivesState, PlayerState,
@@ -55,7 +57,7 @@ pub fn generate_snapshot(
     map: &Map,
     entities: Vec<EntityState>,
     passive_tree: &PassiveTree,
-    current_time: Instant,
+    clock: &GameClock,
 ) -> Option<GameEvent> {
     let player_data = players.get(player.0 as usize)?;
     let mut teammates = Vec::new();
@@ -76,6 +78,7 @@ pub fn generate_snapshot(
     }
 
     Some(GameEvent::Snapshot {
+        remaining_secs: remaining_secs(clock.start + GAME_DURATION, clock.now),
         element: player_data.element,
         carbs: player_data.carbs,
         hand: player_data.deck.get_hand_names(),
@@ -93,7 +96,7 @@ pub fn generate_snapshot(
             None => Vec::new(),
         },
         entities,
-        card_upgrades: card_upgrades_state(player_data, current_time),
-        passives: passives_state(player_data, passive_tree, current_time),
+        card_upgrades: card_upgrades_state(player_data, clock.now),
+        passives: passives_state(player_data, passive_tree, clock.now),
     })
 }

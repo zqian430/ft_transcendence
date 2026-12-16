@@ -5,6 +5,7 @@
 .env
 .env.example
 secrets/
+backups/
 
 **/target
 **/dist

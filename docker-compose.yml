@@ -130,6 +130,32 @@ services:
     networks:
       - db-net
 
+  # ----------------------------------------------------------------------------
+  # 5. Database backup - one file per day in ./backups, kept for 7 days
+  # ----------------------------------------------------------------------------
+  backup:
+    build:
+      context: ./database
+    container_name: db-backup
+    command: ["backup-loop.sh"]
+    init: true
+    environment:
+      - POSTGRES_HOST=${POSTGRES_HOST}
+      - POSTGRES_PORT=${POSTGRES_PORT}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_PASSWORD_FILE=/run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      admin-server:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - db-net
+
 # ------------------------------------------------------------------------------
 # SECRETS, VOLUMES & NETWORKS
 # ------------------------------------------------------------------------------

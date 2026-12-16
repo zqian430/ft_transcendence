@@ -88,6 +88,10 @@ pub fn generate_snapshot(
         map: player_data
             .element
             .map(|_| map.to_protocol(&player_data.explored)),
+        visible: match player_data.element {
+            Some(_) => player_data.visible.iter().copied().collect(),
+            None => Vec::new(),
+        },
         entities,
         card_upgrades: card_upgrades_state(player_data, current_time),
         passives: passives_state(player_data, passive_tree, current_time),

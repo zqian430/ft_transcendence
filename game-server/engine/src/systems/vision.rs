@@ -1,77 +1,135 @@
-//! reveals the map around the deployed entities
+//! computes what each player sees, every VISION_REFRESH_INTERVAL
+//!
+//! a player sees (state visible) the cells seen by himself, his teammates and his allies:
+//! - their territory
+//! - the cells around their units and buildings (UNIT_VISION_RADIUS + vision passives)
+//! - their temporary visions (vision spells, whole map...)
+//!
+//! every visible cell becomes explored for good: its terrain stays known once the vision is lost
 
 use std::collections::{HashMap, HashSet};
 
 use bevy_ecs::prelude::*;
 use hexx::Hex;
 
+use super::clock::{Every, GameClock};
 use crate::cards::{Owner, Position};
 use crate::constants::UNIT_VISION_RADIUS;
 use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
 use crate::map::Map;
 use crate::player::{Player, PlayerId, Team};
-use crate::vision::cells_revealed;
+use crate::territory::Territory;
+use crate::vision::{TemporaryVisions, VisionArea, cells_revealed};
+use game_protocol::GameEvent;
 
-/// reveals the cells around every unit or building placed or moved during this tick,
-/// to its owner, his teammates and his allies
+/// when the vision of the players is computed again
+#[derive(Resource, Debug)]
+pub struct VisionRefresh(pub Every);
+
+/// updates the visible and explored cells of every player,
+/// sends him the cells he explored for the first time and the changes of his vision
 pub(crate) fn update_vision(
-    moved: Query<(&Position, &Owner), Changed<Position>>,
+    clock: Res<GameClock>,
+    mut refresh: ResMut<VisionRefresh>,
+    mut temporary: ResMut<TemporaryVisions>,
+    deployed: Query<(&Position, &Owner)>,
     mut players: Query<(&PlayerId, &mut Player)>,
+    territory: Res<Territory>,
     map: Res<Map>,
     mut events: ResMut<PendingEvents>,
 ) {
-    if moved.is_empty() {
+    if refresh.0.elapsed_count(clock.now) == 0 {
         return;
     }
+    temporary.remove_expired(clock.now);
+
+    // Cells seen by each player alone
     let vision_radius: HashMap<PlayerId, u32> = players
         .iter()
         .map(|(id, player)| (*id, player.card_vision_radius()))
         .collect();
-
-    let mut seen_by_player: HashMap<PlayerId, HashSet<Hex>> = HashMap::new();
-    for (position, owner) in &moved {
+    let mut seen_by: HashMap<PlayerId, HashSet<Hex>> = HashMap::new();
+    let mut sees_all: HashSet<PlayerId> = HashSet::new();
+    for &id in vision_radius.keys() {
+        seen_by
+            .entry(id)
+            .or_default()
+            .extend(territory.cells_of(id));
+    }
+    for (position, owner) in &deployed {
         let radius = vision_radius
             .get(&owner.0)
             .copied()
             .unwrap_or(UNIT_VISION_RADIUS);
-        let cells = map.cells_around(position.hex(), radius);
-        seen_by_player.entry(owner.0).or_default().extend(cells);
+        seen_by
+            .entry(owner.0)
+            .or_default()
+            .extend(map.cells_around(position.hex(), radius));
     }
-    if seen_by_player.is_empty() {
-        return;
-    }
-
-    // Team and allies of each owner
-    let mut shared_vision_players: HashMap<PlayerId, (Team, Vec<PlayerId>)> = HashMap::new();
-    for (player_id, player) in &players {
-        if seen_by_player.contains_key(player_id) {
-            shared_vision_players.insert(*player_id, (player.team, player.alliances.clone()));
+    for vision in &temporary.0 {
+        match vision.area {
+            VisionArea::Zone { center, radius } => seen_by
+                .entry(vision.player)
+                .or_default()
+                .extend(map.cells_around(center, radius)),
+            VisionArea::WholeMap => {
+                sees_all.insert(vision.player);
+            }
         }
     }
+
+    // Who shares his vision with whom: teammates and allies
+    let relations: Vec<(PlayerId, Team, Vec<PlayerId>)> = players
+        .iter()
+        .map(|(id, player)| (*id, player.team, player.alliances.clone()))
+        .collect();
 
     for (id, mut player) in &mut players {
-        let mut new_seen_cells = Vec::new();
-        for (seen_by, cells) in &seen_by_player {
-            let Some((seen_by_team, seen_by_allies)) = shared_vision_players.get(seen_by) else {
-                continue;
-            };
-            if player.team != *seen_by_team && !seen_by_allies.contains(id) {
-                continue;
+        let friends = relations
+            .iter()
+            .filter(|(other_id, team, _)| {
+                *team == player.team || player.alliances.contains(other_id)
+            })
+            .map(|(other_id, _, _)| *other_id);
+
+        let mut visible: HashSet<Hex> = HashSet::new();
+        for friend in friends {
+            if sees_all.contains(&friend) {
+                visible = map.cells.keys().copied().collect();
+                break;
             }
-            for &cell in cells {
-                if player.explored.insert(cell) {
-                    new_seen_cells.push(cell);
-                }
+            if let Some(cells) = seen_by.get(&friend) {
+                visible.extend(cells);
             }
         }
-
-        // dont send anything in those cases
-        if new_seen_cells.is_empty() || player.element.is_none() {
+        if visible == player.visible {
             continue;
         }
+
+        let new_explored: Vec<Hex> = visible.difference(&player.explored).copied().collect();
+        let now_visible: Vec<Hex> = visible.difference(&player.visible).copied().collect();
+        let now_hidden: Vec<Hex> = player.visible.difference(&visible).copied().collect();
+        player.explored.extend(&new_explored);
+        player.visible = visible;
+
+        // the client does not display the game before the element is chosen (the snapshot sends it)
+        if player.element.is_none() {
+            continue;
+        }
+        let target = EventTarget::Player(*id);
+        // terrain first, so the client knows the cells that become visible
+        if !new_explored.is_empty() {
+            events.0.push(OutgoingEvent {
+                target,
+                event: cells_revealed(&map, &new_explored),
+            });
+        }
         events.0.push(OutgoingEvent {
-            target: EventTarget::Player(*id),
-            event: cells_revealed(&map, &new_seen_cells),
+            target,
+            event: GameEvent::VisionChanged {
+                visible: now_visible,
+                hidden: now_hidden,
+            },
         });
     }
 }

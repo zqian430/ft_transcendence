@@ -32,8 +32,10 @@ pub struct Player {
     pub stats: PlayerStats,
     pub passives: PassiveProgress,
     pub deck: Deck,
-    /// cells already seen by the player, the rest of the map isnt sent
+    /// cells already seen by the player: their terrain is known, the rest of the map isnt sent
     pub explored: HashSet<Hex>,
+    /// cells the player sees right now, with what stands on them (always explored)
+    pub visible: HashSet<Hex>,
 }
 
 impl Player {

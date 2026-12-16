@@ -21,6 +21,14 @@ impl Territory {
         self.owner(hex) == Some(player)
     }
 
+    /// every cell owned by `player`
+    pub fn cells_of(&self, player: PlayerId) -> impl Iterator<Item = Hex> + '_ {
+        self.0
+            .iter()
+            .filter(move |(_, owner)| **owner == player)
+            .map(|(&hex, _)| hex)
+    }
+
     /// gives `hex` to `player`, returns the previous owner
     pub fn claim(&mut self, hex: Hex, player: PlayerId) -> Option<PlayerId> {
         self.0.insert(hex, player)

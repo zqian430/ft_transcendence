@@ -118,9 +118,6 @@ pub(crate) fn engage(
 }
 
 /// every entity with damage attacks the closest enemy within its `range`, hitting every enemy
-/// within `radius` of it, then waits for its attack period (`attack_speed` of its card, buffs and malus).
-/// each hit deals `opps_effects.damage`, and puts its lasting `opps_effects` (speed, attack speed, protection)
-/// on the enemies it hits for HIT_EFFECT_DURATION
 pub(crate) fn attack(
     clock: Res<GameClock>,
     cards: Res<Cards>,

@@ -10,27 +10,22 @@ pub const BASE_PLACEMENT_ATTEMPTS: usize = 50;
 pub const MANDATORY_AIR_PER_PLAYER: u16 = 500;
 
 // Map usage
+/// cells around a base explored by its team at the start
 pub const BASE_VISION_RADIUS: u32 = 2;
-pub const UNIT_VISION_RADIUS: u32 = 1;
+/// cells fully seen around each unit and building (+ the vision passives)
+pub const UNIT_VISION_RADIUS: u32 = 2;
+/// interval between two computations of what each player sees
+pub const VISION_REFRESH_INTERVAL: Duration = Duration::from_millis(100);
 pub const BASE_TERRITORY_RADIUS: u32 = 2;
 
 // Movement
-/// world units (hex radius) crossed per second by a unit of speed 1.0 on a cell of move cost 1
 pub const UNIT_SPEED_SCALE: f32 = 1.0;
 
 // Combat
-/// time between two attacks of an entity with an attack_speed of 1
 pub const BASE_ATTACK_PERIOD: Duration = Duration::from_secs(1);
-/// a unit notices the enemies at most `range + UNIT_DETECTION_EXTRA_RANGE` cells away:
-/// it walks to the closest one until it is in range, fights it, then goes back to its destination
 pub const UNIT_DETECTION_EXTRA_RANGE: u32 = 2;
-/// how long the lasting `opps_effects` of a unit or building (slow, armor break...) stay on the enemies it hits;
-/// a new hit from the same card restarts it instead of stacking
 pub const HIT_EFFECT_DURATION: Duration = Duration::from_secs(3);
-/// attack_speed under this value is raised to it (no infinite attack period)
 pub const MIN_ATTACK_SPEED: f32 = 0.1;
-/// protection (percent of the damage ignored) is kept in [MIN_PROTECTION, MAX_PROTECTION]:
-/// damage is never fully ignored, and at most doubled
 pub const MAX_PROTECTION: i32 = 80;
 pub const MIN_PROTECTION: i32 = -100;
 

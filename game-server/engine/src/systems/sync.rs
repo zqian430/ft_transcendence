@@ -1,7 +1,7 @@
 //! tells each player which units and buildings he sees, at the end of each tick
 //!
 //! a player sees an entity if it belongs to him, a teammate or an ally,
-//! or if it stands on a cell currently seen by one of them (around their entities and bases).
+//! or if it stands on one of his visible cells (computed by `update_vision`).
 //! `KnownEntities` remembers what each client displays, so only the differences are sent
 
 use std::collections::{HashMap, HashSet};
@@ -9,13 +9,10 @@ use std::time::Instant;
 
 use bevy_ecs::prelude::*;
 use game_protocol::{EntityId, EntityState, EntityUpdate, GameEvent};
-use hexx::Hex;
 
 use super::clock::GameClock;
 use crate::cards::{Buffs, CardDatabase, CardRef, Cards, Health, Owner, Position};
-use crate::constants::{BASE_VISION_RADIUS, UNIT_VISION_RADIUS};
 use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
-use crate::map::Map;
 use crate::player::{Names, Player, PlayerId, PlayerNames};
 
 /// entities each player currently knows, i.e. what his client displays
@@ -83,39 +80,11 @@ pub(crate) fn sync_entities(
         Option<&Owner>,
     )>,
     clock: Res<GameClock>,
-    map: Res<Map>,
     cards: Res<Cards>,
     names: Res<Names>,
 ) {
     let players: Vec<(PlayerId, &Player)> =
         players.iter().map(|(id, player)| (*id, player)).collect();
-
-    // Cells seen by each player alone: around his entities and his base
-    let mut seen_by: HashMap<PlayerId, HashSet<Hex>> = HashMap::new();
-    let vision_radius: HashMap<PlayerId, u32> = players
-        .iter()
-        .map(|(id, player)| (*id, player.card_vision_radius()))
-        .collect();
-    for (_, pos, _, _, _, owner) in &deployed {
-        if let Some(owner) = owner {
-            let radius = vision_radius
-                .get(&owner.0)
-                .copied()
-                .unwrap_or(UNIT_VISION_RADIUS);
-            seen_by
-                .entry(owner.0)
-                .or_default()
-                .extend(pos.hex().range(radius));
-        }
-    }
-    for (id, _) in &players {
-        if let Some(&base) = map.bases.get(id.0 as usize) {
-            seen_by
-                .entry(*id)
-                .or_default()
-                .extend(base.range(BASE_VISION_RADIUS));
-        }
-    }
 
     for &(id, player) in &players {
         // the client does not display the game before the element is chosen
@@ -124,12 +93,6 @@ pub(crate) fn sync_entities(
         }
 
         let friends = friends_of(player, &players);
-        let visible: HashSet<Hex> = friends
-            .iter()
-            .filter_map(|friend| seen_by.get(friend))
-            .flatten()
-            .copied()
-            .collect();
         let known = known.0.entry(id).or_default();
 
         // Entities despawned since the previous tick
@@ -147,7 +110,7 @@ pub(crate) fn sync_entities(
         let mut hidden = Vec::new();
         for (entity, pos, health, buffs, card, owner) in &deployed {
             let is_visible = owner.is_some_and(|owner| friends.contains(&owner.0))
-                || visible.contains(&pos.hex());
+                || player.visible.contains(&pos.hex());
 
             match (is_visible, known.contains(&entity)) {
                 (true, false) => {

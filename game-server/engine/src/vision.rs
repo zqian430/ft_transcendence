@@ -1,11 +1,71 @@
-//! what each player has seen of the map
+//! what each player has seen of the map, three states for each cell:
+//! - visible: the cell and what stands on it (own or friendly territory, around friendly units and buildings,
+//!   temporary visions)
+//! - explored: seen before, only its terrain is shown
+//! - unknown: nothing is sent
 
+use std::time::{Duration, Instant};
+
+use bevy_ecs::prelude::Resource;
 use game_protocol::GameEvent;
 use hexx::Hex;
 
 use crate::exchange::EventTarget;
 use crate::map::Map;
 use crate::player::{Player, PlayerId};
+
+/// part of the map revealed by a temporary vision
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VisionArea {
+    /// every cell at most `radius` cells away from `center`
+    Zone { center: Hex, radius: u32 },
+    /// the whole map
+    WholeMap,
+}
+
+/// vision given to `player` (shared with his teammates and allies) until `expires_at`
+#[derive(Debug, Clone)]
+pub struct TemporaryVision {
+    pub player: PlayerId,
+    pub area: VisionArea,
+    pub expires_at: Instant,
+}
+
+/// temporary visions in progress (vision spells, nuke...), removed when they expire
+#[derive(Resource, Debug, Default)]
+pub struct TemporaryVisions(pub Vec<TemporaryVision>);
+
+impl TemporaryVisions {
+    /// `player` sees the cells at most `radius` cells away from `center` during `duration`
+    pub fn reveal_zone(
+        &mut self,
+        player: PlayerId,
+        center: Hex,
+        radius: u32,
+        now: Instant,
+        duration: Duration,
+    ) {
+        self.0.push(TemporaryVision {
+            player,
+            area: VisionArea::Zone { center, radius },
+            expires_at: now + duration,
+        });
+    }
+
+    /// `player` sees the whole map during `duration` (ex: a nuke before its crash)
+    pub fn reveal_map(&mut self, player: PlayerId, now: Instant, duration: Duration) {
+        self.0.push(TemporaryVision {
+            player,
+            area: VisionArea::WholeMap,
+            expires_at: now + duration,
+        });
+    }
+
+    /// removes the visions that are over
+    pub fn remove_expired(&mut self, now: Instant) {
+        self.0.retain(|vision| now < vision.expires_at);
+    }
+}
 
 /// gives to receiver the cells explored by giver
 pub(crate) fn share_explored(

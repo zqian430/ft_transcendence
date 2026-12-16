@@ -96,9 +96,18 @@ pub enum GameEvent {
         player: String,
         element: Element,
     },
+    /// cells explored for the first time: their terrain is now known
     CellsRevealed {
         cells: Vec<(Hex, Cell)>,
         bases: Vec<Hex>,
+    },
+    /// changes of the cells the player sees right now (what stands on them is shown),
+    /// the other explored cells only show their terrain
+    VisionChanged {
+        /// cells seen from now on
+        visible: Vec<Hex>,
+        /// cells no longer seen, back to the terrain only
+        hidden: Vec<Hex>,
     },
     Error {
         message: String,
@@ -116,6 +125,8 @@ pub enum GameEvent {
         invitations: Vec<String>,
         alliances: Vec<String>,
         map: Option<Map>,
+        /// explored cells the player sees right now (replaces the previous ones)
+        visible: Vec<Hex>,
         /// every unit and building the player currently sees (replaces the known ones)
         entities: Vec<EntityState>,
         card_upgrades: CardUpgradesState,

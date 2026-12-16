@@ -8,11 +8,11 @@ use game_protocol::GameEvent;
 
 use crate::actions::cards::unit_route;
 use crate::cards::{
-    AttackCooldown, Base, Buffs, Destination, Effects, Engaged, Health, MovePath, Occupancy, Owner,
-    Position, Reach, Unit,
+    AttackCooldown, AttackSpeed, Base, Buff, Buffs, CardRef, Cards, Destination, Effects, Engaged,
+    Health, MovePath, Occupancy, Owner, Position, Protection, Reach, Unit,
 };
 use crate::combat::{self, Relations};
-use crate::constants::UNIT_DETECTION_EXTRA_RANGE;
+use crate::constants::{BASE_ATTACK_PERIOD, HIT_EFFECT_DURATION, UNIT_DETECTION_EXTRA_RANGE};
 use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
 use crate::map::Map;
 use crate::player::{Names, Player, PlayerId};
@@ -117,10 +117,13 @@ pub(crate) fn engage(
     }
 }
 
-/// every entity with damage attacks the closest enemy within its `range`,
-/// hitting every enemy within `radius` of it, then waits for its attack period
+/// every entity with damage attacks the closest enemy within its `range`, hitting every enemy
+/// within `radius` of it, then waits for its attack period (`attack_speed` of its card, buffs and malus).
+/// each hit deals `opps_effects.damage`, and puts its lasting `opps_effects` (speed, attack speed, protection)
+/// on the enemies it hits for HIT_EFFECT_DURATION
 pub(crate) fn attack(
     clock: Res<GameClock>,
+    cards: Res<Cards>,
     players: Query<&Player>,
     mut attackers: Query<(
         Entity,
@@ -128,28 +131,37 @@ pub(crate) fn attack(
         Option<&Owner>,
         &Reach,
         &Effects,
-        &Buffs,
+        &AttackSpeed,
+        &Protection,
+        &CardRef,
         &mut AttackCooldown,
     )>,
     mut healths: Query<&mut Health>,
+    mut buffs: Query<&mut Buffs>,
 ) {
     let relations = Relations::new(players.iter());
     let targets: Vec<Target> = attackers
         .iter()
-        .map(|(entity, pos, owner, _, effects, buffs, _)| {
+        .map(|(entity, pos, owner, _, _, _, base_protection, _, _)| {
             let owner = owner.map(|owner| owner.0);
+            let protection = buffs.get(entity).map_or(base_protection.0, |buffs| {
+                combat::protection(base_protection, &buffs, relations.bonus(owner))
+            });
             Target {
                 entity,
                 hex: pos.hex(),
                 owner,
-                protection: combat::protection(effects, buffs, relations.bonus(owner)),
+                protection,
             }
         })
         .collect();
     let is_alive =
         |healths: &Query<&mut Health>, entity| healths.get(entity).is_ok_and(|health| health.0 > 0);
+    // lasting effects given by the hits, applied once every attack is done
+    let mut hit_effects: Vec<(Entity, Buff)> = Vec::new();
 
-    for (entity, pos, owner, reach, effects, buffs, mut cooldown) in &mut attackers {
+    for (entity, pos, owner, reach, effects, attack_speed, _, card, mut cooldown) in &mut attackers
+    {
         if effects.opps.damage == 0 || cooldown.0.is_some_and(|ready_at| clock.now < ready_at) {
             continue;
         }
@@ -174,6 +186,11 @@ pub(crate) fn attack(
 
         // Hit every enemy around the target
         let damage = relations.bonus(owner).damage_of(effects.opps.damage);
+        let source = cards
+            .0
+            .get_card(card.0)
+            .map(|card| card.name.clone())
+            .unwrap_or_default();
         for victim in targets.iter().filter(|victim| {
             victim.hex.unsigned_distance_to(target) <= reach.radius as u32
                 && relations.are_enemies(owner, victim.owner)
@@ -186,8 +203,28 @@ pub(crate) fn attack(
                     health.0 = new_health;
                 }
             }
+            if effects.opps.is_lasting() {
+                hit_effects.push((
+                    victim.entity,
+                    Buff {
+                        source: source.clone(),
+                        effect: effects.opps.clone(),
+                        expires_at: clock.now + HIT_EFFECT_DURATION,
+                    },
+                ));
+            }
         }
-        cooldown.0 = Some(clock.now + combat::attack_period(effects, buffs));
+
+        let period = buffs.get(entity).map_or(BASE_ATTACK_PERIOD, |own| {
+            combat::attack_period(attack_speed, &own)
+        });
+        cooldown.0 = Some(clock.now + period);
+    }
+
+    for (victim, buff) in hit_effects {
+        if let Ok(mut victim_buffs) = buffs.get_mut(victim) {
+            victim_buffs.apply(buff);
+        }
     }
 }
 

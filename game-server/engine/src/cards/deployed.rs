@@ -73,20 +73,26 @@ pub struct Effects {
     pub opps: CardEffect,
 }
 
-/// a lasting effect of a spell on an entity
+/// a lasting effect on an entity: spell (team or enemy), or hit of an enemy unit or building
 #[derive(Debug, Clone)]
 pub struct Buff {
-    /// name of the spell that gave it
+    /// name of the card that gave it
     pub source: String,
     pub effect: CardEffect,
     pub expires_at: Instant,
 }
 
-/// buffs (team spells) and malus (enemy spells) currently on an entity
+/// buffs (team spells) and malus (enemy spells and hits) currently on an entity
 #[derive(Component, Debug, Clone, Default)]
 pub struct Buffs(pub Vec<Buff>);
 
 impl Buffs {
+    /// adds `buff`; one already given by the same card is replaced (its duration restarts, no stacking)
+    pub fn apply(&mut self, buff: Buff) {
+        self.0.retain(|other| other.source != buff.source);
+        self.0.push(buff);
+    }
+
     pub fn speed(&self) -> f32 {
         self.0.iter().map(|buff| buff.effect.speed).product()
     }
@@ -115,9 +121,19 @@ impl Buffs {
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct AttackCooldown(pub Option<Instant>);
 
-/// marker of a unit, its speed is `team_effects.speed`
+/// a unit and its base movement speed (`speed` of its card)
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub struct Unit {
+    pub speed: f32,
+}
+
+/// base attack speed of a unit or building (`attack_speed` of its card)
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub struct AttackSpeed(pub f32);
+
+/// base protection of a unit or building (`protection` of its card): percent of the damage ignored
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Unit;
+pub struct Protection(pub i32);
 
 /// remaining route of a moving unit: the first cell is the next one to reach,
 /// the unit stops at `goal` (world position inside the last cell)
@@ -192,19 +208,26 @@ impl Occupancy {
                 health,
                 range,
                 radius,
+                speed,
+                attack_speed,
+                protection,
             } => commands
                 .spawn((
                     base,
                     Health(health),
                     MaxHealth(health),
                     Reach { range, radius },
-                    Unit,
+                    AttackSpeed(attack_speed),
+                    Protection(protection),
+                    Unit { speed },
                 ))
                 .id(),
             CardType::Building {
                 health,
                 range,
                 radius,
+                attack_speed,
+                protection,
             } => {
                 let entity = commands
                     .spawn((
@@ -212,6 +235,8 @@ impl Occupancy {
                         Health(health),
                         MaxHealth(health),
                         Reach { range, radius },
+                        AttackSpeed(attack_speed),
+                        Protection(protection),
                         Building,
                     ))
                     .id();

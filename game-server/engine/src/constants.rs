@@ -24,6 +24,9 @@ pub const BASE_ATTACK_PERIOD: Duration = Duration::from_secs(1);
 /// a unit notices the enemies at most `range + UNIT_DETECTION_EXTRA_RANGE` cells away:
 /// it walks to the closest one until it is in range, fights it, then goes back to its destination
 pub const UNIT_DETECTION_EXTRA_RANGE: u32 = 2;
+/// how long the lasting `opps_effects` of a unit or building (slow, armor break...) stay on the enemies it hits;
+/// a new hit from the same card restarts it instead of stacking
+pub const HIT_EFFECT_DURATION: Duration = Duration::from_secs(3);
 /// attack_speed under this value is raised to it (no infinite attack period)
 pub const MIN_ATTACK_SPEED: f32 = 0.1;
 /// protection (percent of the damage ignored) is kept in [MIN_PROTECTION, MAX_PROTECTION]:

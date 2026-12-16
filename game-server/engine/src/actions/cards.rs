@@ -146,19 +146,6 @@ fn check_placement(
     ctx: &ActionContext,
 ) -> Result<(), Error> {
     let hex = position.hex();
-    if let CardType::Spell { range, .. } = card.card_type {
-        if !ctx.territory.is_near(hex, player, range as u32) {
-            return Err(Error::TooFarFromTerritory(pos.x, pos.y, range));
-        } else if ctx
-            .map
-            .get_cell(hex)
-            .is_some_and(|cell| cell.terrain == CellTerrain::Water)
-        {
-            return Err(Error::CannotPlaceOnWater(pos.x, pos.y));
-        }
-
-        return Ok(());
-    }
 
     if !ctx.territory.is_owned_by(hex, player) {
         return Err(Error::NotYourTerritory(pos.x, pos.y));

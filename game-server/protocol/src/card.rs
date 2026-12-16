@@ -15,7 +15,6 @@ fn one() -> f32 {
 pub enum CardType {
     Spell {
         radius: u8,
-        range: u8,
         duration: u8,
     },
     Unit {

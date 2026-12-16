@@ -39,35 +39,35 @@
   {
     "name": "Fireball",
     "cost": 3,
-    "card_type": { "type": "Spell", "specs": { "radius": 1, "range": 5, "duration": 0 } },
+    "card_type": { "type": "Spell", "specs": { "radius": 1, "duration": 0 } },
     "rarity": "Common",
     "opps_effects": { "damage": 40 }
   },
   {
     "name": "Shield",
     "cost": 4,
-    "card_type": { "type": "Spell", "specs": { "radius": 2, "range": 5, "duration": 10 } },
+    "card_type": { "type": "Spell", "specs": { "radius": 2, "duration": 10 } },
     "rarity": "Rare",
     "team_effects": { "protection": 40 }
   },
   {
     "name": "War drum",
     "cost": 5,
-    "card_type": { "type": "Spell", "specs": { "radius": 2, "range": 5, "duration": 8 } },
+    "card_type": { "type": "Spell", "specs": { "radius": 2, "duration": 8 } },
     "rarity": "Epic",
     "team_effects": { "speed": 1.5, "attack_speed": 1.5 }
   },
   {
     "name": "Freeze",
     "cost": 5,
-    "card_type": { "type": "Spell", "specs": { "radius": 2, "range": 5, "duration": 8 } },
+    "card_type": { "type": "Spell", "specs": { "radius": 2, "duration": 8 } },
     "rarity": "Epic",
     "opps_effects": { "speed": 0.0, "attack_speed": 0.0 }
   },
   {
     "name": "Heal",
     "cost": 5,
-    "card_type": { "type": "Spell", "specs": { "radius": 2, "range": 5, "duration": 8 } },
+    "card_type": { "type": "Spell", "specs": { "radius": 2, "duration": 8 } },
     "rarity": "Epic",
     "team_effects": { "health": 20 }
   }

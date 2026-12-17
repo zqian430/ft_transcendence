@@ -57,6 +57,5 @@ pub fn next_holder(
 /// carbs multiplier of a player holding `held` points, his base counts as one more:
 /// grows faster and faster, and stays 1.0 with the base alone
 pub fn production_multiplier(held: usize) -> f32 {
-    let points = (held + 1) as f32;
-    1.0 + RESOURCE_POINT_BONUS * (points.powf(RESOURCE_POINT_COEFF) - 1.0)
+    RESOURCE_POINT_COEFF.powf(held as f32)
 }

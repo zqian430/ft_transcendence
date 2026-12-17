@@ -12,7 +12,7 @@ pub fn ortho_setup(mut commands: Commands, asset_server: Res<AssetServer>) {
     let target = Vec3::new(45.9, 0.0, 43.5);
     let yaw = 45.0_f32.to_radians();
     let pitch = 35.264_f32.to_radians();
-    let dist = 10.0;
+    let dist = 100.0;
     let offset = Vec3::new(
         dist * pitch.cos() * yaw.sin(),
         dist * pitch.sin(),
@@ -26,6 +26,7 @@ pub fn ortho_setup(mut commands: Commands, asset_server: Res<AssetServer>) {
                 min_width: 30.0,
                 min_height: 7.5,
             },
+            near: -100.0,
             ..OrthographicProjection::default_3d()
         }),
         Transform::from_translation(offset + target).looking_at(target, Vec3::Y),

@@ -2,6 +2,7 @@ use crate::camera::ortho_cam::OrthoCam;
 use crate::game_state::AppState;
 use bevy::prelude::*;
 use bevy::input::mouse::MouseMotion;
+use bevy::input::mouse::{MouseScrollPixelsPerLine, MouseScrollUnit, MouseWheel};
 
 pub fn keyboard_input_in_game(
     input: Res<ButtonInput<KeyCode>>,
@@ -41,11 +42,13 @@ pub fn keyboard_input_in_game(
 
 pub fn mouse_move_input_game(
     input: Res<ButtonInput<MouseButton>>,
-    mut camera: Query<&mut Transform, With<OrthoCam>>,
-    time: Res<Time>,
+    mut camera: Query<(&mut Transform, &Projection), With<OrthoCam>>,
     mut evr_motion: MessageReader<MouseMotion>,
 ) {
-    let Ok(mut transform) = camera.single_mut() else {
+    let Ok((mut transform, projection)) = camera.single_mut() else {
+        return;
+    };
+    let Projection::Orthographic(ortho) = &*projection else {
         return;
     };
 
@@ -61,9 +64,32 @@ pub fn mouse_move_input_game(
     }
 
     if input.pressed(MouseButton::Left) && drag != Vec2::ZERO {
-        let sensitivity = 0.02; // unités monde par pixel
+        let base_sensitivity = 0.02;
+        let sensitivity = base_sensitivity * ortho.scale;
 
         let movement = (-right * drag.x + forward * drag.y) * sensitivity;
         transform.translation += movement;
+    }
+}
+
+pub fn zoom_scroll(
+        mut evr_scroll: MessageReader<MouseWheel>,
+        pixel_per_line: Res<MouseScrollPixelsPerLine>,
+        mut projection: Query<&mut Projection, With<OrthoCam>>,
+) {
+    let Ok(mut projection) = projection.single_mut() else {
+        return;
+    };
+    let Projection::Orthographic(ortho) = projection.as_mut() else {
+        return;
+    };
+
+    for ev in evr_scroll.read() {
+        let delta = match ev.unit {
+            MouseScrollUnit::Line => ev.y * 100.0,
+            MouseScrollUnit::Pixel => ev.y,
+        };
+
+        ortho.scale = (ortho.scale * (1.0 - delta * 0.001)).clamp(0.2, 5.0);
     }
 }

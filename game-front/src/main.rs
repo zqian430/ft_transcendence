@@ -17,6 +17,7 @@ use state::intro::keyboard_input;
 use state::connection::keyboard_input_connection;
 use state::in_game::keyboard_input_in_game;
 use state::in_game::mouse_move_input_game;
+use state::in_game::zoom_scroll;
 use state::lobby::keyboard_input_lobby;
 
 use ui::connection_screen::connection_ui;
@@ -92,6 +93,7 @@ fn main() {
             (
                 keyboard_input_in_game.run_if(in_state(AppState::InGame)),
                 mouse_move_input_game.run_if(in_state(AppState::InGame)),
+                zoom_scroll.run_if(in_state(AppState::InGame)),
             ),
         )
         .run();

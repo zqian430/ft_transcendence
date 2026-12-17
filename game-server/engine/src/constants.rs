@@ -59,6 +59,8 @@ pub const MAX_CARBS: u32 = 100000;
 // TODO: multiply from the player stats
 pub const CARBS_REGEN_AMOUNT: u32 = 1;
 pub const CARBS_REGEN_INTERVAL: Duration = Duration::from_secs(1);
+/// carbs added to each regeneration of the holder of a resource point, for each point
+pub const RESOURCE_POINT_CARBS_BONUS: u32 = 1;
 
 // Deck
 pub const HAND_REGEN_INTERVAL: Duration = Duration::from_secs(45);

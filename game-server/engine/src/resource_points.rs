@@ -5,7 +5,8 @@ use std::collections::HashMap;
 use bevy_ecs::prelude::Resource;
 use hexx::Hex;
 
-use crate::player::PlayerId;
+use crate::constants::RESOURCE_POINT_CARBS_BONUS;
+use crate::player::{ModifierType, PlayerId, StatModifier};
 
 /// holder of each resource point, a point missing from the map is neutral
 #[derive(Resource, Debug, Default)]
@@ -46,4 +47,17 @@ pub fn next_holder(
         .iter()
         .all(|&player| !are_enemies(first, player))
         .then_some(first)
+}
+
+/// bonus of the holder of the point `hex`: more carbs at each regeneration
+pub fn holder_modifier(hex: Hex) -> StatModifier {
+    StatModifier {
+        source: ModifierType::Resources(hex),
+        carbs_multiplier: 1.0,
+        damage_reduction: 0.0,
+        carbs_flat_bonus: RESOURCE_POINT_CARBS_BONUS,
+        max_carbs_bonus: 0,
+        vision_bonus: 0,
+        expires_at: None,
+    }
 }

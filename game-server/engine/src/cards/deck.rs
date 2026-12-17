@@ -60,6 +60,17 @@ impl Deck {
     pub fn level_up_card(&mut self, card_name: &str) -> u8 {
         let level = self.get_card_level(card_name) + 1;
         self.card_levels.insert(card_name.to_string(), level);
+
+        if let Some(boosted) = self.boosted_card(card_name) {
+            for card in self
+                .current_cards
+                .iter_mut()
+                .filter(|c| c.name == card_name)
+            {
+                *card = boosted.clone();
+            }
+        }
+
         level
     }
 

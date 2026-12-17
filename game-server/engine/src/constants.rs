@@ -71,11 +71,16 @@ pub const CARD_UPGRADE_COST_MULTIPLIER: u32 = 2;
 /// duration = level * CARD_UPGRADE_DURATION_PER_LEVEL
 pub const CARD_UPGRADE_DURATION_PER_LEVEL: Duration = Duration::from_secs(10);
 pub const MAX_CARD_LEVEL: u8 = 5;
+/// a spell gets 1 more radius every SPELL_LEVELS_PER_RADIUS levels (a percentage barely changes a small radius)
+pub const SPELL_LEVELS_PER_RADIUS: u8 = 2;
 /// stat bonus per level per stat (it is a multiplier)
 pub const HEALTH_BONUS_PER_LEVEL: f64 = 0.20;
 pub const DAMAGE_BONUS_PER_LEVEL: f64 = 0.20;
 pub const RANGE_BONUS_PER_LEVEL: f64 = 0.10;
 pub const SPEED_BONUS_PER_LEVEL: f64 = 0.05;
+/// spell effects: bonus per level of the protection, and of the gap to 1.0 of speed and attack_speed
+pub const PROTECTION_BONUS_PER_LEVEL: f64 = 0.20;
+pub const EFFECT_BONUS_PER_LEVEL: f64 = 0.20;
 
 // Rarities
 pub const RARITY_COMMON: f64 = 0.78;

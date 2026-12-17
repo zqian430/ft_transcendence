@@ -16,6 +16,7 @@ use state::intro::keyboard_input;
 
 use state::connection::keyboard_input_connection;
 use state::in_game::keyboard_input_in_game;
+use state::in_game::mouse_move_input_game;
 use state::lobby::keyboard_input_lobby;
 
 use ui::connection_screen::connection_ui;
@@ -88,7 +89,10 @@ fn main() {
         .add_systems(OnExit(AppState::InGame), despawn_in_game_ui)
         .add_systems(
             Update,
-            keyboard_input_in_game.run_if(in_state(AppState::InGame)),
+            (
+                keyboard_input_in_game.run_if(in_state(AppState::InGame)),
+                mouse_move_input_game.run_if(in_state(AppState::InGame)),
+            ),
         )
         .run();
 }

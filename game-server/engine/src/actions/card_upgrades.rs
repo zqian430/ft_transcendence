@@ -26,10 +26,13 @@ pub fn unlock_card_upgrade(player: PlayerId, datas: &mut Player) -> Result<Respo
     datas.carbs -= CARD_UPGRADE_UNLOCK_COST;
     datas.deck.upgrade_unlocked = true;
 
-    Ok(vec![(
-        EventTarget::Player(player),
-        GameEvent::CardUpgradeUnlocked {},
-    )])
+    Ok(vec![
+        (
+            EventTarget::Player(player),
+            GameEvent::CardUpgradeUnlocked {},
+        ),
+        (EventTarget::Player(player), datas.carbs_changed_event()),
+    ])
 }
 
 /// carbs cost to upgrade a card to `target_level`
@@ -72,12 +75,15 @@ pub fn upgrade_card(
     let duration = CARD_UPGRADE_DURATION_PER_LEVEL * target_level as u32;
     datas.deck.upgrade_in_progress = Some((card.clone(), now + duration));
 
-    Ok(vec![(
-        EventTarget::Player(player),
-        GameEvent::CardUpgradeStarted {
-            card,
-            level: target_level,
-            duration: duration.as_secs() as u16,
-        },
-    )])
+    Ok(vec![
+        (
+            EventTarget::Player(player),
+            GameEvent::CardUpgradeStarted {
+                card,
+                level: target_level,
+                duration: duration.as_secs() as u16,
+            },
+        ),
+        (EventTarget::Player(player), datas.carbs_changed_event()),
+    ])
 }

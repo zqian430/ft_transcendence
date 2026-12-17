@@ -140,6 +140,7 @@ pub fn play_card(
     );
     // the next card of the deck came in the hand
     responses.push((EventTarget::Player(player), datas.new_hand_event()));
+    responses.push((EventTarget::Player(player), datas.carbs_changed_event()));
     Ok(responses)
 }
 

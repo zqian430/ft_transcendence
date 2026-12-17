@@ -74,6 +74,11 @@ impl Player {
             costs: self.hand_costs(),
         }
     }
+
+    /// his current carbs, sent to him when they change
+    pub fn carbs_changed_event(&self) -> GameEvent {
+        GameEvent::CarbsChanged { carbs: self.carbs }
+    }
 }
 
 ///index = playerId

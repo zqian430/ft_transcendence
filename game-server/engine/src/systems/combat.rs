@@ -12,9 +12,7 @@ use crate::cards::{
     Health, MovePath, Occupancy, Owner, Position, Protection, Reach, Unit,
 };
 use crate::combat::{self, Relations};
-use crate::constants::{
-    ATTACK_REVEAL_DURATION, BASE_ATTACK_PERIOD, HIT_EFFECT_DURATION, UNIT_DETECTION_EXTRA_RANGE,
-};
+use crate::constants::{ATTACK_REVEAL_DURATION, BASE_ATTACK_PERIOD, HIT_EFFECT_DURATION};
 use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
 use crate::map::Map;
 use crate::player::{Names, Player, PlayerId};
@@ -28,7 +26,7 @@ struct Target {
     protection: i32,
 }
 
-/// notices the closest living enemy within `range + UNIT_DETECTION_EXTRA_RANGE` cells:
+/// notices the closest living enemy within `vision_range` cells (`Unit`):
 pub(crate) fn engage(
     map: Res<Map>,
     players: Query<&Player>,
@@ -43,6 +41,7 @@ pub(crate) fn engage(
             Option<&Destination>,
             Option<&Engaged>,
             Has<MovePath>,
+            &Unit,
         ),
         With<Unit>,
     >,
@@ -50,12 +49,12 @@ pub(crate) fn engage(
 ) {
     let relations = Relations::new(players.iter());
 
-    for (entity, pos, owner, reach, effects, destination, engaged, has_path) in &units {
+    for (entity, pos, owner, reach, effects, destination, engaged, has_path, unit) in &units {
         if effects.opps.damage == 0 {
             continue;
         }
         let owner = owner.map(|owner| owner.0);
-        let detection = reach.range as u32 + UNIT_DETECTION_EXTRA_RANGE;
+        let detection = unit.vision_range;
 
         // Closest living enemy it can notice
         let enemy = targets

@@ -22,7 +22,11 @@ pub enum CardType {
     },
     Unit {
         health: u32,
-        range: u8,
+        #[serde(alias = "range")]
+        attack_range: u8,
+        /// cells at which it notices an enemy (default: attack_range + 2)
+        #[serde(default)]
+        vision_range: Option<u8>,
         radius: u8,
         #[serde(default = "one")]
         speed: f32,

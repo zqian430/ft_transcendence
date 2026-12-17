@@ -6,6 +6,7 @@ use game_protocol::BuffState;
 use hexx::{Hex, Vec2};
 
 use super::card::{Card, CardEffect, CardId, CardType};
+use crate::constants::UNIT_DETECTION_EXTRA_RANGE;
 use crate::map::Map;
 use crate::map::coords::{hex_to_world, world_to_hex};
 use crate::player::PlayerId;
@@ -125,6 +126,8 @@ pub struct AttackCooldown(pub Option<Instant>);
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Unit {
     pub speed: f32,
+    /// cells at which it notices an enemy
+    pub vision_range: u32,
 }
 
 /// base attack speed of a unit or building (`attack_speed` of its card)
@@ -206,7 +209,8 @@ impl Occupancy {
             CardType::Spell { .. } => return None,
             CardType::Unit {
                 health,
-                range,
+                attack_range,
+                vision_range,
                 radius,
                 speed,
                 attack_speed,
@@ -216,10 +220,17 @@ impl Occupancy {
                     base,
                     Health(health),
                     MaxHealth(health),
-                    Reach { range, radius },
+                    Reach {
+                        range: attack_range,
+                        radius,
+                    },
                     AttackSpeed(attack_speed),
                     Protection(protection),
-                    Unit { speed },
+                    Unit {
+                        speed,
+                        vision_range: vision_range
+                            .map_or(attack_range as u32 + UNIT_DETECTION_EXTRA_RANGE, u32::from),
+                    },
                 ))
                 .id(),
             CardType::Building {

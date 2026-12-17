@@ -74,14 +74,16 @@ fn boost_card_type(card_type: &CardType, level: u8) -> CardType {
         },
         CardType::Unit {
             health,
-            range,
+            attack_range,
+            vision_range,
             radius,
             speed,
             attack_speed,
             protection,
         } => CardType::Unit {
             health: get_boosted_u32(health, HEALTH_BONUS_PER_LEVEL, level),
-            range: get_boosted_u8(range, RANGE_BONUS_PER_LEVEL, level),
+            attack_range: get_boosted_u8(attack_range, RANGE_BONUS_PER_LEVEL, level),
+            vision_range,
             radius,
             speed: get_boosted_f32(speed, SPEED_BONUS_PER_LEVEL, level),
             attack_speed,

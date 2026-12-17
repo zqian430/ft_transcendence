@@ -183,6 +183,7 @@ fn init_players(
                 alliances: Vec::new(),
                 carbs: STARTING_CARBS,
                 stats: PlayerStats::default(),
+                carbs_per_sec: 0.0,
                 passives: PassiveProgress::default(),
                 explored: team_visions[team].clone(),
                 visible: HashSet::new(),

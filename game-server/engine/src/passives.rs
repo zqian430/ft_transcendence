@@ -56,8 +56,8 @@ pub fn passive_modifier(node: &PassiveNode) -> StatModifier {
         source: ModifierType::Passive(node.name.clone()),
         carbs_multiplier: 1.0,
         damage_reduction: 0.0,
-        carbs_flat_bonus: 0,
-        max_carbs_bonus: 0,
+        carbs_flat_bonus: 0.0,
+        max_carbs_bonus: 0.0,
         vision_bonus: 0,
         expires_at: None,
     };

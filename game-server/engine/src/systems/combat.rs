@@ -302,8 +302,8 @@ fn base_destroyed_boost(base: Entity, now: Instant) -> StatModifier {
         source: ModifierType::Temporary(format!("base {}", base.to_bits())),
         carbs_multiplier: BASE_DESTROYED_BOOST_COEFF,
         damage_reduction: 0.0,
-        carbs_flat_bonus: 0,
-        max_carbs_bonus: 0,
+        carbs_flat_bonus: 0.0,
+        max_carbs_bonus: 0.0,
         vision_bonus: 0,
         expires_at: Some(now + BASE_DESTROYED_BOOST_DURATION),
     }

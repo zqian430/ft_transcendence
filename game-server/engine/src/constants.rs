@@ -54,13 +54,13 @@ pub const PRIVATE_CARDS_JSON: &str = "../private_cards.json";
 pub const BASE_CARD: &str = "Base";
 
 // Carbs
-pub const STARTING_CARBS: u32 = 10;
+pub const STARTING_CARBS: f32 = 10.0;
 pub const MAX_CARBS: u32 = 100000;
-// TODO: multiply from the player stats
-pub const CARBS_REGEN_AMOUNT: u32 = 1;
+pub const CARBS_REGEN_AMOUNT: f32 = 1.0;
 pub const CARBS_REGEN_INTERVAL: Duration = Duration::from_secs(1);
+/// tolerance for the float errors on the carbs (ex: 0.1 added 3 times gives 0.29999998)
+pub const CARBS_EPSILON: f32 = 0.001;
 /// carbs multiplier = 1 + RESOURCE_POINT_BONUS * (points ^ RESOURCE_POINT_COEFF - 1), the base counts as a point
-pub const RESOURCE_POINT_BONUS: f32 = 0.25;
 pub const RESOURCE_POINT_COEFF: f32 = 2.0;
 /// carbs multiplier of the player who destroys an opponent base, for BASE_DESTROYED_BOOST_DURATION
 pub const BASE_DESTROYED_BOOST_COEFF: f32 = 3.0;

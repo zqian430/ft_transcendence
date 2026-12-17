@@ -9,7 +9,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::cards::Deck;
-use crate::constants::{MAX_CARBS, UNIT_VISION_RADIUS};
+use crate::constants::{CARBS_EPSILON, MAX_CARBS, UNIT_VISION_RADIUS};
 use bevy_ecs::prelude::{Component, Entity, Resource};
 use game_protocol::{Element, GameEvent};
 use hexx::Hex;
@@ -28,7 +28,7 @@ pub struct Player {
     pub element: Option<Element>,
     pub invitations: Vec<PlayerId>,
     pub alliances: Vec<PlayerId>,
-    pub carbs: u32,
+    pub carbs: f32,
     pub stats: PlayerStats,
     /// carbs gained per second, sent to the player when it changes
     pub carbs_per_sec: f32,
@@ -45,8 +45,23 @@ impl Player {
         UNIT_VISION_RADIUS + self.stats.vision_bonus()
     }
 
-    pub fn max_carbs(&self) -> u32 {
-        MAX_CARBS.saturating_add(self.stats.max_carbs_bonus())
+    pub fn max_carbs(&self) -> f32 {
+        MAX_CARBS as f32 + self.stats.max_carbs_bonus()
+    }
+
+    /// true if he has at least `cost` carbs
+    pub fn can_pay_carbs(&self, cost: u32) -> bool {
+        self.carbs + CARBS_EPSILON >= cost as f32
+    }
+
+    /// removes `cost` carbs, never below 0
+    pub fn pay_carbs(&mut self, cost: u32) {
+        self.carbs = (self.carbs - cost as f32).max(0.0);
+    }
+
+    /// carbs sent to the client: 1 decimal at most
+    pub fn convert_carbs_for_client(&self) -> f32 {
+        ((self.carbs + CARBS_EPSILON) * 10.0).floor() / 10.0
     }
 
     /// bonus and malus of his element (none before he chooses it)
@@ -79,7 +94,9 @@ impl Player {
 
     /// his current carbs, sent to him when they change
     pub fn carbs_changed_event(&self) -> GameEvent {
-        GameEvent::CarbsChanged { carbs: self.carbs }
+        GameEvent::CarbsChanged {
+            carbs: self.convert_carbs_for_client(),
+        }
     }
 }
 

@@ -16,14 +16,14 @@ pub fn unlock_card_upgrade(player: PlayerId, datas: &mut Player) -> Result<Respo
     if datas.deck.upgrade_unlocked {
         return Err(Error::UpgradeAlreadyUnlocked);
     }
-    if datas.carbs < CARD_UPGRADE_UNLOCK_COST {
+    if !datas.can_pay_carbs(CARD_UPGRADE_UNLOCK_COST) {
         return Err(Error::NotEnoughCarbsForUpgrade(
-            datas.carbs,
+            datas.convert_carbs_for_client(),
             CARD_UPGRADE_UNLOCK_COST,
         ));
     }
 
-    datas.carbs -= CARD_UPGRADE_UNLOCK_COST;
+    datas.pay_carbs(CARD_UPGRADE_UNLOCK_COST);
     datas.deck.upgrade_unlocked = true;
 
     Ok(vec![
@@ -66,10 +66,13 @@ pub fn upgrade_card(
     // Pay the upgrade
     let target_level = current_level + 1;
     let cost = upgrade_cost(target_level);
-    if datas.carbs < cost {
-        return Err(Error::NotEnoughCarbsForUpgrade(datas.carbs, cost));
+    if !datas.can_pay_carbs(cost) {
+        return Err(Error::NotEnoughCarbsForUpgrade(
+            datas.convert_carbs_for_client(),
+            cost,
+        ));
     }
-    datas.carbs -= cost;
+    datas.pay_carbs(cost);
 
     // Start the upgrade, it ends in finish_card_upgrade
     let duration = CARD_UPGRADE_DURATION_PER_LEVEL * target_level as u32;

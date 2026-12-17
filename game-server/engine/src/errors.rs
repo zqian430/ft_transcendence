@@ -21,7 +21,7 @@ pub enum Error {
     CardNotInHand(String),
     OutOfMap(f32, f32),
     NoPath(f32, f32),
-    NotEnoughCarbs(u32, u32, String),
+    NotEnoughCarbs(f32, u32, String),
     NotYourTerritory(f32, f32),
     TooFarFromTerritory(f32, f32, u8),
     CellOccupied(f32, f32),
@@ -39,7 +39,7 @@ pub enum Error {
     UpgradeInProgress(String),
     CardNotInDeck(String),
     MaxCardLevel(String),
-    NotEnoughCarbsForUpgrade(u32, u32),
+    NotEnoughCarbsForUpgrade(f32, u32),
 
     // Passive tree
     PassiveTreeLocked,
@@ -78,7 +78,7 @@ impl fmt::Display for Error {
             Error::NoPath(x, y) => write!(f, "no path to the target ({}, {})", x, y),
             Error::NotEnoughCarbs(p_carbs, c_carbs, c_name) => write!(
                 f,
-                "not enough carbs (has {} and '{}' card need {})",
+                "not enough carbs (has {:.1} and '{}' card need {})",
                 p_carbs, c_name, c_carbs
             ),
             Error::NotYourTerritory(x, y) => {
@@ -115,7 +115,7 @@ impl fmt::Display for Error {
             Error::NotEnoughCarbsForUpgrade(player_carbs, cost) => {
                 write!(
                     f,
-                    "not enough carbs (has {} and the upgrade needs {})",
+                    "not enough carbs (has {:.1} and the upgrade needs {})",
                     player_carbs, cost
                 )
             }

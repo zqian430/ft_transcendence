@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use bevy_ecs::prelude::Resource;
 use hexx::Hex;
 
-use crate::constants::{RESOURCE_POINT_BONUS, RESOURCE_POINT_COEFF};
+use crate::constants::RESOURCE_POINT_COEFF;
 use crate::player::PlayerId;
 
 /// holder of each resource point, a point missing from the map is neutral

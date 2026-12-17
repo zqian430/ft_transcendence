@@ -60,7 +60,7 @@ pub const CARBS_REGEN_AMOUNT: f32 = 1.0;
 pub const CARBS_REGEN_INTERVAL: Duration = Duration::from_secs(1);
 /// tolerance for the float errors on the carbs (ex: 0.1 added 3 times gives 0.29999998)
 pub const CARBS_EPSILON: f32 = 0.001;
-/// carbs multiplier = 1 + RESOURCE_POINT_BONUS * (points ^ RESOURCE_POINT_COEFF - 1), the base counts as a point
+/// carbs multiplier = RESOURCE_POINT_COEFF ^ number of resource points held (x2 per point)
 pub const RESOURCE_POINT_COEFF: f32 = 2.0;
 /// carbs multiplier of the player who destroys an opponent base, for BASE_DESTROYED_BOOST_DURATION
 pub const BASE_DESTROYED_BOOST_COEFF: f32 = 3.0;

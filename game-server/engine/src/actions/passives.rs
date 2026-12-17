@@ -27,10 +27,13 @@ pub fn unlock_passive_tree(
     datas.carbs -= tree.unlock_cost;
     datas.passives.unlocked = true;
 
-    Ok(vec![(
-        EventTarget::Player(player),
-        GameEvent::PassiveTreeUnlocked {},
-    )])
+    Ok(vec![
+        (
+            EventTarget::Player(player),
+            GameEvent::PassiveTreeUnlocked {},
+        ),
+        (EventTarget::Player(player), datas.carbs_changed_event()),
+    ])
 }
 
 /// start upgrading the passive `node_name`, only one passive upgrade at a time
@@ -82,11 +85,14 @@ pub fn upgrade_passive(
     let duration = Duration::from_secs(node.duration as u64);
     datas.passives.in_progress = Some((node_name.clone(), now + duration));
 
-    Ok(vec![(
-        EventTarget::Player(player),
-        GameEvent::PassiveUpgradeStarted {
-            node: node_name,
-            duration: node.duration,
-        },
-    )])
+    Ok(vec![
+        (
+            EventTarget::Player(player),
+            GameEvent::PassiveUpgradeStarted {
+                node: node_name,
+                duration: node.duration,
+            },
+        ),
+        (EventTarget::Player(player), datas.carbs_changed_event()),
+    ])
 }

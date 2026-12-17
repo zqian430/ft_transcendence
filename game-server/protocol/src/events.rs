@@ -152,6 +152,11 @@ pub enum GameEvent {
         from: String,
     },
 
+    /// new carbs amount of the player, sent each time it changes
+    CarbsChanged {
+        carbs: u32,
+    },
+
     // Deck
     CardPlayed {
         player: String,

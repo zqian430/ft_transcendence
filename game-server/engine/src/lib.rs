@@ -10,6 +10,7 @@ mod exchange;
 mod map;
 mod passives;
 mod player;
+mod resource_points;
 mod systems;
 mod territory;
 mod vision;

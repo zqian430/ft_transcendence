@@ -97,5 +97,11 @@ pub(crate) fn cells_revealed(map: &Map, new_cells: &[Hex]) -> GameEvent {
             .filter(|base| new_cells.contains(base))
             .copied()
             .collect(),
+        resources: map
+            .resources
+            .iter()
+            .filter(|resource| new_cells.contains(resource))
+            .copied()
+            .collect(),
     }
 }

@@ -81,7 +81,12 @@ impl Map {
                 .filter(|base| explored.contains(base))
                 .copied()
                 .collect(),
-            resources: self.resources.clone(),
+            resources: self
+                .resources
+                .iter()
+                .filter(|resource| explored.contains(resource))
+                .copied()
+                .collect(),
             width: self.width,
             height: self.height,
         }

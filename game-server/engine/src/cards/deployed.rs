@@ -55,6 +55,10 @@ pub struct CardRef(pub CardId);
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Health(pub u32);
 
+/// the player whose attack last hurt this entity
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LastHitBy(pub PlayerId);
+
 /// health of the card when it was deployed: heals never go above it
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MaxHealth(pub u32);

@@ -103,6 +103,7 @@ pub enum GameEvent {
     CellsRevealed {
         cells: Vec<(Hex, Cell)>,
         bases: Vec<Hex>,
+        resources: Vec<Hex>,
     },
     /// changes of the cells the player sees right now (what stands on them is shown),
     /// the other explored cells only show their terrain
@@ -111,6 +112,11 @@ pub enum GameEvent {
         visible: Vec<Hex>,
         /// cells no longer seen, back to the terrain only
         hidden: Vec<Hex>,
+    },
+    /// the player who holds a resource point he sees (a point starts neutral)
+    ResourcePointTaken {
+        cell: Hex,
+        owner: String,
     },
     Error {
         message: String,
@@ -132,6 +138,8 @@ pub enum GameEvent {
         map: Option<Map>,
         /// explored cells the player sees right now (replaces the previous ones)
         visible: Vec<Hex>,
+        /// holder of each resource point the player sees right now
+        resource_owners: Vec<(Hex, String)>,
         /// every unit and building the player currently sees (replaces the known ones)
         entities: Vec<EntityState>,
         card_upgrades: CardUpgradesState,

@@ -26,13 +26,14 @@ use crate::passives::Passives;
 use crate::player::{
     Names, PassiveProgress, Player, PlayerId, PlayerNames, PlayerStats, Players, Team,
 };
+use crate::resource_points::ResourcePoints;
 use crate::systems::{
     CarbsBoostEnd, CarbsRegen, EventNoise, Every, GameClock, HandRefresh, KnownEntities,
     LastEventCheck, PendingSpells, ScheduledEvent, VisionRefresh, advance_clock, after,
     apply_commands, apply_spells, attack, engage, entity_state, finish_card_upgrade,
     finish_passive_upgrade, handle_events, move_units, random_event_noise, refresh_hand,
     regen_carbs, remove_dead, remove_expired_buffs, remove_expired_modifiers, sync_entities,
-    update_vision,
+    update_resource_points, update_vision,
 };
 use crate::territory::Territory;
 use crate::vision::TemporaryVisions;
@@ -64,6 +65,7 @@ fn init_world(cards: Arc<CardDatabase>, passive_tree: Arc<PassiveTree>) -> World
     world.init_resource::<KnownEntities>();
     world.init_resource::<PendingSpells>();
     world.init_resource::<TemporaryVisions>();
+    world.init_resource::<ResourcePoints>();
     world.insert_resource(VisionRefresh(Every::new(start, VISION_REFRESH_INTERVAL)));
 
     world
@@ -243,6 +245,7 @@ impl Engine {
                 attack,
                 remove_dead,
                 move_units,
+                update_resource_points,
                 update_vision,
                 sync_entities,
             )
@@ -293,6 +296,7 @@ impl Engine {
             &all,
             names,
             self.world.resource::<Map>(),
+            self.world.resource::<ResourcePoints>(),
             entities,
             passive_tree,
             clock,

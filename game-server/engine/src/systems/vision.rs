@@ -17,7 +17,8 @@ use crate::cards::{Owner, Position};
 use crate::constants::UNIT_VISION_RADIUS;
 use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
 use crate::map::Map;
-use crate::player::{Player, PlayerId, Team};
+use crate::player::{Names, Player, PlayerId, Team};
+use crate::resource_points::ResourcePoints;
 use crate::territory::Territory;
 use crate::vision::{TemporaryVisions, cells_revealed};
 use game_protocol::GameEvent;
@@ -50,6 +51,8 @@ pub(crate) fn update_vision(
     mut players: Query<(&PlayerId, &mut Player)>,
     territory: Res<Territory>,
     map: Res<Map>,
+    points: Res<ResourcePoints>,
+    names: Res<Names>,
     mut events: ResMut<PendingEvents>,
 ) {
     if refresh.0.elapsed_count(clock.now) == 0 {
@@ -129,6 +132,7 @@ pub(crate) fn update_vision(
                 event: cells_revealed(&map, &new_explored),
             });
         }
+        let taken: Vec<(Hex, PlayerId)> = points.owners_in(&now_visible).collect();
         events.0.push(OutgoingEvent {
             target,
             event: GameEvent::VisionChanged {
@@ -136,5 +140,16 @@ pub(crate) fn update_vision(
                 hidden: now_hidden,
             },
         });
+        for (cell, owner) in taken {
+            if let Some(name) = names.0.name_of(owner) {
+                events.0.push(OutgoingEvent {
+                    target,
+                    event: GameEvent::ResourcePointTaken {
+                        cell,
+                        owner: name.to_string(),
+                    },
+                });
+            }
+        }
     }
 }

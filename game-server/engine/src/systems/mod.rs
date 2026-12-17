@@ -10,6 +10,7 @@ mod hand;
 mod movement;
 mod passives;
 mod player_commands;
+mod resource_points;
 mod special_events;
 mod spells;
 mod sync;
@@ -23,6 +24,7 @@ pub(crate) use hand::{HandRefresh, refresh_hand};
 pub(crate) use movement::move_units;
 pub(crate) use passives::finish_passive_upgrade;
 pub(crate) use player_commands::apply_commands;
+pub(crate) use resource_points::update_resource_points;
 pub(crate) use special_events::{
     EventNoise, LastEventCheck, ScheduledEvent, handle_events, random_event_noise,
 };

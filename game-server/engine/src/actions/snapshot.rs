@@ -1,9 +1,12 @@
 use std::time::Instant;
 
+use hexx::Hex;
+
 use super::utils::{get_names_from_ids, get_player_name};
 use crate::constants::GAME_DURATION;
 use crate::map::Map;
 use crate::player::{Player, PlayerId, PlayerNames};
+use crate::resource_points::ResourcePoints;
 use crate::systems::GameClock;
 use game_protocol::{
     CardUpgradeState, CardUpgradesState, EntityState, GameEvent, PassiveTree, PassiveUpgradeState,
@@ -49,12 +52,26 @@ fn passives_state(player: &Player, tree: &PassiveTree, now: Instant) -> Passives
     }
 }
 
+/// holder of each resource point the player sees right now
+fn visible_points(
+    points: &ResourcePoints,
+    names: &PlayerNames,
+    player: &Player,
+) -> Vec<(Hex, String)> {
+    let cells: Vec<Hex> = player.visible.iter().copied().collect();
+    points
+        .owners_in(&cells)
+        .map(|(cell, owner)| (cell, get_player_name(names, owner)))
+        .collect()
+}
+
 /// everything this player must know about the game.
 pub fn generate_snapshot(
     player: PlayerId,
     players: &[&Player],
     players_names: &PlayerNames,
     map: &Map,
+    points: &ResourcePoints,
     entities: Vec<EntityState>,
     passive_tree: &PassiveTree,
     clock: &GameClock,
@@ -95,6 +112,7 @@ pub fn generate_snapshot(
             Some(_) => player_data.visible.iter().copied().collect(),
             None => Vec::new(),
         },
+        resource_owners: visible_points(points, players_names, player_data),
         entities,
         card_upgrades: card_upgrades_state(player_data, clock.now),
         passives: passives_state(player_data, passive_tree, clock.now),

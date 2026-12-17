@@ -59,6 +59,11 @@ pub const MAX_CARBS: u32 = 100000;
 // TODO: multiply from the player stats
 pub const CARBS_REGEN_AMOUNT: u32 = 1;
 pub const CARBS_REGEN_INTERVAL: Duration = Duration::from_secs(1);
+/// carbs added to each regeneration of the holder of a resource point, for each point
+pub const RESOURCE_POINT_CARBS_BONUS: u32 = 1;
+/// carbs multiplier of the player who destroys an opponent base, for BASE_DESTROYED_BOOST_DURATION
+pub const BASE_DESTROYED_BOOST_COEFF: f32 = 3.0;
+pub const BASE_DESTROYED_BOOST_DURATION: Duration = Duration::from_secs(30);
 
 // Deck
 pub const HAND_REGEN_INTERVAL: Duration = Duration::from_secs(45);

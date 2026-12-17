@@ -6,11 +6,11 @@ use serde::{Deserialize, Serialize};
 pub enum PassiveBonus {
     CarbsMultiplier(f32),
     /// carbs added to each regeneration, before the multiplier
-    CarbsFlat(u32),
+    CarbsFlat(f32),
     /// 0.1 = -10% damage taken
     DamageReduction(f32),
     /// added to maximum carbs
-    MaxCarbs(u32),
+    MaxCarbs(f32),
     /// cells of vision added around the deployed units and buildings
     CardVision(u32),
 }

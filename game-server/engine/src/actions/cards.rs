@@ -40,9 +40,9 @@ pub fn play_card(
 
     // Check player carbs capacity, the cost depends on his element
     let cost = datas.element_bonus().cost_of(card_datas.cost);
-    if datas.carbs < cost {
+    if !datas.can_pay_carbs(cost) {
         return Err(Error::NotEnoughCarbs(
-            datas.carbs,
+            datas.convert_carbs_for_client(),
             cost,
             card_datas.name.clone(),
         ));
@@ -124,7 +124,7 @@ pub fn play_card(
 
     // Update player datas
     datas.deck.cycle(card.clone());
-    datas.carbs -= cost;
+    datas.pay_carbs(cost);
 
     responses.insert(
         0,

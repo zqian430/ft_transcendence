@@ -46,7 +46,7 @@ pub(crate) fn regen_carbs(
 
     let interval = regen.0.interval.as_secs_f32();
     for mut player in &mut query {
-        let per_sec = production(&player, &points) as f32 / interval;
+        let per_sec = production(&player, &points) / interval;
         if player.carbs_per_sec != per_sec {
             player.carbs_per_sec = per_sec;
             if player.element.is_some() {
@@ -64,11 +64,12 @@ pub(crate) fn regen_carbs(
         for mut player in &mut query {
             let amount = production(&player, &points);
             let max_carbs = player.max_carbs();
-            let carbs_before = player.carbs;
-            player.carbs = player.carbs.saturating_add(amount).min(max_carbs);
+            let shown_before = player.convert_carbs_for_client();
+            player.carbs = (player.carbs + amount).min(max_carbs);
 
-            // nothing sent at max carbs, or before the element is chosen
-            if player.carbs != carbs_before && player.element.is_some() {
+            // nothing sent if the value shown to the client did not change (ex: at max carbs),
+            // or before the element is chosen
+            if player.convert_carbs_for_client() != shown_before && player.element.is_some() {
                 events.0.push(OutgoingEvent {
                     target: EventTarget::Player(player.id),
                     event: player.carbs_changed_event(),
@@ -78,11 +79,10 @@ pub(crate) fn regen_carbs(
     }
 }
 
-/// carbs a player gains at each regeneration: (CARBS_REGEN_AMOUNT + flat bonus) * his multipliers,
-/// rounded up when they give a non integer amount
-fn production(player: &Player, points: &ResourcePoints) -> u32 {
+/// carbs a player gains at each regeneration: (CARBS_REGEN_AMOUNT + flat bonus) * his multipliers
+fn production(player: &Player, points: &ResourcePoints) -> f32 {
     let base_amount = CARBS_REGEN_AMOUNT + player.stats.carbs_flat_bonus();
     let multiplier =
         player.stats.carbs_multiplier() * production_multiplier(points.held_by(player.id));
-    (base_amount as f32 * multiplier).ceil() as u32
+    base_amount * multiplier
 }

@@ -16,8 +16,8 @@ pub struct StatModifier {
     pub carbs_multiplier: f32,
     pub damage_reduction: f32,
     /// carbs added to each regeneration, before the multiplier
-    pub carbs_flat_bonus: u32,
-    pub max_carbs_bonus: u32,
+    pub carbs_flat_bonus: f32,
+    pub max_carbs_bonus: f32,
     /// cells of vision added around the deployed units and buildings
     pub vision_bonus: u32,
     pub expires_at: Option<Instant>,
@@ -37,14 +37,14 @@ impl PlayerStats {
             .product()
     }
 
-    pub fn carbs_flat_bonus(&self) -> u32 {
+    pub fn carbs_flat_bonus(&self) -> f32 {
         self.modifiers
             .iter()
             .map(|modifier| modifier.carbs_flat_bonus)
             .sum()
     }
 
-    pub fn max_carbs_bonus(&self) -> u32 {
+    pub fn max_carbs_bonus(&self) -> f32 {
         self.modifiers
             .iter()
             .map(|modifier| modifier.max_carbs_bonus)

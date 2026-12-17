@@ -1,5 +1,4 @@
-//! the holder of a resource point changes when only one side has cards on it,
-//! each point held gives carbs to its holder
+//! the holder of a resource point changes when only one side has cards on it
 
 use std::collections::HashMap;
 
@@ -10,8 +9,8 @@ use crate::cards::{Owner, Position};
 use crate::combat::Relations;
 use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
 use crate::map::Map;
-use crate::player::{ModifierType, Names, Player, PlayerId};
-use crate::resource_points::{ResourcePoints, holder_modifier, next_holder};
+use crate::player::{Names, Player, PlayerId};
+use crate::resource_points::{ResourcePoints, next_holder};
 use game_protocol::GameEvent;
 
 /// gives each point to the player whose cards are alone on it,
@@ -21,7 +20,7 @@ pub(crate) fn update_resource_points(
     names: Res<Names>,
     mut points: ResMut<ResourcePoints>,
     deployed: Query<(&Position, &Owner)>,
-    mut players: Query<&mut Player>,
+    players: Query<&Player>,
     mut events: ResMut<PendingEvents>,
 ) {
     let mut present: HashMap<Hex, Vec<PlayerId>> = HashMap::new();
@@ -33,22 +32,14 @@ pub(crate) fn update_resource_points(
             }
         }
     }
-    let relations = Relations::new(players.iter().map(|player| &*player));
+    let relations = Relations::new(players.iter());
 
     for (hex, on_point) in present {
         let enemies = |a, b| relations.are_enemies(Some(a), Some(b));
         let Some(holder) = next_holder(points.owner(hex), &on_point, enemies) else {
             continue;
         };
-        let previous = points.claim(hex, holder);
-        for mut player in &mut players {
-            if Some(player.id) == previous {
-                player.stats.remove_modifier(&ModifierType::Resources(hex));
-            }
-            if player.id == holder {
-                player.stats.add_modifier(holder_modifier(hex));
-            }
-        }
+        points.claim(hex, holder);
         let Some(name) = names.0.name_of(holder) else {
             continue;
         };

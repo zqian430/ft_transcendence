@@ -98,6 +98,7 @@ pub fn generate_snapshot(
         remaining_secs: remaining_secs(clock.start + GAME_DURATION, clock.now),
         element: player_data.element,
         carbs: player_data.carbs,
+        carbs_per_sec: player_data.carbs_per_sec,
         hand: player_data.deck.get_hand_names(),
         hand_costs: player_data.hand_costs(),
         teammates,

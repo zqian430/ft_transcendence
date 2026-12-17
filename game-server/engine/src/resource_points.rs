@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use bevy_ecs::prelude::Resource;
 use hexx::Hex;
 
-use crate::constants::RESOURCE_POINT_CARBS_BONUS;
-use crate::player::{ModifierType, PlayerId, StatModifier};
+use crate::constants::{RESOURCE_POINT_BONUS, RESOURCE_POINT_COEFF};
+use crate::player::PlayerId;
 
 /// holder of each resource point, a point missing from the map is neutral
 #[derive(Resource, Debug, Default)]
@@ -20,6 +20,11 @@ impl ResourcePoints {
     /// gives `hex` to `player`, returns the previous holder
     pub fn claim(&mut self, hex: Hex, player: PlayerId) -> Option<PlayerId> {
         self.0.insert(hex, player)
+    }
+
+    /// number of points held by `player`
+    pub fn held_by(&self, player: PlayerId) -> usize {
+        self.0.values().filter(|&&holder| holder == player).count()
     }
 
     /// holders of the points among `cells`
@@ -49,15 +54,9 @@ pub fn next_holder(
         .then_some(first)
 }
 
-/// bonus of the holder of the point `hex`: more carbs at each regeneration
-pub fn holder_modifier(hex: Hex) -> StatModifier {
-    StatModifier {
-        source: ModifierType::Resources(hex),
-        carbs_multiplier: 1.0,
-        damage_reduction: 0.0,
-        carbs_flat_bonus: RESOURCE_POINT_CARBS_BONUS,
-        max_carbs_bonus: 0,
-        vision_bonus: 0,
-        expires_at: None,
-    }
+/// carbs multiplier of a player holding `held` points, his base counts as one more:
+/// grows faster and faster, and stays 1.0 with the base alone
+pub fn production_multiplier(held: usize) -> f32 {
+    let points = (held + 1) as f32;
+    1.0 + RESOURCE_POINT_BONUS * (points.powf(RESOURCE_POINT_COEFF) - 1.0)
 }

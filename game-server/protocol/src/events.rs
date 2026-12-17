@@ -121,12 +121,18 @@ pub enum GameEvent {
     Error {
         message: String,
     },
+    /// carbs the player gains per second, sent when it changes
+    CarbsProduction {
+        carbs_per_sec: f32,
+    },
 
     Snapshot {
         /// seconds left before the end of the game
         remaining_secs: u16,
         element: Option<Element>,
         carbs: u32,
+        /// carbs the player gains per second
+        carbs_per_sec: f32,
         /// names of the playable cards
         hand: Vec<String>,
         /// carbs cost of each card of `hand`, with the element of the player

@@ -30,6 +30,8 @@ pub struct Player {
     pub alliances: Vec<PlayerId>,
     pub carbs: u32,
     pub stats: PlayerStats,
+    /// carbs gained per second, sent to the player when it changes
+    pub carbs_per_sec: f32,
     pub passives: PassiveProgress,
     pub deck: Deck,
     /// cells already seen by the player: their terrain is known, the rest of the map isnt sent

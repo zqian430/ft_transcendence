@@ -59,8 +59,9 @@ pub const MAX_CARBS: u32 = 100000;
 // TODO: multiply from the player stats
 pub const CARBS_REGEN_AMOUNT: u32 = 1;
 pub const CARBS_REGEN_INTERVAL: Duration = Duration::from_secs(1);
-/// carbs added to each regeneration of the holder of a resource point, for each point
-pub const RESOURCE_POINT_CARBS_BONUS: u32 = 1;
+/// carbs multiplier = 1 + RESOURCE_POINT_BONUS * (points ^ RESOURCE_POINT_COEFF - 1), the base counts as a point
+pub const RESOURCE_POINT_BONUS: f32 = 0.25;
+pub const RESOURCE_POINT_COEFF: f32 = 2.0;
 /// carbs multiplier of the player who destroys an opponent base, for BASE_DESTROYED_BOOST_DURATION
 pub const BASE_DESTROYED_BOOST_COEFF: f32 = 3.0;
 pub const BASE_DESTROYED_BOOST_DURATION: Duration = Duration::from_secs(30);

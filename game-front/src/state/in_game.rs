@@ -1,8 +1,39 @@
-use bevy::prelude::*;
+use crate::camera::ortho_cam::OrthoCam;
 use crate::game_state::AppState;
+use bevy::prelude::*;
 
-pub fn keyboard_input_in_game(input: Res<ButtonInput<KeyCode>>, mut next: ResMut<NextState<AppState>>) {
-    // if input.get_just_pressed().next().is_some() {
-    //     next.set(AppState::Lobby);
-    // }
+pub fn keyboard_input_in_game(
+    input: Res<ButtonInput<KeyCode>>,
+    mut camera: Query<&mut Transform, With<OrthoCam>>,
+    time: Res<Time>,
+) {
+    let Ok(mut transform) = camera.single_mut() else {
+        return;
+    };
+
+    let forward = transform.forward().as_vec3();
+    let forward = Vec3::new(forward.x, 0.0, forward.z).normalize_or_zero();
+
+    let right = transform.right().as_vec3();
+    let right = Vec3::new(right.x, 0.0, right.z).normalize_or_zero();
+
+    let mut direction = Vec3::ZERO;
+
+    if input.pressed(KeyCode::KeyW) {
+        direction += forward;
+    }
+    if input.pressed(KeyCode::KeyS) {
+        direction -= forward;
+    }
+    if input.pressed(KeyCode::KeyD) {
+        direction += right;
+    }
+    if input.pressed(KeyCode::KeyA) {
+        direction -= right;
+    }
+
+    if direction != Vec3::ZERO {
+        let speed = 12.0;
+        transform.translation += direction.normalize() * speed * time.delta_secs();
+    }
 }

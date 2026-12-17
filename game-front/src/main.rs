@@ -1,20 +1,21 @@
 use bevy::asset::AssetMetaCheck;
 use bevy::prelude::*;
 
+mod camera;
 mod game_state;
+mod parse_map;
 mod state;
 mod ui;
-mod camera;
-mod parse_map;
 
+use crate::parse_map::draw_map;
 use crate::ui::intro_screen::despawn_intro_ui;
 use game_state::AppState;
 
 use state::intro::AirUnit;
 use state::intro::keyboard_input;
 
-use state::in_game::keyboard_input_in_game;
 use state::connection::keyboard_input_connection;
+use state::in_game::keyboard_input_in_game;
 use state::lobby::keyboard_input_lobby;
 
 use ui::connection_screen::connection_ui;
@@ -24,15 +25,15 @@ use ui::intro_screen::intro_ui;
 use ui::intro_screen::spawn_rect_transition;
 use ui::intro_screen::tick_rect_transition;
 
-use ui::lobby_screen::lobby_ui;
 use ui::lobby_screen::despawn_lobby_ui;
+use ui::lobby_screen::lobby_ui;
 
-use ui::in_game_screen::in_game_ui;
 use ui::in_game_screen::despawn_in_game_ui;
+use ui::in_game_screen::in_game_ui;
 
-use camera::persp_cam::perspective_setup;
-use camera::persp_cam::despawn_cam_background;
 use camera::persp_cam::despawn_cam;
+use camera::persp_cam::despawn_cam_background;
+use camera::persp_cam::perspective_setup;
 
 use camera::ortho_cam::ortho_setup;
 
@@ -56,7 +57,7 @@ fn main() {
                 }),
         )
         .init_state::<AppState>()
-        .add_systems(Startup, (perspective_setup, get_map))
+        .add_systems(Startup, perspective_setup)
         // intro
         .add_systems(OnEnter(AppState::Intro), (intro_ui, spawn_rect_transition))
         .add_systems(OnExit(AppState::Intro), despawn_intro_ui)
@@ -65,14 +66,29 @@ fn main() {
         // connection
         .add_systems(OnEnter(AppState::Connection), connection_ui)
         .add_systems(OnExit(AppState::Connection), despawn_connection_ui)
-        .add_systems(Update, keyboard_input_connection.run_if(in_state(AppState::Connection)))
+        .add_systems(
+            Update,
+            keyboard_input_connection.run_if(in_state(AppState::Connection)),
+        )
         // lobby
         .add_systems(OnEnter(AppState::Lobby), lobby_ui)
-        .add_systems(OnExit(AppState::Lobby), (despawn_lobby_ui, despawn_cam_background, despawn_cam))
-        .add_systems(Update, keyboard_input_lobby.run_if(in_state(AppState::Lobby)))
+        .add_systems(
+            OnExit(AppState::Lobby),
+            (despawn_lobby_ui, despawn_cam_background, despawn_cam),
+        )
+        .add_systems(
+            Update,
+            keyboard_input_lobby.run_if(in_state(AppState::Lobby)),
+        )
         // in_game
-        .add_systems(OnEnter(AppState::InGame), (ortho_setup, in_game_ui, get_map).chain())
+        .add_systems(
+            OnEnter(AppState::InGame),
+            (ortho_setup, in_game_ui, get_map, draw_map).chain(),
+        )
         .add_systems(OnExit(AppState::InGame), despawn_in_game_ui)
-        .add_systems(Update, keyboard_input_in_game.run_if(in_state(AppState::InGame)))
+        .add_systems(
+            Update,
+            keyboard_input_in_game.run_if(in_state(AppState::InGame)),
+        )
         .run();
 }

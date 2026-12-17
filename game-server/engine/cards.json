@@ -2,21 +2,21 @@
   {
     "name": "Archer",
     "cost": 2,
-    "card_type": { "type": "Unit", "specs": { "health": 50, "range": 3, "radius": 0 } },
+    "card_type": { "type": "Unit", "specs": { "health": 50, "attack_range": 3, "radius": 0 } },
     "rarity": "Common",
     "opps_effects": { "damage": 8 }
   },
   {
     "name": "Bombo",
     "cost": 2,
-    "card_type": { "type": "Unit", "specs": { "health": 50, "range": 3, "radius": 0 } },
+    "card_type": { "type": "Unit", "specs": { "health": 50, "attack_range": 3, "radius": 0 } },
     "rarity": "Epic",
     "opps_effects": { "damage": 8 }
   },
   {
     "name": "Cochonlier",
     "cost": 2,
-    "card_type": { "type": "Unit", "specs": { "health": 50, "range": 3, "radius": 0 } },
+    "card_type": { "type": "Unit", "specs": { "health": 50, "attack_range": 3, "radius": 0 } },
     "rarity": "Rare",
     "opps_effects": { "damage": 8 }
   },

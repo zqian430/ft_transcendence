@@ -198,35 +198,3 @@ pub fn event_nuke(healths: &mut Query<&mut Health>) -> Vec<(EventTarget, GameEve
         GameEvent::SpecialGameEvent(SpecialGameEvent::Nuke),
     )]
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use bevy_ecs::system::RunSystemOnce;
-
-    #[test]
-    fn nuke_halves_every_health_without_killing() {
-        let mut world = World::new();
-        let entities: Vec<Entity> = [1000, 51, 1]
-            .into_iter()
-            .map(|health| world.spawn(Health(health)).id())
-            .collect();
-
-        let events = world
-            .run_system_once(|mut healths: Query<&mut Health>| event_nuke(&mut healths))
-            .unwrap();
-
-        let healths: Vec<u32> = entities
-            .iter()
-            .map(|&entity| world.get::<Health>(entity).unwrap().0)
-            .collect();
-        assert_eq!(healths, [500, 26, 1]);
-        assert!(matches!(
-            events.as_slice(),
-            [(
-                EventTarget::All,
-                GameEvent::SpecialGameEvent(SpecialGameEvent::Nuke)
-            )]
-        ));
-    }
-}

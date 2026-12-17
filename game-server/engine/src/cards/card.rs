@@ -4,8 +4,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 use crate::constants::{
-    DAMAGE_BONUS_PER_LEVEL, HEALTH_BONUS_PER_LEVEL, RANGE_BONUS_PER_LEVEL, RARITY_COMMON,
-    RARITY_EPIC, RARITY_LEGENDARY, RARITY_RARE, SPEED_BONUS_PER_LEVEL,
+    DAMAGE_BONUS_PER_LEVEL, EFFECT_BONUS_PER_LEVEL, HEALTH_BONUS_PER_LEVEL,
+    PROTECTION_BONUS_PER_LEVEL, RANGE_BONUS_PER_LEVEL, RARITY_COMMON, RARITY_EPIC,
+    RARITY_LEGENDARY, RARITY_RARE, SPEED_BONUS_PER_LEVEL, SPELL_LEVELS_PER_RADIUS,
 };
 
 /// stats of what a card deploys, in the protocol for the CardUpgraded event
@@ -66,21 +67,23 @@ fn boost_card_type(card_type: &CardType, level: u8) -> CardType {
             reveal,
             delay,
         } => CardType::Spell {
-            radius,
+            radius: radius.saturating_add((level - 1) / SPELL_LEVELS_PER_RADIUS),
             duration,
             reveal,
             delay,
         },
         CardType::Unit {
             health,
-            range,
+            attack_range,
+            vision_range,
             radius,
             speed,
             attack_speed,
             protection,
         } => CardType::Unit {
             health: get_boosted_u32(health, HEALTH_BONUS_PER_LEVEL, level),
-            range: get_boosted_u8(range, RANGE_BONUS_PER_LEVEL, level),
+            attack_range: get_boosted_u8(attack_range, RANGE_BONUS_PER_LEVEL, level),
+            vision_range,
             radius,
             speed: get_boosted_f32(speed, SPEED_BONUS_PER_LEVEL, level),
             attack_speed,
@@ -102,8 +105,24 @@ fn boost_card_type(card_type: &CardType, level: u8) -> CardType {
     }
 }
 
+/// boosts a multiplier (speed, attack_speed) by growing its gap to 1.0, the neutral value:
+/// 1.5 -> 1.6 (faster), 0.5 -> 0.4 (slower), 1.0 stays 1.0 (no effect), never under 0.0 (frozen)
+fn get_boosted_multiplier(value: f32, bonus_per_level: f64, level: u8) -> f32 {
+    (1.0 + (value as f64 - 1.0) * stat_multiplier(bonus_per_level, level)).max(0.0) as f32
+}
+
+/// the lasting effects of a spell (protection, speed, attack speed) get stronger with its level
+fn boost_lasting_effects(effect: &mut CardEffect, level: u8) {
+    effect.protection = (effect.protection as f64
+        * stat_multiplier(PROTECTION_BONUS_PER_LEVEL, level))
+    .round() as i32;
+    effect.speed = get_boosted_multiplier(effect.speed, EFFECT_BONUS_PER_LEVEL, level);
+    effect.attack_speed =
+        get_boosted_multiplier(effect.attack_speed, EFFECT_BONUS_PER_LEVEL, level);
+}
+
 /// `card` with the stats of `level`: health, range and unit speed from its type,
-/// damage and heal from its effects
+/// damage and heal from its effects, and for a spell its radius and lasting effects
 pub fn boost_card(card: &Card, level: u8) -> Card {
     let mut boosted = card.clone();
     boosted.card_type = boost_card_type(&card.card_type, level);
@@ -111,6 +130,10 @@ pub fn boost_card(card: &Card, level: u8) -> Card {
         get_boosted_u32(card.opps_effects.damage, DAMAGE_BONUS_PER_LEVEL, level);
     boosted.team_effects.health =
         get_boosted_u32(card.team_effects.health, HEALTH_BONUS_PER_LEVEL, level);
+    if matches!(card.card_type, CardType::Spell { .. }) {
+        boost_lasting_effects(&mut boosted.team_effects, level);
+        boost_lasting_effects(&mut boosted.opps_effects, level);
+    }
     boosted
 }
 

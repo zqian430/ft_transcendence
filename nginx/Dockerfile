@@ -27,6 +27,20 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 # compress once at build time: nginx then sends the ready-made .gz (gzip_static)
 RUN find /dist -type f \( -name '*.wasm' -o -name '*.js' -o -name '*.gltf' \) -exec gzip -9 -k {} +
 
+FROM node:26-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS web-front-builder
+
+WORKDIR /src
+
+# dependencies first: this layer stays cached until package*.json change
+COPY web-front/package.json web-front/package-lock.json ./
+RUN npm ci
+
+COPY web-front/ ./
+RUN npm run build -- --outDir /dist
+
+# compress once at build time, like the game (gzip_static)
+RUN find /dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.svg' \) -exec gzip -9 -k {} +
+
 FROM nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
 
 RUN apk update && apk add --no-cache openssl curl
@@ -38,6 +52,8 @@ COPY nginx/html/ /usr/share/nginx/html/
 RUN rm -f /etc/nginx/conf.d/default.conf
 
 COPY --from=game-front-builder /dist /usr/share/nginx/html
+
+COPY --from=web-front-builder /dist /usr/share/nginx/html/web
 
 COPY nginx/tools/generate-ssl.sh /docker-entrypoint.d/10-generate-ssl.sh
 RUN chmod +x /docker-entrypoint.d/10-generate-ssl.sh

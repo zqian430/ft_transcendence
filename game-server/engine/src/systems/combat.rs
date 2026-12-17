@@ -1,5 +1,7 @@
 //! units and buildings attacking the enemies in their range, and the death of entities
 
+use std::time::Instant;
+
 use bevy_ecs::prelude::*;
 use hexx::Hex;
 
@@ -9,13 +11,16 @@ use game_protocol::GameEvent;
 use crate::actions::cards::unit_route;
 use crate::cards::{
     AttackCooldown, AttackSpeed, Base, Buff, Buffs, CardRef, Cards, Destination, Effects, Engaged,
-    Health, MovePath, Occupancy, Owner, Position, Protection, Reach, Unit,
+    Health, LastHitBy, MovePath, Occupancy, Owner, Position, Protection, Reach, Unit,
 };
 use crate::combat::{self, Relations};
-use crate::constants::{ATTACK_REVEAL_DURATION, BASE_ATTACK_PERIOD, HIT_EFFECT_DURATION};
+use crate::constants::{
+    ATTACK_REVEAL_DURATION, BASE_ATTACK_PERIOD, BASE_DESTROYED_BOOST_COEFF,
+    BASE_DESTROYED_BOOST_DURATION, HIT_EFFECT_DURATION,
+};
 use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
 use crate::map::Map;
-use crate::player::{Names, Player, PlayerId};
+use crate::player::{ModifierType, Names, Player, PlayerId, StatModifier};
 use crate::vision::TemporaryVisions;
 
 /// what an attacker needs to know about a possible target
@@ -138,6 +143,7 @@ pub(crate) fn attack(
     )>,
     mut healths: Query<&mut Health>,
     mut buffs: Query<&mut Buffs>,
+    mut commands: Commands,
     mut visions: ResMut<TemporaryVisions>,
 ) {
     let relations = Relations::new(players.iter());
@@ -160,6 +166,7 @@ pub(crate) fn attack(
         |healths: &Query<&mut Health>, entity| healths.get(entity).is_ok_and(|health| health.0 > 0);
     // lasting effects given by the hits, applied once every attack is done
     let mut hit_effects: Vec<(Entity, Buff)> = Vec::new();
+    let mut last_hits: Vec<(Entity, PlayerId)> = Vec::new();
 
     for (entity, pos, owner, reach, effects, attack_speed, _, card, mut cooldown) in &mut attackers
     {
@@ -213,6 +220,7 @@ pub(crate) fn attack(
                     .saturating_sub(combat::damage_taken(damage, victim.protection));
                 if new_health != health.0 {
                     health.0 = new_health;
+                    last_hits.extend(owner.map(|owner| (victim.entity, owner)));
                 }
             }
             if effects.opps.is_lasting() {
@@ -233,6 +241,9 @@ pub(crate) fn attack(
         cooldown.0 = Some(clock.now + period);
     }
 
+    for (victim, player) in last_hits {
+        commands.entity(victim).insert(LastHitBy(player));
+    }
     for (victim, buff) in hit_effects {
         if let Ok(mut victim_buffs) = buffs.get_mut(victim) {
             victim_buffs.apply(buff);
@@ -242,17 +253,37 @@ pub(crate) fn attack(
 
 /// despawns the entities without health left, and tells everybody when a base is destroyed
 pub(crate) fn remove_dead(
+    clock: Res<GameClock>,
+    mut players: Query<&mut Player>,
     mut occupancy: ResMut<Occupancy>,
     mut commands: Commands,
     mut events: ResMut<PendingEvents>,
     names: Res<Names>,
-    query: Query<(Entity, &Health, &Position, Option<&Owner>, Has<Base>)>,
+    query: Query<(
+        Entity,
+        &Health,
+        &Position,
+        Option<&Owner>,
+        Has<Base>,
+        Option<&LastHitBy>,
+    )>,
 ) {
-    for (entity, health, pos, owner, is_base) in &query {
+    for (entity, health, pos, owner, is_base, last_hit) in &query {
         if health.0 > 0 {
             continue;
         }
         occupancy.despawn(&mut commands, entity, pos);
+
+        // the player who destroys an opponent base gets a carbs boost
+        if let (true, Some(LastHitBy(killer))) = (is_base, last_hit) {
+            for mut player in &mut players {
+                if player.id == *killer {
+                    player
+                        .stats
+                        .add_modifier(base_destroyed_boost(entity, clock.now));
+                }
+            }
+        }
 
         if let (true, Some(player)) = (is_base, owner.and_then(|owner| names.0.name_of(owner.0))) {
             events.0.push(OutgoingEvent {
@@ -262,5 +293,18 @@ pub(crate) fn remove_dead(
                 },
             });
         }
+    }
+}
+
+/// carbs boost given for the destruction of the base `base`
+fn base_destroyed_boost(base: Entity, now: Instant) -> StatModifier {
+    StatModifier {
+        source: ModifierType::Temporary(format!("base {}", base.to_bits())),
+        carbs_multiplier: BASE_DESTROYED_BOOST_COEFF,
+        damage_reduction: 0.0,
+        carbs_flat_bonus: 0,
+        max_carbs_bonus: 0,
+        vision_bonus: 0,
+        expires_at: Some(now + BASE_DESTROYED_BOOST_DURATION),
     }
 }

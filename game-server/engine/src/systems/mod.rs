@@ -1,6 +1,6 @@
 //! every system of the game simulation, run in this order by the Engine schedule:
 //! clock → stat modifiers → buffs → carbs → card upgrades → passive upgrades → hand → player_commands
-//! → special_events → spells → engage → attack → deaths → movement → vision → sync
+//! → special_events → spells → engage → attack → deaths → eliminated players → movement → vision → sync
 
 mod carbs;
 mod card_upgrades;
@@ -19,7 +19,7 @@ mod vision;
 pub(crate) use carbs::{CarbsBoostEnd, CarbsRegen, regen_carbs, remove_expired_modifiers};
 pub(crate) use card_upgrades::finish_card_upgrade;
 pub(crate) use clock::{Every, GameClock, advance_clock, after};
-pub(crate) use combat::{attack, engage, remove_dead};
+pub(crate) use combat::{PlayersToEliminate, attack, eliminate_players, engage, remove_dead};
 pub(crate) use hand::{HandRefresh, refresh_hand};
 pub(crate) use movement::move_units;
 pub(crate) use passives::finish_passive_upgrade;

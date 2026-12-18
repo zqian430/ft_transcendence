@@ -7,6 +7,7 @@ pub enum Error {
     PlayerAlreadyAlly(String),
     PlayerIsNotAlly(String),
     TargetIsSelf,
+    PlayerEliminated,
 
     // Elements
     ElementNotChose,
@@ -58,6 +59,9 @@ impl fmt::Display for Error {
             Error::PlayerAlreadyAlly(name) => write!(f, "player {} is already an ally", name),
             Error::PlayerIsNotAlly(name) => write!(f, "player {} is not an ally", name),
             Error::TargetIsSelf => write!(f, "you cannot target yourself"),
+            Error::PlayerEliminated => {
+                write!(f, "you are eliminated, you can only watch the game")
+            }
 
             // Elements
             Error::ElementNotChose => write!(f, "element is not chose"),

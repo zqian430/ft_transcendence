@@ -5,6 +5,8 @@
 //! - the cells around their units and buildings (UNIT_VISION_RADIUS + vision passives)
 //! - their temporary visions (reveal spells, attacks...)
 //!
+//! an eliminated player watches the game: he sees the whole map
+//!
 //! every visible cell becomes explored for good: its terrain stays known once the vision is lost
 
 use std::collections::{HashMap, HashSet};
@@ -90,9 +92,11 @@ pub(crate) fn update_vision(
         ));
     }
 
-    // Who shares his vision with whom: teammates and allies
+    // Who shares his vision with whom: teammates and allies,
+    // an eliminated player shares nothing anymore (territory, temporary visions...)
     let relations: Vec<(PlayerId, Team, Vec<PlayerId>)> = players
         .iter()
+        .filter(|(_, player)| !player.eliminated)
         .map(|(id, player)| (*id, player.team, player.alliances.clone()))
         .collect();
 
@@ -105,9 +109,17 @@ pub(crate) fn update_vision(
             .map(|(other_id, _, _)| *other_id);
 
         let mut visible: HashSet<Hex> = HashSet::new();
-        for friend in friends {
-            if let Some(cells) = seen_by.get(&friend) {
-                visible.extend(cells);
+        if player.eliminated {
+            // already sees the whole map: nothing can change anymore
+            if player.visible.len() == map.cells.len() {
+                continue;
+            }
+            visible.extend(map.cells.keys());
+        } else {
+            for friend in friends {
+                if let Some(cells) = seen_by.get(&friend) {
+                    visible.extend(cells);
+                }
             }
         }
         if visible == player.visible {

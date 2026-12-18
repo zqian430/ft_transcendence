@@ -38,6 +38,8 @@ pub struct Player {
     pub explored: HashSet<Hex>,
     /// cells the player sees right now, with what stands on them (always explored)
     pub visible: HashSet<Hex>,
+    /// true once his base is destroyed or he surrenders
+    pub eliminated: bool,
 }
 
 impl Player {

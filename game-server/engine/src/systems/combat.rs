@@ -1,5 +1,6 @@
 //! units and buildings attacking the enemies in their range, and the death of entities
 
+use std::collections::HashSet;
 use std::time::Instant;
 
 use bevy_ecs::prelude::*;
@@ -251,13 +252,20 @@ pub(crate) fn attack(
     }
 }
 
-/// despawns the entities without health left, and tells everybody when a base is destroyed
+/// players to eliminate at this tick (base destroyed, surrender...), emptied by eliminate_players
+#[derive(Resource, Debug, Default)]
+pub struct PlayersToEliminate(pub Vec<PlayerId>);
+
+/// despawns the entities without health left, and tells everybody when a base is destroyed:
+/// its owner is eliminated
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn remove_dead(
     clock: Res<GameClock>,
     mut players: Query<&mut Player>,
     mut occupancy: ResMut<Occupancy>,
     mut commands: Commands,
     mut events: ResMut<PendingEvents>,
+    mut to_eliminate: ResMut<PlayersToEliminate>,
     names: Res<Names>,
     query: Query<(
         Entity,
@@ -285,6 +293,11 @@ pub(crate) fn remove_dead(
             }
         }
 
+        // the owner of a destroyed base is eliminated by eliminate_players
+        if let (true, Some(Owner(base_owner))) = (is_base, owner) {
+            to_eliminate.0.push(*base_owner);
+        }
+
         if let (true, Some(player)) = (is_base, owner.and_then(|owner| names.0.name_of(owner.0))) {
             events.0.push(OutgoingEvent {
                 target: EventTarget::All,
@@ -292,6 +305,69 @@ pub(crate) fn remove_dead(
                     player: player.to_string(),
                 },
             });
+        }
+    }
+}
+
+/// eliminates the players of PlayersToEliminate: removes their units and buildings
+/// (the clients are told by sync_entities) and their alliances,
+/// their commands are refused from now on and they see the whole map (update_vision)
+pub(crate) fn eliminate_players(
+    mut to_eliminate: ResMut<PlayersToEliminate>,
+    mut players: Query<&mut Player>,
+    entities: Query<(Entity, &Position, &Owner)>,
+    mut occupancy: ResMut<Occupancy>,
+    mut commands: Commands,
+    names: Res<Names>,
+    mut events: ResMut<PendingEvents>,
+) {
+    if to_eliminate.0.is_empty() {
+        return;
+    }
+    let eliminated_now: HashSet<PlayerId> = to_eliminate.0.drain(..).collect();
+
+    // the eliminated players lose all their alliances and invitations
+    for mut eliminated_player in players
+        .iter_mut()
+        .filter(|player| eliminated_now.contains(&player.id))
+    {
+        eliminated_player.eliminated = true;
+        eliminated_player.alliances.clear();
+        eliminated_player.invitations.clear();
+    }
+
+    // the other players lose their alliances and invitations with the eliminated players
+    for mut other_player in players
+        .iter_mut()
+        .filter(|player| !eliminated_now.contains(&player.id))
+    {
+        let former_allies: Vec<PlayerId> = other_player
+            .alliances
+            .iter()
+            .filter(|ally| eliminated_now.contains(ally))
+            .copied()
+            .collect();
+        other_player
+            .alliances
+            .retain(|ally| !eliminated_now.contains(ally));
+        other_player
+            .invitations
+            .retain(|requester| !eliminated_now.contains(requester));
+
+        for former_ally in former_allies {
+            if let Some(name) = names.0.name_of(former_ally) {
+                events.0.push(OutgoingEvent {
+                    target: EventTarget::Player(other_player.id),
+                    event: GameEvent::AllianceBroke {
+                        from: name.to_string(),
+                    },
+                });
+            }
+        }
+    }
+    for (entity, position, owner) in &entities {
+        if eliminated_now.contains(&owner.0) {
+            occupancy.despawn(&mut commands, entity, position);
         }
     }
 }

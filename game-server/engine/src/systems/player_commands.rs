@@ -36,6 +36,12 @@ pub(crate) fn apply_commands(
             }
         };
 
+        // an eliminated player can only watch the game
+        if datas.eliminated {
+            events.0.push(error_event(player, Error::PlayerEliminated));
+            continue;
+        }
+
         if datas.element.is_none() && !matches!(msg, GameMsg::ChoseElement { .. }) {
             events.0.push(error_event(player, Error::ElementNotChose));
             continue;

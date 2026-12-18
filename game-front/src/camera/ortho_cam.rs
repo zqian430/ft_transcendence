@@ -1,4 +1,3 @@
-use bevy::asset::AssetMetaCheck;
 use bevy::camera::ScalingMode;
 use bevy::prelude::*;
 
@@ -6,7 +5,7 @@ use bevy::prelude::*;
 pub struct OrthoCam;
 
 // use this cam for the game
-pub fn ortho_setup(mut commands: Commands, asset_server: Res<AssetServer>) {
+pub fn ortho_setup(mut commands: Commands) {
     // setup angle cam, when playing
     // let target = Vec3::new(0.0, 0.75, 0.0);
     let target = Vec3::new(45.9, 0.0, 43.5);

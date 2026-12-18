@@ -1,18 +1,25 @@
 use bevy::prelude::*;
 
+use game_protocol::CellTerrain;
 use game_protocol::GameEvent;
 use game_protocol::Map;
 use game_protocol::ServerMsg;
 use hexx::{HexLayout, Vec2};
 
+use crate::map::random_assets::random_moutain;
+use crate::map::random_assets::random_tree;
+use crate::map::spawn_bases;
+use crate::map::spawn_forest;
+use crate::map::spawn_plain;
+use crate::map::spawn_moutain;
+use crate::map::spawn_mud;
+use crate::map::spawn_desert;
+use crate::map::spawn_water;
+use crate::map::spawn_water::choose_coast;
+use crate::map::spawn_water::water_neighbors;
+
 #[derive(Resource, Deref, DerefMut)]
 pub struct CurrentMap(pub Map);
-
-#[derive(Component)]
-pub struct HexInstance;
-
-#[derive(Component)]
-pub struct BuildingsInstance;
 
 // need to be change, no api call to get the map
 pub fn get_map(mut commands: Commands) {
@@ -32,24 +39,31 @@ pub fn draw_map(mut commands: Commands, map: Res<CurrentMap>, asset_server: Res<
     for (hex, cell) in &map.cells {
         let pos: Vec2 = layout.hex_to_world_pos(*hex);
 
-        commands.spawn((
-            HexInstance,
-            WorldAssetRoot(
-                asset_server.load(GltfAssetLabel::Scene(0).from_asset("KayKit_Medieval/Assets/gltf/tiles/base/hex_grass.gltf")),
-            ),
-            Transform::from_xyz(pos.x, 0.0, pos.y),
-        ));
+        if cell.terrain == CellTerrain::Plain {
+            spawn_plain::spawn_plain(&mut commands, &asset_server, pos);
+        }
+        if cell.terrain == CellTerrain::Water {
+            let neighbor = water_neighbors(*hex, &map.cells);
+            let choose_coast = choose_coast(neighbor);
+            spawn_water::spawn_water(&mut commands, &asset_server, pos, choose_coast);
+        }
+        if cell.terrain == CellTerrain::Forest {
+            let tree = random_tree(*hex);
+            spawn_forest::spawn_forest(&mut commands, &asset_server, pos, tree);
+        }
+        if cell.terrain == CellTerrain::Mountain {
+            let mountain = random_moutain(*hex);
+            spawn_moutain::spawn_mountain(&mut commands, &asset_server, pos, mountain);
+        }
+        if cell.terrain == CellTerrain::Mud {
+            spawn_mud::spawn_mud(&mut commands, &asset_server, pos);
+        }
+        if cell.terrain == CellTerrain::Desert {
+            spawn_desert::spawn_desert(&mut commands, &asset_server, pos);
+        }
     }
     for hex in &map.bases {
         let pos: Vec2 = layout.hex_to_world_pos(*hex);
-
-        commands.spawn((
-            BuildingsInstance,
-            WorldAssetRoot(
-                asset_server.load(GltfAssetLabel::Scene(0).from_asset("KayKit_Medieval/Assets/gltf/buildings/blue/building_castle_blue.gltf")),
-            ),
-            Transform::from_xyz(pos.x, 0.0, pos.y).with_scale(Vec3::splat(0.5)),
-        ));
+        spawn_bases::spawn_building(&mut commands, &asset_server, pos);
     }
 }
-

@@ -3,6 +3,7 @@ use bevy::prelude::*;
 
 mod camera;
 mod game_state;
+mod map;
 mod parse_map;
 mod remove_loading;
 mod state;

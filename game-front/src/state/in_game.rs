@@ -1,8 +1,8 @@
 use crate::camera::ortho_cam::OrthoCam;
 use crate::game_state::AppState;
-use bevy::prelude::*;
 use bevy::input::mouse::MouseMotion;
 use bevy::input::mouse::{MouseScrollPixelsPerLine, MouseScrollUnit, MouseWheel};
+use bevy::prelude::*;
 
 pub fn keyboard_input_in_game(
     input: Res<ButtonInput<KeyCode>>,
@@ -73,9 +73,8 @@ pub fn mouse_move_input_game(
 }
 
 pub fn zoom_scroll(
-        mut evr_scroll: MessageReader<MouseWheel>,
-        pixel_per_line: Res<MouseScrollPixelsPerLine>,
-        mut projection: Query<&mut Projection, With<OrthoCam>>,
+    mut evr_scroll: MessageReader<MouseWheel>,
+    mut projection: Query<&mut Projection, With<OrthoCam>>,
 ) {
     let Ok(mut projection) = projection.single_mut() else {
         return;

@@ -4,6 +4,7 @@ use bevy::prelude::*;
 mod camera;
 mod game_state;
 mod parse_map;
+mod remove_loading;
 mod state;
 mod ui;
 
@@ -11,7 +12,6 @@ use crate::parse_map::draw_map;
 use crate::ui::intro_screen::despawn_intro_ui;
 use game_state::AppState;
 
-use state::intro::AirUnit;
 use state::intro::keyboard_input;
 
 use state::connection::keyboard_input_connection;
@@ -40,6 +40,7 @@ use camera::persp_cam::perspective_setup;
 use camera::ortho_cam::ortho_setup;
 
 use parse_map::get_map;
+use remove_loading::remove_loading_screen;
 
 fn main() {
     App::new()
@@ -59,7 +60,7 @@ fn main() {
                 }),
         )
         .init_state::<AppState>()
-        .add_systems(Startup, perspective_setup)
+        .add_systems(Startup, (perspective_setup, remove_loading_screen))
         // intro
         .add_systems(OnEnter(AppState::Intro), (intro_ui, spawn_rect_transition))
         .add_systems(OnExit(AppState::Intro), despawn_intro_ui)

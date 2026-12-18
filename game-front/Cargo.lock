@@ -2807,6 +2807,7 @@ dependencies = [
  "hexx",
  "serde",
  "serde_json",
+ "web-sys",
 ]
 
 [[package]]

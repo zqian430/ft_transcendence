@@ -1,5 +1,8 @@
 use bevy::prelude::*;
 
+#[derive(Component)]
+pub struct ConnectionUi;
+
 pub fn connection_ui(mut commands: Commands) {
     commands.spawn((
         Text::new("Create an account"),
@@ -11,5 +14,12 @@ pub fn connection_ui(mut commands: Commands) {
             left: Val::Percent(5.0),
             ..default()
         },
+        ConnectionUi,
     ));
+}
+
+pub fn despawn_connection_ui(mut commands: Commands, query: Query<Entity, With<ConnectionUi>>) {
+    for entity in &query {
+        commands.entity(entity).despawn();
+    }
 }

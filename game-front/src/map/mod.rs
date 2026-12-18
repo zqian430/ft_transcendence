@@ -1,6 +1,7 @@
 pub mod buildings;
 pub mod hex;
 pub mod moutain;
+pub mod plain_decoration;
 pub mod random_assets;
 pub mod spawn_bases;
 pub mod spawn_forest;

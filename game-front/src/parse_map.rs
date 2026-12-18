@@ -7,7 +7,10 @@ use game_protocol::ServerMsg;
 use hexx::{HexLayout, Vec2};
 
 use crate::map::random_assets::random_moutain;
+use crate::map::random_assets::random_rock;
+use crate::map::random_assets::random_single_tree;
 use crate::map::random_assets::random_tree;
+use crate::map::random_assets::hash_hex;
 use crate::map::spawn_bases;
 use crate::map::spawn_forest;
 use crate::map::spawn_plain;
@@ -34,13 +37,23 @@ pub fn get_map(mut commands: Commands) {
 }
 
 pub fn draw_map(mut commands: Commands, map: Res<CurrentMap>, asset_server: Res<AssetServer>) {
-    // map.cells, map.bases, map.width, etc.
     let layout = HexLayout::pointy();
+
     for (hex, cell) in &map.cells {
         let pos: Vec2 = layout.hex_to_world_pos(*hex);
 
         if cell.terrain == CellTerrain::Plain {
+            let random_number = hash_hex(*hex, 0);
+
             spawn_plain::spawn_plain(&mut commands, &asset_server, pos);
+            if random_number < 0.15 {
+                let rock = random_rock(*hex);
+                spawn_plain::spawn_rock_decoration(&mut commands, &asset_server, pos, rock);
+            }
+            if random_number > 0.50 && random_number < 0.65 {
+                let s_tree = random_single_tree(*hex);
+                spawn_plain::spawn_tree_decoration(&mut commands, &asset_server, pos, s_tree);
+            }
         }
         if cell.terrain == CellTerrain::Water {
             let neighbor = water_neighbors(*hex, &map.cells);

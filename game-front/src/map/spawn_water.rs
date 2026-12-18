@@ -7,6 +7,7 @@ use hexx::{EdgeDirection, Hex};
 #[derive(Component)]
 pub struct PlainInstance;
 
+
 pub struct CoastChoice {
     pub tile: HexagonCoast,
     pub rotation_steps: u32, // 0..5, * 60°

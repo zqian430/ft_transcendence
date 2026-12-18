@@ -33,6 +33,7 @@ use ui::lobby_screen::lobby_ui;
 
 use ui::in_game_screen::despawn_in_game_ui;
 use ui::in_game_screen::in_game_ui;
+use ui::in_game_screen::draw_card;
 
 use camera::persp_cam::despawn_cam;
 use camera::persp_cam::despawn_cam_background;
@@ -87,7 +88,7 @@ fn main() {
         // in_game
         .add_systems(
             OnEnter(AppState::InGame),
-            (ortho_setup, in_game_ui, get_map, draw_map).chain(),
+            (ortho_setup, in_game_ui, get_map, draw_map, draw_card).chain(),
         )
         .add_systems(OnExit(AppState::InGame), despawn_in_game_ui)
         .add_systems(

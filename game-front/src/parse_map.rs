@@ -24,16 +24,26 @@ use crate::map::spawn_water::water_neighbors;
 #[derive(Resource, Deref, DerefMut)]
 pub struct CurrentMap(pub Map);
 
+#[derive(Resource)]
+pub struct CurrentHand {
+    pub cards: Vec<String>,
+    pub costs: Vec<u32>,
+}
+
 // need to be change, no api call to get the map
 pub fn get_map(mut commands: Commands) {
-    let map = include_str!("snapshot_map.json");
+    let msg: ServerMsg = serde_json::from_str(include_str!("snapshot_map.json"))
+        .expect("snapshot json");
 
-    let msg: ServerMsg = serde_json::from_str(&map).expect("Getting game map from str");
-    let map = match msg {
-        ServerMsg::Game(GameEvent::Snapshot { map: Some(map), .. }) => map,
-        _ => panic!("Snapshot without map"),
+    let ServerMsg::Game(GameEvent::Snapshot { map, hand, hand_costs, .. }) = msg else {
+        panic!("Expected snapshot");
     };
-    commands.insert_resource(CurrentMap(map));
+
+    commands.insert_resource(CurrentMap(map.expect("snapshot without map")));
+    commands.insert_resource(CurrentHand {
+        cards: hand,
+        costs: hand_costs,
+    });
 }
 
 pub fn draw_map(mut commands: Commands, map: Res<CurrentMap>, asset_server: Res<AssetServer>) {

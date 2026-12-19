@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use fastnoise_lite::*;
-use hexx::{Hex, Vec2, hex};
+use hexx::{Hex, Vec2, hex, algorithms::a_star};
 use rand::seq::{IndexedRandom, IteratorRandom, SliceRandom};
 
 use super::Map;
@@ -130,6 +130,23 @@ fn search_teams(
     }
 }
 
+fn check_base_connected(bases: &Vec<Hex>) -> bool {
+    let start = bases[0];
+
+    // Check all bases can go to each other base
+    for (index, base) in bases.iter().enumerate() {
+        if index == 0 {
+            continue;
+        }
+
+        if a_star(start, *base, |_, _| Some(1)).is_none() {
+            return false;
+        }
+    }
+
+    true
+}
+
 impl Map {
     /// generates terrains until every player can get a base
     pub fn new(nb_players: u8, team_size: u8) -> Result<Self, String> {
@@ -147,6 +164,10 @@ impl Map {
                 if EASY_MODE {
                     assign_teams(&mut bases, team_size);
                 }
+                if !check_base_connected(&bases) {
+                    continue;
+                }
+
                 map.bases = bases;
 
                 let resources = map.place_resources(nb_players, team_size);

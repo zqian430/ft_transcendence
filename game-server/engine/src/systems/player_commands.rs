@@ -64,36 +64,12 @@ pub(crate) fn apply_commands(
                     )])
                 }
             }
-            (
-                GameMsg::PlayCard {
-                    card,
-                    x,
-                    y,
-                    target_x,
-                    target_y,
-                },
-                _,
-            ) => actions::play_card(
-                player,
-                &mut datas,
-                card,
-                Vec2::new(x, y),
-                Vec2::new(target_x, target_y),
-                &mut ctx,
-            ),
-            (
-                GameMsg::UpdateCardTarget {
-                    id,
-                    new_target_x,
-                    new_target_y,
-                },
-                _,
-            ) => actions::update_card_target(
-                player,
-                id,
-                Vec2::new(new_target_x, new_target_y),
-                &mut ctx,
-            ),
+            (GameMsg::PlayCard { card, x, y, target }, _) => {
+                actions::play_card(player, &mut datas, card, Vec2::new(x, y), target, &mut ctx)
+            }
+            (GameMsg::UpdateCardTarget { id, target }, _) => {
+                actions::update_card_target(player, &datas, id, target, &mut ctx)
+            }
             (GameMsg::UnlockCardUpgrade {}, _) => actions::unlock_card_upgrade(player, &mut datas),
             (GameMsg::UpgradeCard { card }, _) => {
                 actions::upgrade_card(player, &mut datas, card, ctx.clock.now)

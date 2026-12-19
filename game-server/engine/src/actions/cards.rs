@@ -1,13 +1,13 @@
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::time::Duration;
 
-use bevy_ecs::prelude::Entity;
-use game_protocol::{Cell, CellTerrain, EntityId, GameEvent};
+use bevy_ecs::prelude::{Entity, Has, Query};
+use game_protocol::{Cell, CellTerrain, EntityId, GameEvent, Target};
 use hexx::{Hex, Vec2};
 
 use super::utils::get_player_name;
 use super::{ActionContext, Responses};
-use crate::cards::{Card, CardType, Destination, Engaged, MovePath, Position};
+use crate::cards::{Card, CardType, Engaged, Fleeing, Focus, MovePath, Owner, Position, Unit};
 use crate::errors::Error;
 use crate::exchange::EventTarget;
 use crate::map::{Map, move_cost};
@@ -15,13 +15,13 @@ use crate::player::{Player, PlayerId};
 use crate::systems::SpellCast;
 
 /// play `card` from the player's hand at the world position `pos`,
-/// a unit then walks to the world position `target`
+/// a unit then goes to its `target`: a world position, or an enemy to hunt
 pub fn play_card(
     player: PlayerId,
     datas: &mut Player,
     card: String,
     pos: Vec2,
-    target: Vec2,
+    target: Target,
     ctx: &mut ActionContext,
 ) -> Result<Responses, Error> {
     let cards = &ctx.cards.0;
@@ -56,9 +56,13 @@ pub fn play_card(
 
     check_placement(player, &card_datas, position, pos, ctx)?;
 
-    // Route of a unit, checked before anything is spent
-    let route = match card_datas.card_type {
-        CardType::Unit { .. } => Some(unit_route(map, position, target)?),
+    // Focus and route of a unit, checked before anything is spent
+    let focus = match card_datas.card_type {
+        CardType::Unit { .. } => Some(focus_of(&datas.visible, &ctx.deployed, target)?),
+        _ => None,
+    };
+    let route = match focus {
+        Some(Focus::Cell(cell)) => Some(unit_route(map, position, cell)?),
         _ => None,
     };
 
@@ -114,10 +118,11 @@ pub fn play_card(
                 &card_datas,
                 position,
             );
-            if let (Some(entity), Some(route)) = (entity, route) {
-                ctx.commands
-                    .entity(entity)
-                    .insert((route, Destination(target)));
+            if let (Some(entity), Some(focus)) = (entity, focus) {
+                ctx.commands.entity(entity).insert(focus);
+                if let Some(route) = route {
+                    ctx.commands.entity(entity).insert(route);
+                }
             }
         }
     }
@@ -144,12 +149,13 @@ pub fn play_card(
     Ok(responses)
 }
 
-/// sends the deployed unit `id` of `player` to the world position `new_target`:
-/// it leaves its current path and walks there from where it is
+/// gives the unit `id` of `player` a new `target`: it leaves the fight and walks there,
+/// or hunts the enemy (it must be seen by the player)
 pub fn update_card_target(
     player: PlayerId,
+    datas: &Player,
     id: EntityId,
-    new_target: Vec2,
+    target: Target,
     ctx: &mut ActionContext,
 ) -> Result<Responses, Error> {
     // Check the entity exists (not dead) and belongs to the player
@@ -165,15 +171,45 @@ pub fn update_card_target(
         return Err(Error::NotAUnit(id));
     }
 
-    // New route from its current position, replaces the previous one;
-    // a fight in progress is reconsidered by the engage system at the next tick
-    let route = unit_route(&ctx.map, *position, new_target)?;
-    ctx.commands
-        .entity(entity)
-        .insert((route, Destination(new_target)))
-        .remove::<Engaged>();
-
+    let focus = focus_of(&datas.visible, &ctx.deployed, target)?;
+    match focus {
+        // new route from its current position, the unit obeys without noticing the enemies
+        Focus::Cell(cell) => {
+            let route = unit_route(&ctx.map, *position, cell)?;
+            ctx.commands
+                .entity(entity)
+                .insert((route, focus, Fleeing))
+                .remove::<Engaged>();
+        }
+        // the engage system leads it to the enemy at the next tick
+        Focus::Entity(_) => {
+            ctx.commands
+                .entity(entity)
+                .insert(focus)
+                .remove::<(Engaged, Fleeing, MovePath)>();
+        }
+    }
     Ok(vec![])
+}
+
+/// what a unit is sent to do, an enemy being a deployed entity on a cell `visible` by the player
+/// (an ally is dropped by the engage system)
+fn focus_of(
+    visible: &HashSet<Hex>,
+    deployed: &Query<(Option<&Owner>, &Position, Has<Unit>)>,
+    target: Target,
+) -> Result<Focus, Error> {
+    match target {
+        Target::Cell { x, y } => Ok(Focus::Cell(Vec2::new(x, y))),
+        Target::Entity { id } => {
+            let entity = Entity::try_from_bits(id).ok_or(Error::UnknownEntity(id))?;
+            let (_, position, _) = deployed.get(entity).map_err(|_| Error::UnknownEntity(id))?;
+            if !visible.contains(&position.hex()) {
+                return Err(Error::UnknownEntity(id));
+            }
+            Ok(Focus::Entity(entity))
+        }
+    }
 }
 
 /// where a card can be played (never on Water):

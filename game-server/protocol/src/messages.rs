@@ -42,6 +42,12 @@ pub enum Target {
     Entity { id: EntityId },
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
+pub struct UpdateCardTarget {
+    pub id: EntityId,
+    pub target: Target,
+}
+
 // Game
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "type", content = "payload", deny_unknown_fields)]
@@ -58,9 +64,8 @@ pub enum GameMsg {
         target: Target,
     },
     /// gives a new target to one of the player's units (`id` from EntitiesAppeared)
-    UpdateCardTarget {
-        id: EntityId,
-        target: Target,
+    UpdateCardsTargets {
+        updates: Vec<UpdateCardTarget>,
     },
 
     UnlockCardUpgrade {},

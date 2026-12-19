@@ -11,8 +11,8 @@ use game_protocol::GameEvent;
 
 use crate::actions::cards::unit_route;
 use crate::cards::{
-    AttackCooldown, AttackSpeed, Base, Buff, Buffs, CardRef, Cards, Destination, Effects, Engaged,
-    Health, LastHitBy, MovePath, Occupancy, Owner, Position, Protection, Reach, Unit,
+    AttackCooldown, AttackSpeed, Base, Buff, Buffs, CardRef, Cards, Effects, Engaged, Fleeing,
+    Focus, Health, LastHitBy, MovePath, Occupancy, Owner, Position, Protection, Reach, Unit,
 };
 use crate::combat::{self, Relations};
 use crate::constants::{
@@ -32,7 +32,9 @@ struct Target {
     protection: i32,
 }
 
-/// notices the closest living enemy within `vision_range` cells (`Unit`):
+/// a unit notices the closest living enemy within `vision_range` cells (`Unit`),
+/// or hunts its Focus::Entity, wherever it is, as long as the player sees it;
+/// a Fleeing unit notices nothing until it arrives
 pub(crate) fn engage(
     map: Res<Map>,
     players: Query<&Player>,
@@ -44,10 +46,11 @@ pub(crate) fn engage(
             Option<&Owner>,
             &Reach,
             &Effects,
-            Option<&Destination>,
+            Option<&Focus>,
             Option<&Engaged>,
             Has<MovePath>,
             &Unit,
+            Has<Fleeing>,
         ),
         With<Unit>,
     >,
@@ -55,28 +58,53 @@ pub(crate) fn engage(
 ) {
     let relations = Relations::new(players.iter());
 
-    for (entity, pos, owner, reach, effects, destination, engaged, has_path, unit) in &units {
+    for (entity, pos, owner, reach, effects, focus, engaged, has_path, unit, fleeing) in &units {
+        if fleeing {
+            if !has_path {
+                commands.entity(entity).remove::<Fleeing>();
+            }
+            continue;
+        }
         if effects.opps.damage == 0 {
             continue;
         }
         let owner = owner.map(|owner| owner.0);
-        let detection = unit.vision_range;
+        let seen = |hex| {
+            players
+                .iter()
+                .find(|player| Some(player.id) == owner)
+                .is_some_and(|player| player.visible.contains(&hex))
+        };
+        let is_enemy = |other: Option<&Owner>, health: &Health| {
+            health.0 > 0 && relations.are_enemies(owner, other.map(|o| o.0))
+        };
+        let distance_to = |target_pos: &Position| target_pos.hex().unsigned_distance_to(pos.hex());
 
-        // Closest living enemy it can notice
-        let enemy = targets
-            .iter()
-            .filter(|(_, _, other, health)| {
-                health.0 > 0 && relations.are_enemies(owner, other.map(|o| o.0))
-            })
-            .map(|(target, target_pos, _, _)| {
-                (
-                    target_pos.hex().unsigned_distance_to(pos.hex()),
-                    target,
-                    target_pos,
-                )
-            })
-            .filter(|(distance, _, _)| *distance <= detection)
-            .min_by_key(|(distance, target, _)| (*distance, *target));
+        let enemy = match focus {
+            // the hunted enemy, wherever it is; the hunt ends when it is dead, allied or not seen
+            Some(Focus::Entity(hunted)) => {
+                let hunted = targets
+                    .get(*hunted)
+                    .ok()
+                    .filter(|(_, target_pos, other, health)| {
+                        is_enemy(*other, health) && seen(target_pos.hex())
+                    });
+                let Some((target, target_pos, _, _)) = hunted else {
+                    commands
+                        .entity(entity)
+                        .remove::<(Focus, Engaged, MovePath)>();
+                    continue;
+                };
+                Some((distance_to(target_pos), target, target_pos))
+            }
+            // closest living enemy it can notice
+            _ => targets
+                .iter()
+                .filter(|(_, _, other, health)| is_enemy(*other, health))
+                .map(|(target, target_pos, _, _)| (distance_to(target_pos), target, target_pos))
+                .filter(|(distance, _, _)| *distance <= unit.vision_range)
+                .min_by_key(|(distance, target, _)| (*distance, *target)),
+        };
 
         match enemy {
             // In range: stop and fight
@@ -113,9 +141,12 @@ pub(crate) fn engage(
                 }
                 let mut unit = commands.entity(entity);
                 unit.remove::<Engaged>();
-                let route = destination
-                    .filter(|destination| destination.0.distance(pos.world()) > 0.01)
-                    .and_then(|destination| unit_route(&map, *pos, destination.0).ok());
+                let route = match focus {
+                    Some(Focus::Cell(cell)) if cell.distance(pos.world()) > 0.01 => {
+                        unit_route(&map, *pos, *cell).ok()
+                    }
+                    _ => None,
+                };
                 match route {
                     Some(route) => unit.insert(route),
                     None => unit.remove::<MovePath>(),
@@ -141,6 +172,7 @@ pub(crate) fn attack(
         &Protection,
         &CardRef,
         &mut AttackCooldown,
+        Option<&Focus>,
     )>,
     mut healths: Query<&mut Health>,
     mut buffs: Query<&mut Buffs>,
@@ -150,7 +182,7 @@ pub(crate) fn attack(
     let relations = Relations::new(players.iter());
     let targets: Vec<Target> = attackers
         .iter()
-        .map(|(entity, pos, owner, _, _, _, base_protection, _, _)| {
+        .map(|(entity, pos, owner, _, _, _, base_protection, _, _, _)| {
             let owner = owner.map(|owner| owner.0);
             let protection = buffs.get(entity).map_or(base_protection.0, |buffs| {
                 combat::protection(base_protection, &buffs, relations.bonus(owner))
@@ -169,7 +201,8 @@ pub(crate) fn attack(
     let mut hit_effects: Vec<(Entity, Buff)> = Vec::new();
     let mut last_hits: Vec<(Entity, PlayerId)> = Vec::new();
 
-    for (entity, pos, owner, reach, effects, attack_speed, _, card, mut cooldown) in &mut attackers
+    for (entity, pos, owner, reach, effects, attack_speed, _, card, mut cooldown, focus) in
+        &mut attackers
     {
         if effects.opps.damage == 0 || cooldown.0.is_some_and(|ready_at| clock.now < ready_at) {
             continue;
@@ -179,12 +212,17 @@ pub(crate) fn attack(
         }
         let owner = owner.map(|owner| owner.0);
 
-        // Closest living enemy in range
+        // the enemy it hunts, or the closest living enemy in range
+        let hunted = match focus {
+            Some(Focus::Entity(hunted)) => Some(*hunted),
+            _ => None,
+        };
         let Some(target) = targets
             .iter()
             .filter(|target| {
                 relations.are_enemies(owner, target.owner) && is_alive(&healths, target.entity)
             })
+            .filter(|target| hunted.is_none_or(|hunted| target.entity == hunted))
             .map(|target| (target.hex.unsigned_distance_to(pos.hex()), target))
             .filter(|(distance, _)| *distance <= reach.range as u32)
             .min_by_key(|(distance, target)| (*distance, target.entity))

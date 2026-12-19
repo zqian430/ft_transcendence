@@ -5,6 +5,6 @@ pub mod deployed;
 pub use card::{Card, CardDatabase, CardType, Cards};
 pub use deck::Deck;
 pub use deployed::{
-    AttackCooldown, AttackSpeed, Base, Buff, Buffs, CardRef, Destination, Effects, Engaged, Health,
-    LastHitBy, MaxHealth, MovePath, Occupancy, Owner, Position, Protection, Reach, Unit,
+    AttackCooldown, AttackSpeed, Base, Buff, Buffs, CardRef, Effects, Engaged, Fleeing, Focus,
+    Health, LastHitBy, MaxHealth, MovePath, Occupancy, Owner, Position, Protection, Reach, Unit,
 };

@@ -150,9 +150,17 @@ pub struct MovePath {
     pub goal: Vec2,
 }
 
-/// where the player sent a unit (PlayCard target, UpdateCardTarget): it goes back there after a fight
+/// what the player sent a unit to do (PlayCard target, UpdateCardTarget):
+/// walk to a position, going back there after a fight, or hunt an enemy, ignoring the others
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
-pub struct Destination(pub Vec2);
+pub enum Focus {
+    Cell(Vec2),
+    Entity(Entity),
+}
+
+/// a unit that obeys a new order: it walks to its position without noticing the enemies
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Fleeing;
 
 /// a unit busy with an enemy: walking to it until it is in range, or fighting it.
 /// `target_hex`: cell of the enemy when the path to it was computed (a new path is needed if it moves)

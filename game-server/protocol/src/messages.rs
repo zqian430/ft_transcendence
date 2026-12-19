@@ -34,6 +34,20 @@ pub enum MatchmakingMsg {
     LeaveQueue {},
 }
 
+/// what a player sends a unit to do: walk to a world position, or hunt an enemy unit or building
+#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
+#[serde(tag = "type", content = "payload", deny_unknown_fields)]
+pub enum Target {
+    Cell { x: f32, y: f32 },
+    Entity { id: EntityId },
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
+pub struct UpdateCardTarget {
+    pub id: EntityId,
+    pub target: Target,
+}
+
 // Game
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "type", content = "payload", deny_unknown_fields)]
@@ -47,14 +61,11 @@ pub enum GameMsg {
         card: String,
         x: f32,
         y: f32,
-        target_x: f32,
-        target_y: f32,
+        target: Target,
     },
-    /// sends one of the player's units (`id` from EntitiesAppeared) to a new world position
-    UpdateCardTarget {
-        id: EntityId,
-        new_target_x: f32,
-        new_target_y: f32,
+    /// gives a new target to one of the player's units (`id` from EntitiesAppeared)
+    UpdateCardsTargets {
+        updates: Vec<UpdateCardTarget>,
     },
 
     UnlockCardUpgrade {},

@@ -11,6 +11,8 @@ use crate::exchange::{
 };
 use crate::player::{Player, PlayerId, PlayerNames, Players};
 
+type Responses = Vec<(EventTarget, GameEvent)>;
+
 /// executes every command received since the previous tick
 pub(crate) fn apply_commands(
     mut pending: ResMut<PendingCommands>,
@@ -50,7 +52,7 @@ pub(crate) fn apply_commands(
         let chose_element = matches!(msg, GameMsg::ChoseElement { .. });
 
         // Execute player command and get response
-        let result = match (msg, other) {
+        let result: Result<Responses, Error> = match (msg, other) {
             (GameMsg::Surrender {}, _) => Ok(vec![]),
             (GameMsg::ChoseElement { element }, _) => {
                 // Check Element is not already chosen
@@ -64,36 +66,19 @@ pub(crate) fn apply_commands(
                     )])
                 }
             }
-            (
-                GameMsg::PlayCard {
-                    card,
-                    x,
-                    y,
-                    target_x,
-                    target_y,
-                },
-                _,
-            ) => actions::play_card(
-                player,
-                &mut datas,
-                card,
-                Vec2::new(x, y),
-                Vec2::new(target_x, target_y),
-                &mut ctx,
-            ),
-            (
-                GameMsg::UpdateCardTarget {
-                    id,
-                    new_target_x,
-                    new_target_y,
-                },
-                _,
-            ) => actions::update_card_target(
-                player,
-                id,
-                Vec2::new(new_target_x, new_target_y),
-                &mut ctx,
-            ),
+            (GameMsg::PlayCard { card, x, y, target }, _) => {
+                actions::play_card(player, &mut datas, card, Vec2::new(x, y), target, &mut ctx)
+            }
+            (GameMsg::UpdateCardsTargets { updates }, _) => {
+                for update in updates {
+                    if let Err(err) =
+                        actions::update_card_target(player, &datas, update.id, update.target, &mut ctx)
+                    {
+                        events.0.push(error_event(player, err));
+                    }
+                }
+                Ok(vec![])
+            }
             (GameMsg::UnlockCardUpgrade {}, _) => actions::unlock_card_upgrade(player, &mut datas),
             (GameMsg::UpgradeCard { card }, _) => {
                 actions::upgrade_card(player, &mut datas, card, ctx.clock.now)

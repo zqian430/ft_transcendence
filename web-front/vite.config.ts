@@ -1,6 +1,13 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+// dev server only: send API calls to nginx (the Docker stack must be running)
+const nginx = {
+  target: 'https://localhost:8443',
+  // accept our self-signed certificate
+  secure: false,
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
   plugins: [react()],
@@ -9,12 +16,9 @@ export default defineConfig(({ command }) => ({
   base: command === 'build' ? '/web/' : '/',
   server: {
     proxy: {
-      // dev server only: send API calls to nginx (the Docker stack must be running)
-      '/api': {
-        target: 'https://localhost:8443',
-        // accept our self-signed certificate
-        secure: false,
-      },
+      '/api': nginx,
+      // not '/status' alone: that URL is the React page
+      '/status/': nginx,
     },
   },
 }))

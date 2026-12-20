@@ -27,15 +27,15 @@ server {
         try_files $uri $uri/ =404;
     }
 
-    # Web pages (React, built into /web/): the browser keeps the /stats URL,
+    # Web pages (React, built into /web/): the browser keeps the page URL,
     # nginx sends the single index.html and React picks the page to show
-    location = /stats {
+    location ~ ^/(stats|status)$ {
         root /usr/share/nginx/html;
         try_files /web/index.html =404;
     }
 
-    location = /stats/ {
-        return 301 /stats;
+    location ~ ^/(stats|status)/$ {
+        return 301 /$1;
     }
 
     # no icon yet: empty answer, so the browser console stays clean

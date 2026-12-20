@@ -1,4 +1,4 @@
-FROM rust:1-alpine AS game-front-builder
+FROM rust:1-alpine@sha256:8d0e82abfdf9a38071e07cabc5afba4ddbe077631a80e4e742a760c38beadc33 AS game-front-builder
 
 # trunk: prebuilt binary from the official GitHub release (no compile, pinned + verified)
 ARG TRUNK_VERSION=0.22.2
@@ -15,6 +15,9 @@ RUN wget -q -O /tmp/trunk.tar.gz \
  && trunk --version
 
 WORKDIR /src
+
+# game-front depends on ../game-server/protocol, which is /game-server/protocol from /src
+COPY game-server/protocol/ /game-server/protocol/
 
 COPY game-front/ ./
 

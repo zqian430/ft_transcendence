@@ -8,11 +8,11 @@ import { useSession } from './useSession.ts'
 
 // each URL used in production must also be declared in nginx.conf.template
 function App() {
-  const session = useSession()
+  const { session, refreshSession } = useSession()
 
   return (
     <BrowserRouter>
-      <Header session={session} />
+      <Header session={session} onSessionChange={refreshSession} />
       <Routes>
         <Route path="/stats" element={<Stats />} />
         <Route path="/status" element={<Status />} />

@@ -1,0 +1,39 @@
+import { useState } from 'react'
+import GoogleButton from './GoogleButton.tsx'
+import LoginForm from './LoginForm.tsx'
+import Modal from './Modal.tsx'
+import RegisterForm from './RegisterForm.tsx'
+
+type AuthModalProps = {
+  open: boolean
+  onClose: () => void
+  // the player is now logged in: the cookie is set
+  onLoggedIn: () => void
+}
+
+// the login popup: one window, the login form or the register form inside
+function AuthModal({ open, onClose, onLoggedIn }: AuthModalProps) {
+  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const login = mode === 'login'
+
+  return (
+    <Modal open={open} onClose={onClose} title={login ? 'Log in' : 'Create an account'}>
+      {login ? <LoginForm onLoggedIn={onLoggedIn} /> : <RegisterForm onLoggedIn={onLoggedIn} />}
+      {/* Google creates the account if needed: same button in both modes */}
+      <p className="my-4 text-center text-sm text-slate-500">or</p>
+      <GoogleButton />
+      <p className="mt-4 text-center text-sm">
+        {login ? 'No account yet? ' : 'Already have an account? '}
+        <button
+          type="button"
+          onClick={() => setMode(login ? 'register' : 'login')}
+          className="font-medium underline"
+        >
+          {login ? 'Create one' : 'Log in'}
+        </button>
+      </p>
+    </Modal>
+  )
+}
+
+export default AuthModal

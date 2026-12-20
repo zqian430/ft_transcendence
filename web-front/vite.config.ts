@@ -16,8 +16,8 @@ export default defineConfig(({ command }) => ({
   base: command === 'build' ? '/web/' : '/',
   server: {
     proxy: {
-      '/api': nginx,
-      // not '/status' alone: that URL is the React page
+      // the final / matters: /api-tests and /status are React pages
+      '/api/': nginx,
       '/status/': nginx,
     },
   },

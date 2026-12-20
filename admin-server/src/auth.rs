@@ -177,14 +177,15 @@ pub async fn login(
     }
 }
 
-/// GET /api/auth/me: who is logged in with this cookie?
+/// GET /api/auth/me: who is logged in with this cookie? null if nobody:
+/// not an error, because browsers print every 401 in the console
 pub async fn me(
     State(pool): State<PgPool>,
     jar: CookieJar,
-) -> Result<Json<UserResponse>, ApiError> {
+) -> Result<Json<Option<UserResponse>>, ApiError> {
     match session::current_user(&pool, &jar).await {
-        Ok(Some((id, username))) => Ok(Json(UserResponse { id, username })),
-        Ok(None) => Err(error(StatusCode::UNAUTHORIZED, "not logged in")),
+        Ok(Some((id, username))) => Ok(Json(Some(UserResponse { id, username }))),
+        Ok(None) => Ok(Json(None)),
         Err(e) => {
             tracing::error!(error = %e, "session lookup failed");
             Err(error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))

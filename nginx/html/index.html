@@ -100,11 +100,11 @@
                 { title: "11. /me logged in (run 7 first)", expect: "200 {id, username}",
                   ok: (s) => s[0] === 200,
                   fn: () => fetch("/api/auth/me") },
-                { title: "12. /me without cookie", expect: "401 not logged in",
-                  ok: (s) => s[0] === 401,
+                { title: "12. /me without cookie", expect: "200 null",
+                  ok: (s) => s[0] === 200,
                   fn: () => fetch("/api/auth/me", { credentials: "omit" }) },
-                { title: "13. logout, then /me", expect: "204, then 401 not logged in",
-                  ok: (s) => s[0] === 204 && s[1] === 401,
+                { title: "13. logout, then /me", expect: "204, then 200 null",
+                  ok: (s) => s[0] === 204 && s[1] === 200,
                   fn: async () => [
                       await fetch("/api/auth/logout", { method: "POST" }),
                       await fetch("/api/auth/me"),
@@ -126,7 +126,7 @@
                   ok: (s) => s.includes(429),
                   fn: () => Promise.all(Array.from({ length: 10 }, () =>
                       postJson("/api/auth/login", { email: "nobody@example.com", password: "wrong-password" }))) },
-                { title: "18. /me while rate limited", expect: "/me is not limited: 200 or 401, never 429",
+                { title: "18. /me while rate limited", expect: "/me is not limited: 200, never 429",
                   ok: (s) => s.at(-1) !== 429,
                   fn: async () => [
                       ...await Promise.all(Array.from({ length: 10 }, () =>

@@ -1,10 +1,16 @@
+import { BrowserRouter, Route, Routes } from 'react-router'
+import NotFound from './pages/NotFound.tsx'
+import Stats from './pages/Stats.tsx'
+
+// each URL used here must also be declared in nginx.conf.template
 function App() {
   return (
-    <main>
-      <h1>Stats</h1>
-      <p>Game statistics will be shown here.</p>
-      <a href="/">Back to the game</a>
-    </main>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/stats" element={<Stats />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </BrowserRouter>
   )
 }
 

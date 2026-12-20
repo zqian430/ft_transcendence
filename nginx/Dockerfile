@@ -16,6 +16,9 @@ RUN wget -q -O /tmp/trunk.tar.gz \
 
 WORKDIR /src
 
+# game-front depends on ../game-server/protocol, which is /game-server/protocol from /src
+COPY game-server/protocol/ /game-server/protocol/
+
 COPY game-front/ ./
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry \

@@ -1,0 +1,33 @@
+import { useEffect, useState } from 'react'
+
+// what GET /api/auth/me returns when the player is logged in (null if not)
+type User = { id: number; username: string }
+
+export type Session =
+  | { status: 'loading' }
+  | { status: 'loggedIn'; user: User }
+  | { status: 'loggedOut' }
+  | { status: 'error' }
+
+async function fetchSession(): Promise<Session> {
+  try {
+    const response = await fetch('/api/auth/me')
+    if (!response.ok) return { status: 'error' }
+    const user: User | null = await response.json()
+    return user ? { status: 'loggedIn', user } : { status: 'loggedOut' }
+  } catch {
+    // the server cannot be reached, or its answer is not JSON
+    return { status: 'error' }
+  }
+}
+
+// asks the server once, when the page loads, who is logged in
+export function useSession(): Session {
+  const [session, setSession] = useState<Session>({ status: 'loading' })
+
+  useEffect(() => {
+    fetchSession().then(setSession)
+  }, [])
+
+  return session
+}

@@ -19,7 +19,12 @@ WORKDIR /src
 # game-front depends on ../game-server/protocol, which is /game-server/protocol from /src
 COPY game-server/protocol/ /game-server/protocol/
 
-COPY game-front/ ./
+# only what the wasm needs: a changed asset must not rebuild it (wasm-opt takes minutes)
+COPY game-front/Cargo.toml game-front/Cargo.lock game-front/index.html ./
+COPY game-front/src/ ./src/
+
+# index.html asks trunk to copy assets/: an empty folder here, the real one is added below
+RUN mkdir assets
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
@@ -28,7 +33,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     trunk build --release --dist /dist
 
 # compress once at build time: nginx then sends the ready-made .gz (gzip_static)
-RUN find /dist -type f \( -name '*.wasm' -o -name '*.js' -o -name '*.gltf' \) -exec gzip -9 -k {} +
+RUN find /dist -type f \( -name '*.wasm' -o -name '*.js' \) -exec gzip -9 -k {} +
 
 FROM node:26-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS web-front-builder
 
@@ -53,6 +58,9 @@ RUN mkdir -p /etc/nginx/ssl /usr/share/nginx/html
 RUN rm -f /etc/nginx/conf.d/default.conf
 
 COPY --from=game-front-builder /dist /usr/share/nginx/html
+
+COPY game-front/assets/ /usr/share/nginx/html/assets/
+RUN find /usr/share/nginx/html/assets -type f -name '*.gltf' -exec gzip -9 -k {} +
 
 COPY --from=web-front-builder /dist /usr/share/nginx/html/web
 

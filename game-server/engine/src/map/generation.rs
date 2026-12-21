@@ -130,7 +130,7 @@ fn search_teams(
     }
 }
 
-fn check_base_connected(bases: &Vec<Hex>) -> bool {
+fn check_base_connected(bases: &Vec<Hex>, cells: &HashMap<Hex, Cell>) -> bool {
     let start = bases[0];
 
     // Check all bases can go to each other base
@@ -139,7 +139,14 @@ fn check_base_connected(bases: &Vec<Hex>) -> bool {
             continue;
         }
 
-        if a_star(start, *base, |_, _| Some(1)).is_none() {
+        if a_star(start, *base, |_, to| {
+            let cell = cells.get(&to)?;
+            if cell.terrain == CellTerrain::Water {
+                None
+            } else {
+                Some(1)
+            }
+        }).is_none() {
             return false;
         }
     }
@@ -164,7 +171,7 @@ impl Map {
                 if EASY_MODE {
                     assign_teams(&mut bases, team_size);
                 }
-                if !check_base_connected(&bases) {
+                if !check_base_connected(&bases, &map.cells) {
                     continue;
                 }
 

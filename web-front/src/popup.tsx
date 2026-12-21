@@ -14,14 +14,32 @@ declare global {
   }
 }
 
+// starting the game blocks the page for a few seconds: a popup shown during that time
+// would be frozen. The game removes its "Loading ..." screen once it has started
+// (game-front/src/remove_loading.rs): this waits for that moment.
+function gameStarted(): Promise<void> {
+  return new Promise((resolve) => {
+    if (!document.getElementById('loading-screen')) return resolve()
+    // called each time a child of <body> is added or removed
+    const observer = new MutationObserver(() => {
+      if (!document.getElementById('loading-screen')) {
+        observer.disconnect()
+        resolve()
+      }
+    })
+    observer.observe(document.body, { childList: true })
+  })
+}
+
 function LoginPopup() {
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
     // the game can open the popup too, for example if the session has expired
     window.openLogin = () => setOpen(true)
-    // when the page opens: a player who is not logged in gets the popup
-    fetchSession().then((session) => {
+    // when the page opens: a player who is not logged in gets the popup,
+    // once the game has started (both are asked at the same time)
+    Promise.all([fetchSession(), gameStarted()]).then(([session]) => {
       if (session.status === 'loggedOut') setOpen(true)
     })
   }, [])

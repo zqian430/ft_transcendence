@@ -58,6 +58,7 @@ fn init_world(cards: Arc<CardDatabase>, passive_tree: Arc<PassiveTree>) -> World
     world.init_resource::<KnownEntities>();
     world.init_resource::<PendingSpells>();
     world.init_resource::<PlayersToEliminate>();
+    world.init_resource::<GameOver>();
     world.init_resource::<TemporaryVisions>();
     world.init_resource::<ResourcePoints>();
     world.insert_resource(VisionRefresh(Every::new(start, VISION_REFRESH_INTERVAL)));
@@ -241,7 +242,8 @@ impl Engine {
                 attack,
                 remove_dead,
                 end_game_on_timeout,
-                eliminate_players,
+                // nested: a tuple of systems is limited to 20
+                (eliminate_players, enforce_alliances, announce_game_over).chain(),
                 move_units,
                 update_resource_points,
                 update_vision,
@@ -299,6 +301,11 @@ impl Engine {
             passive_tree,
             clock,
         )
+    }
+
+    /// true once the winners were announced: the game can be closed
+    pub fn is_over(&self) -> bool {
+        self.world.resource::<GameOver>().announced
     }
 
     /// true if the player lost or surrendered and only watches the game

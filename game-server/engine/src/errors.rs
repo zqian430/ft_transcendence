@@ -16,6 +16,8 @@ pub enum Error {
     // Alliance
     RequestAlreadySend(String),
     RequestNotSend(String),
+    TargetEliminated(String),
+    NoOpponentLeft(String),
 
     // Cards
     UnknownCard(String),
@@ -74,6 +76,12 @@ impl fmt::Display for Error {
             Error::RequestNotSend(name) => {
                 write!(f, "alliance request not send by player {}", name)
             }
+            Error::TargetEliminated(name) => write!(f, "player {} is eliminated", name),
+            Error::NoOpponentLeft(name) => write!(
+                f,
+                "cannot ally with player {}: you or him would have no opponent left",
+                name
+            ),
 
             // Cards
             Error::UnknownCard(name) => write!(f, "unknown card {}", name),

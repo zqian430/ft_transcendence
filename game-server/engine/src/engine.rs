@@ -242,6 +242,7 @@ impl Engine {
                 remove_dead,
                 end_game_on_timeout,
                 eliminate_players,
+                enforce_alliances,
                 move_units,
                 update_resource_points,
                 update_vision,

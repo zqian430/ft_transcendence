@@ -25,6 +25,15 @@ pub enum MatchmakingEvent {
     },
 }
 
+/// why an alliance or an invitation was cancelled by the server
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AllianceCancelReason {
+    /// one of the two players is eliminated
+    PlayerEliminated,
+    /// a player would be allied with every opponent still playing
+    NoOpponentLeft,
+}
+
 // Game
 /// what a player knows about another player
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -168,6 +177,19 @@ pub enum GameEvent {
     },
     AllianceBroke {
         from: String,
+    },
+    /// the server cancelled the alliance with `with`, `message` explains it
+    AllianceCancelled {
+        with: String,
+        reason: AllianceCancelReason,
+        message: String,
+    },
+    /// the server cancelled the invitation `from` sent to `to` (sent to both)
+    InvitationCancelled {
+        from: String,
+        to: String,
+        reason: AllianceCancelReason,
+        message: String,
     },
 
     /// new carbs amount of the player sent each time it changes

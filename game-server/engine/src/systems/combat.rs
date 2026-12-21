@@ -358,7 +358,6 @@ pub(crate) fn eliminate_players(
     entities: Query<(Entity, &Position, &Owner)>,
     mut occupancy: ResMut<Occupancy>,
     mut commands: Commands,
-    names: Res<Names>,
     mut events: ResMut<PendingEvents>,
 ) {
     if to_eliminate.0.is_empty() {
@@ -378,7 +377,7 @@ pub(crate) fn eliminate_players(
         .filter_map(|&(id, heir)| Some((id, heir.filter(|heir| still_playing.contains(heir))?)))
         .collect();
 
-    // the eliminated players lose all their alliances and invitations
+    // their alliances and invitations are cancelled by enforce_alliances
     for mut eliminated_player in players
         .iter_mut()
         .filter(|player| eliminated_now.contains(&player.id))
@@ -387,42 +386,10 @@ pub(crate) fn eliminate_players(
             continue;
         }
         eliminated_player.eliminated = true;
-        eliminated_player.alliances.clear();
-        eliminated_player.invitations.clear();
         events.0.push(OutgoingEvent {
             target: EventTarget::Player(eliminated_player.id),
             event: GameEvent::Eliminated,
         });
-    }
-
-    // the other players lose their alliances and invitations with the eliminated players
-    for mut other_player in players
-        .iter_mut()
-        .filter(|player| !eliminated_now.contains(&player.id))
-    {
-        let former_allies: Vec<PlayerId> = other_player
-            .alliances
-            .iter()
-            .filter(|ally| eliminated_now.contains(ally))
-            .copied()
-            .collect();
-        other_player
-            .alliances
-            .retain(|ally| !eliminated_now.contains(ally));
-        other_player
-            .invitations
-            .retain(|requester| !eliminated_now.contains(requester));
-
-        for former_ally in former_allies {
-            if let Some(name) = names.0.name_of(former_ally) {
-                events.0.push(OutgoingEvent {
-                    target: EventTarget::Player(other_player.id),
-                    event: GameEvent::AllianceBroke {
-                        from: name.to_string(),
-                    },
-                });
-            }
-        }
     }
     for (entity, position, owner) in &entities {
         if !eliminated_now.contains(&owner.0) {

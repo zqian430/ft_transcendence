@@ -9,7 +9,7 @@ use crate::errors::Error;
 use crate::exchange::{
     EventTarget, GameCommand, OutgoingEvent, PendingCommands, PendingEvents, PendingSnapshots,
 };
-use crate::player::{Player, PlayerId, PlayerNames, Players};
+use crate::player::{Player, PlayerId, PlayerNames, Players, Team};
 use crate::systems::PlayersToEliminate;
 
 type Responses = Vec<(EventTarget, GameEvent)>;
@@ -25,6 +25,13 @@ pub(crate) fn apply_commands(
     mut query: Query<&mut Player>,
 ) {
     for GameCommand { player, msg } in pending.0.drain(..) {
+        // players still in game, read before the datas are borrowed (alliances change between commands)
+        let alive: Vec<(PlayerId, Team)> = query
+            .iter()
+            .filter(|player| !player.eliminated)
+            .map(|player| (player.id, player.team))
+            .collect();
+
         // Get player datas, plus the other player's for alliance commands
         let (mut datas, other) = match get_datas(
             &players,
@@ -103,7 +110,14 @@ pub(crate) fn apply_commands(
             }
 
             (GameMsg::RequestAlliance { .. }, Some((other, mut other_datas))) => {
-                actions::request_alliance(&ctx.names.0, player, &datas, other, &mut other_datas)
+                actions::request_alliance(
+                    &ctx.names.0,
+                    player,
+                    &datas,
+                    other,
+                    &mut other_datas,
+                    &alive,
+                )
             }
             (GameMsg::AcceptAlliance { .. }, Some((other, mut other_datas))) => {
                 actions::accept_alliance(
@@ -113,6 +127,7 @@ pub(crate) fn apply_commands(
                     other,
                     &mut other_datas,
                     &ctx.map,
+                    &alive,
                 )
             }
             (GameMsg::RejectAlliance { .. }, Some((other, _))) => {

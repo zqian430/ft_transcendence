@@ -34,6 +34,8 @@ server {
     location ~ ^/(stats|status)$ {
         root /usr/share/nginx/html;
         try_files /web/index.html =404;
+        # like the static files: the browser asks if the page changed (304 if not)
+        add_header Cache-Control "no-cache";
     }
 
     location ~ ^/(stats|status)/$ {

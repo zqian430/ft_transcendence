@@ -30,8 +30,8 @@ use crate::resource_points::ResourcePoints;
 use crate::systems::{
     CarbsBoostEnd, CarbsRegen, EventNoise, Every, GameClock, HandRefresh, KnownEntities,
     LastEventCheck, PendingSpells, PlayersToEliminate, ScheduledEvent, VisionRefresh,
-    advance_clock, after, apply_commands, apply_spells, attack, eliminate_players, engage,
-    entity_state, finish_card_upgrade, finish_passive_upgrade, handle_events, move_units,
+    advance_clock, after, apply_commands, apply_spells, attack, eliminate_players, end_game_on_timeout,
+    engage, entity_state, finish_card_upgrade, finish_passive_upgrade, handle_events, move_units,
     random_event_noise, refresh_hand, regen_carbs, remove_dead, remove_expired_buffs,
     remove_expired_modifiers, sync_entities, update_resource_points, update_vision,
 };
@@ -247,6 +247,7 @@ impl Engine {
                 engage,
                 attack,
                 remove_dead,
+                end_game_on_timeout,
                 eliminate_players,
                 move_units,
                 update_resource_points,

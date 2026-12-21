@@ -10,15 +10,11 @@ use game_engine::{
 use game_protocol::{GameEvent, GameMsg, PassiveTree, ServerMsg, TeamMode};
 use tokio::{
     sync::mpsc,
-    time::{MissedTickBehavior, interval, sleep},
+    time::{MissedTickBehavior, interval},
 };
 use tracing::{info, warn};
 
-use crate::{
-    client::ClientMsgSender,
-    constants::{GAME_TEMP_DURATION, GAME_TICK},
-    lobby::UserId,
-};
+use crate::{client::ClientMsgSender, constants::GAME_TICK, lobby::UserId};
 
 pub use id_counter::GameIdCounter;
 
@@ -81,20 +77,20 @@ pub async fn run(
     // skip missed ticks if the server is slow
     tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
 
-    // temporary
-    let game_over = sleep(GAME_TEMP_DURATION);
-    tokio::pin!(game_over);
-
     loop {
         tokio::select! {
-            _ = tick.tick() => dispatch_events(&player_senders, engine.tick()),
+            _ = tick.tick() => {
+                dispatch_events(&player_senders, engine.tick());
+                // the winners were just sent to everybody
+                if engine.is_over() {
+                    break;
+                }
+            }
 
             // a player sent a message
             Some(input) = inputs.recv() => {
                 handle_input(id, input, &names, &mut player_senders, &mut engine)
             }
-
-            _ = &mut game_over => break,
         }
     }
     id

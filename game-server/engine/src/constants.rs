@@ -99,6 +99,8 @@ const GAME_DURATION_TIME: u64 = 20 * 60; // 20 min
 const START_EVENT_RATIO: f64 = 0.25;
 
 pub const GAME_DURATION: Duration = Duration::from_secs(GAME_DURATION_TIME);
+/// time between the end of the game (one team left, or time over) and the GameOver event
+pub const GAME_OVER_DELAY: Duration = Duration::from_secs(5);
 pub const START_GAME_EVENTS_AT: Duration =
     Duration::from_secs((START_EVENT_RATIO * GAME_DURATION_TIME as f64) as u64);
 pub const CHECK_EVENT_INTERVAL: Duration = Duration::from_mins(4);

@@ -262,6 +262,10 @@ pub enum GameEvent {
     BaseDestroyed {
         player: String,
     },
+    /// the game is over: names of the players of the winning team (empty if everybody lost)
+    GameOver {
+        winners: Vec<String>,
+    },
     /// sent to a player who is eliminated (base destroyed, surrender): he only watches now
     Eliminated,
 

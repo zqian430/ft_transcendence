@@ -42,7 +42,7 @@ use camera::persp_cam::perspective_setup;
 use camera::ortho_cam::ortho_setup;
 
 use parse_map::get_map;
-use remove_loading::remove_loading_screen;
+use remove_loading::LoadingScreenPlugin;
 
 fn main() {
     App::new()
@@ -62,7 +62,8 @@ fn main() {
                 }),
         )
         .init_state::<AppState>()
-        .add_systems(Startup, (perspective_setup, remove_loading_screen))
+        .add_plugins(LoadingScreenPlugin)
+        .add_systems(Startup, perspective_setup)
         // intro
         .add_systems(OnEnter(AppState::Intro), (intro_ui, spawn_rect_transition))
         .add_systems(OnExit(AppState::Intro), despawn_intro_ui)

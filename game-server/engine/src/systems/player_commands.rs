@@ -10,6 +10,7 @@ use crate::exchange::{
     EventTarget, GameCommand, OutgoingEvent, PendingCommands, PendingEvents, PendingSnapshots,
 };
 use crate::player::{Player, PlayerId, PlayerNames, Players};
+use crate::systems::PlayersToEliminate;
 
 type Responses = Vec<(EventTarget, GameEvent)>;
 
@@ -19,6 +20,7 @@ pub(crate) fn apply_commands(
     mut events: ResMut<PendingEvents>,
     mut snapshots: ResMut<PendingSnapshots>,
     players: Res<Players>,
+    mut to_eliminate: ResMut<PlayersToEliminate>,
     mut ctx: ActionContext,
     mut query: Query<&mut Player>,
 ) {
@@ -44,7 +46,8 @@ pub(crate) fn apply_commands(
             continue;
         }
 
-        if datas.element.is_none() && !matches!(msg, GameMsg::ChoseElement { .. }) {
+        let needs_element = !matches!(msg, GameMsg::ChoseElement { .. } | GameMsg::Surrender {});
+        if datas.element.is_none() && needs_element {
             events.0.push(error_event(player, Error::ElementNotChose));
             continue;
         }
@@ -53,7 +56,12 @@ pub(crate) fn apply_commands(
 
         // Execute player command and get response
         let result: Result<Responses, Error> = match (msg, other) {
-            (GameMsg::Surrender {}, _) => Ok(vec![]),
+            (GameMsg::Surrender {}, _) => {
+                to_eliminate.0.push(player);
+                Ok(vec![])
+            }
+            // handled by the server, the engine has nothing to do
+            (GameMsg::LeaveGame {}, _) => Ok(vec![]),
             (GameMsg::ChoseElement { element }, _) => {
                 // Check Element is not already chosen
                 if datas.element.is_some() {

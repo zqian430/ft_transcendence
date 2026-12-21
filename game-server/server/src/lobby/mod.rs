@@ -46,6 +46,10 @@ pub enum InnerCommand {
     Disconnect {
         user: UserId,
     },
+    /// an eliminated player left his game, he can queue again
+    LeftGame {
+        user: UserId,
+    },
 
     /// a message sent by a client (protocol commands)
     FromClient {
@@ -115,6 +119,10 @@ impl Lobby {
                 let _ = join_result_sender.send(join_result);
             }
             InnerCommand::Disconnect { user } => self.on_disconnect(user),
+            InnerCommand::LeftGame { user } => {
+                self.in_game.remove(&user);
+                info!("player {user} left his game");
+            }
             InnerCommand::FromClient { from, msg } => self.on_client_msg(from, msg),
         }
     }

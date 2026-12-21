@@ -30,6 +30,7 @@ enum ToClient {
         game: GameSender,
         match_found: ServerMsg,
     },
+    Eliminated,
 }
 
 /// all client logic
@@ -47,6 +48,8 @@ struct Client {
     heartbeat: Heartbeat,
     tokens: Tokens,
     game: Option<GameSender>,
+    /// true if his player is eliminated in his game
+    eliminated: bool,
 }
 
 impl Client {
@@ -61,6 +64,7 @@ impl Client {
             heartbeat: Heartbeat::new(),
             tokens: Tokens::new(),
             game: None,
+            eliminated: false,
         }
     }
 
@@ -189,7 +193,15 @@ impl Client {
             self.msg_sender.send_error("too many messages, slow down");
             return ControlFlow::Continue(());
         }
+        if matches!(msg, ClientMsg::Chat(_)) && self.eliminated {
+            self.msg_sender
+                .send_error("you are eliminated, you can't chat");
+            return ControlFlow::Continue(());
+        }
         if let ClientMsg::Game(msg) = msg {
+            if matches!(msg, GameMsg::LeaveGame {}) {
+                return self.leave_eliminated_game().await;
+            }
             self.send_to_game(msg).await;
             return ControlFlow::Continue(());
         }
@@ -198,6 +210,24 @@ impl Client {
             msg,
         };
         if self.lobby.send(cmd).await.is_err() {
+            return ControlFlow::Break(()); // lobby is dead
+        }
+        ControlFlow::Continue(())
+    }
+
+    /// an eliminated player leaves his game: the lobby frees him, the game forgets his connection
+    async fn leave_eliminated_game(&mut self) -> ControlFlow<()> {
+        if !self.eliminated || self.game.is_none() {
+            self.msg_sender
+                .send_error("you can only leave a game once eliminated");
+            return ControlFlow::Continue(());
+        }
+        self.leave_game().await;
+        self.eliminated = false;
+        let left = InnerCommand::LeftGame {
+            user: self.user.clone(),
+        };
+        if self.lobby.send(left).await.is_err() {
             return ControlFlow::Break(()); // lobby is dead
         }
         ControlFlow::Continue(())
@@ -242,6 +272,10 @@ impl Client {
             ToClient::GameStarted { game, match_found } => {
                 self.game = Some(game);
                 match_found
+            }
+            ToClient::Eliminated => {
+                self.eliminated = true;
+                return ControlFlow::Continue(());
             }
         };
         let json = serde_json::to_string(&msg).expect("ServerMsg is always serializable");

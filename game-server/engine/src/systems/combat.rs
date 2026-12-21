@@ -368,9 +368,16 @@ pub(crate) fn eliminate_players(
         .iter_mut()
         .filter(|player| eliminated_now.contains(&player.id))
     {
+        if eliminated_player.eliminated {
+            continue;
+        }
         eliminated_player.eliminated = true;
         eliminated_player.alliances.clear();
         eliminated_player.invitations.clear();
+        events.0.push(OutgoingEvent {
+            target: EventTarget::Player(eliminated_player.id),
+            event: GameEvent::Eliminated,
+        });
     }
 
     // the other players lose their alliances and invitations with the eliminated players

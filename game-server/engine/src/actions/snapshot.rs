@@ -117,5 +117,6 @@ pub fn generate_snapshot(
         entities,
         card_upgrades: card_upgrades_state(player_data, clock.now),
         passives: passives_state(player_data, passive_tree, clock.now),
+        eliminated: player_data.eliminated,
     })
 }

@@ -307,6 +307,15 @@ impl Engine {
         )
     }
 
+    /// true if the player lost or surrendered and only watches the game
+    pub fn is_eliminated(&self, player: PlayerId) -> bool {
+        let players = &self.world.resource::<Players>().0;
+        players
+            .get(player.0 as usize)
+            .and_then(|&entity| self.world.get::<Player>(entity))
+            .is_some_and(|player| player.eliminated)
+    }
+
     /// add this command to the pending commands
     pub fn push_command(&mut self, cmd: GameCommand) {
         self.world.resource_mut::<PendingCommands>().0.push(cmd);

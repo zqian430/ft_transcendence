@@ -7,7 +7,7 @@ use std::{collections::HashMap, fmt, sync::Arc};
 use game_engine::{
     CardDatabase, Engine, EventTarget, GameCommand, OutgoingEvent, PlayerId, PlayerNames,
 };
-use game_protocol::{GameMsg, PassiveTree, ServerMsg, TeamMode};
+use game_protocol::{GameEvent, GameMsg, PassiveTree, ServerMsg, TeamMode};
 use tokio::{
     sync::mpsc,
     time::{MissedTickBehavior, interval, sleep},
@@ -126,6 +126,9 @@ fn handle_input(
         GameInput::Reconnected { user, msg_sender } => {
             info!("game {id}: player {user} reconnected");
             send_snapshot(engine, player, &msg_sender);
+            if engine.is_eliminated(player) {
+                msg_sender.send_eliminated();
+            }
             player_senders.insert(player, msg_sender);
         }
         GameInput::Disconnected { user } => {
@@ -148,6 +151,9 @@ fn dispatch_events(
             }
             EventTarget::Player(pid) => {
                 if let Some(sender) = player_senders.get(&pid) {
+                    if matches!(out.event, GameEvent::Eliminated) {
+                        sender.send_eliminated();
+                    }
                     sender.send(ServerMsg::Game(out.event));
                 }
             }

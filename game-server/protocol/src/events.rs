@@ -151,6 +151,9 @@ pub enum GameEvent {
         entities: Vec<EntityState>,
         card_upgrades: CardUpgradesState,
         passives: PassivesState,
+        /// true if the player is eliminated and only watches the game
+        #[serde(default)]
+        eliminated: bool,
     },
 
     // Alliance events
@@ -237,6 +240,8 @@ pub enum GameEvent {
     BaseDestroyed {
         player: String,
     },
+    /// sent to a player who is eliminated (base destroyed, surrender): he only watches now
+    Eliminated,
 
     // Special events
     SpecialGameEvent(SpecialGameEvent),

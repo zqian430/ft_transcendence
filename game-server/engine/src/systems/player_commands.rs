@@ -57,7 +57,7 @@ pub(crate) fn apply_commands(
         // Execute player command and get response
         let result: Result<Responses, Error> = match (msg, other) {
             (GameMsg::Surrender {}, _) => {
-                to_eliminate.0.push(player);
+                to_eliminate.0.push((player, None));
                 Ok(vec![])
             }
             // handled by the server, the engine has nothing to do
@@ -79,9 +79,13 @@ pub(crate) fn apply_commands(
             }
             (GameMsg::UpdateCardsTargets { updates }, _) => {
                 for update in updates {
-                    if let Err(err) =
-                        actions::update_card_target(player, &datas, update.id, update.target, &mut ctx)
-                    {
+                    if let Err(err) = actions::update_card_target(
+                        player,
+                        &datas,
+                        update.id,
+                        update.target,
+                        &mut ctx,
+                    ) {
                         events.0.push(error_event(player, err));
                     }
                 }

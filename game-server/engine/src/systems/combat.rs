@@ -1,6 +1,6 @@
 //! units and buildings attacking the enemies in their range, and the death of entities
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 use bevy_ecs::prelude::*;
@@ -291,9 +291,10 @@ pub(crate) fn attack(
     }
 }
 
-/// players to eliminate at this tick (base destroyed, surrender...), emptied by eliminate_players
+/// (player, heir) to eliminate at this tick (base destroyed, surrender...), emptied by eliminate_players;
+/// the heir (who destroyed the base) gets the troops of the player, without heir they disappear
 #[derive(Resource, Debug, Default)]
-pub struct PlayersToEliminate(pub Vec<PlayerId>);
+pub struct PlayersToEliminate(pub Vec<(PlayerId, Option<PlayerId>)>);
 
 /// despawns the entities without health left, and tells everybody when a base is destroyed:
 /// its owner is eliminated
@@ -334,7 +335,9 @@ pub(crate) fn remove_dead(
 
         // the owner of a destroyed base is eliminated by eliminate_players
         if let (true, Some(Owner(base_owner))) = (is_base, owner) {
-            to_eliminate.0.push(*base_owner);
+            to_eliminate
+                .0
+                .push((*base_owner, last_hit.map(|LastHitBy(killer)| *killer)));
         }
 
         if let (true, Some(player)) = (is_base, owner.and_then(|owner| names.0.name_of(owner.0))) {
@@ -348,7 +351,7 @@ pub(crate) fn remove_dead(
     }
 }
 
-/// eliminates the players of PlayersToEliminate: removes their units and buildings
+/// eliminates the players of PlayersToEliminate: their units and buildings go to their heir, or are removed
 pub(crate) fn eliminate_players(
     mut to_eliminate: ResMut<PlayersToEliminate>,
     mut players: Query<&mut Player>,
@@ -361,7 +364,19 @@ pub(crate) fn eliminate_players(
     if to_eliminate.0.is_empty() {
         return;
     }
-    let eliminated_now: HashSet<PlayerId> = to_eliminate.0.drain(..).collect();
+    let eliminations: Vec<(PlayerId, Option<PlayerId>)> = to_eliminate.0.drain(..).collect();
+    let eliminated_now: HashSet<PlayerId> = eliminations.iter().map(|(id, _)| *id).collect();
+
+    // an heir must still be in the game
+    let still_playing: HashSet<PlayerId> = players
+        .iter()
+        .filter(|player| !player.eliminated && !eliminated_now.contains(&player.id))
+        .map(|player| player.id)
+        .collect();
+    let heirs: HashMap<PlayerId, PlayerId> = eliminations
+        .iter()
+        .filter_map(|&(id, heir)| Some((id, heir.filter(|heir| still_playing.contains(heir))?)))
+        .collect();
 
     // the eliminated players lose all their alliances and invitations
     for mut eliminated_player in players
@@ -410,8 +425,14 @@ pub(crate) fn eliminate_players(
         }
     }
     for (entity, position, owner) in &entities {
-        if eliminated_now.contains(&owner.0) {
-            occupancy.despawn(&mut commands, entity, position);
+        if !eliminated_now.contains(&owner.0) {
+            continue;
+        }
+        match heirs.get(&owner.0) {
+            Some(&heir) => {
+                commands.entity(entity).insert(Owner(heir));
+            }
+            None => occupancy.despawn(&mut commands, entity, position),
         }
     }
 }

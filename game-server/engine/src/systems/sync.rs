@@ -77,7 +77,7 @@ pub(crate) fn sync_entities(
         Ref<Health>,
         Ref<Buffs>,
         &CardRef,
-        Option<&Owner>,
+        Option<Ref<Owner>>,
     )>,
     clock: Res<GameClock>,
     cards: Res<Cards>,
@@ -108,13 +108,23 @@ pub(crate) fn sync_entities(
         let mut appeared = Vec::new();
         let mut updated = Vec::new();
         let mut hidden = Vec::new();
+        // known entities with a new owner: removed then sent again, the owner is not in the updates
+        let mut new_owner = Vec::new();
         for (entity, pos, health, buffs, card, owner) in &deployed {
+            let owner_changed = owner.as_ref().is_some_and(Ref::is_changed);
+            let owner = owner.as_deref();
             let is_visible = owner.is_some_and(|owner| friends.contains(&owner.0))
                 || player.visible.contains(&pos.hex());
 
             match (is_visible, known.contains(&entity)) {
                 (true, false) => {
                     known.insert(entity);
+                    appeared.push(entity_state(
+                        entity, &pos, &health, &buffs, card, owner, &cards.0, &names.0, clock.now,
+                    ));
+                }
+                (true, true) if owner_changed => {
+                    new_owner.push(entity_id(entity));
                     appeared.push(entity_state(
                         entity, &pos, &health, &buffs, card, owner, &cards.0, &names.0, clock.now,
                     ));
@@ -136,7 +146,11 @@ pub(crate) fn sync_entities(
             }
         }
 
-        let removed = removed.into_iter().map(entity_id).collect::<Vec<_>>();
+        let removed = removed
+            .into_iter()
+            .map(entity_id)
+            .chain(new_owner)
+            .collect::<Vec<_>>();
         let target = EventTarget::Player(id);
         let mut send = |event| events.0.push(OutgoingEvent { target, event });
         if !removed.is_empty() {

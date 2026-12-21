@@ -57,7 +57,7 @@ pub(crate) fn apply_commands(
         // Execute player command and get response
         let result: Result<Responses, Error> = match (msg, other) {
             (GameMsg::Surrender {}, _) => {
-                to_eliminate.0.push(player);
+                to_eliminate.0.push((player, None));
                 Ok(vec![])
             }
             // handled by the server, the engine has nothing to do

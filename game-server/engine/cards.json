@@ -2,7 +2,7 @@
   {
     "name": "Archer",
     "cost": 2,
-    "card_type": { "type": "Unit", "specs": { "health": 50, "attack_range": 3, "radius": 0 } },
+    "card_type": { "type": "Unit", "specs": { "health": 50, "attack_range": 6, "radius": 0 } },
     "rarity": "Common",
     "opps_effects": { "damage": 8 }
   },

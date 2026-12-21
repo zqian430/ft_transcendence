@@ -25,6 +25,8 @@ server {
         index index.html;
         # a missing file is a real 404, never index.html
         try_files $uri $uri/ =404;
+        # the browser keeps the files, but asks if they changed before using them (304 if not)
+        add_header Cache-Control "no-cache";
     }
 
     # Web pages (React, built into /web/): the browser keeps the page URL,
@@ -32,6 +34,8 @@ server {
     location ~ ^/(stats|status)$ {
         root /usr/share/nginx/html;
         try_files /web/index.html =404;
+        # like the static files: the browser asks if the page changed (304 if not)
+        add_header Cache-Control "no-cache";
     }
 
     location ~ ^/(stats|status)/$ {

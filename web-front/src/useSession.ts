@@ -9,7 +9,7 @@ export type Session =
   | { status: 'loggedOut' }
   | { status: 'error' }
 
-async function fetchSession(): Promise<Session> {
+export async function fetchSession(): Promise<Session> {
   try {
     const response = await fetch('/api/auth/me')
     if (!response.ok) return { status: 'error' }
@@ -21,13 +21,18 @@ async function fetchSession(): Promise<Session> {
   }
 }
 
-// asks the server once, when the page loads, who is logged in
-export function useSession(): Session {
+// asks the server who is logged in when the page loads, then again on refreshSession()
+export function useSession() {
   const [session, setSession] = useState<Session>({ status: 'loading' })
 
   useEffect(() => {
     fetchSession().then(setSession)
   }, [])
 
-  return session
+  // after a login or a logout, the cookie has changed
+  function refreshSession() {
+    fetchSession().then(setSession)
+  }
+
+  return { session, refreshSession }
 }

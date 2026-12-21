@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use bevy_ecs::prelude::*;
-use game_protocol::{GameEvent, SpecialGameEvent, SpecialGameEventKind};
+use game_protocol::{CellTerrain, GameEvent, SpecialGameEvent, SpecialGameEventKind};
 use hexx::hex;
 use tracing::warn;
 
@@ -112,6 +112,16 @@ pub fn event_robber_goblin(
     // Center of the map
     let (width, height) = map.get_dimensions();
     let center = Position::at_center(hex(width as i32 / 2, height as i32 / 2));
+
+    // Get closest cell from center that is not Water
+    let middle = center.hex();
+    let center = map
+        .cells
+        .iter()
+        .filter(|(_, cell)| cell.terrain != CellTerrain::Water)
+        .map(|(cell, _)| *cell)
+        .min_by_key(|cell| (cell.unsigned_distance_to(middle), cell.x, cell.y))
+        .map_or(center, Position::at_center);
 
     // Play robber goblin card
     match cards

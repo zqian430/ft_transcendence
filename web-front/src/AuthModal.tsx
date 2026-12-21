@@ -6,7 +6,8 @@ import RegisterForm from './RegisterForm.tsx'
 
 type AuthModalProps = {
   open: boolean
-  onClose: () => void
+  // without it, the player has to log in: the popup cannot be closed
+  onClose?: () => void
   // the player is now logged in: the cookie is set
   onLoggedIn: () => void
 }

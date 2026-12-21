@@ -9,7 +9,7 @@ export type Session =
   | { status: 'loggedOut' }
   | { status: 'error' }
 
-async function fetchSession(): Promise<Session> {
+export async function fetchSession(): Promise<Session> {
   try {
     const response = await fetch('/api/auth/me')
     if (!response.ok) return { status: 'error' }

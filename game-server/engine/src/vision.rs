@@ -30,8 +30,6 @@ pub struct TemporaryVisions(pub Vec<TemporaryVision>);
 
 impl TemporaryVisions {
     /// `player` sees the cells at most `radius` cells away from `center` during `duration`
-    /// (a radius bigger than the map reveals all of it);
-    /// the same zone given again (ex: a unit hitting the same cell) is extended instead of added
     pub fn reveal_zone(
         &mut self,
         player: PlayerId,

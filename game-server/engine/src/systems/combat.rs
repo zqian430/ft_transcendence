@@ -32,9 +32,7 @@ struct Target {
     protection: i32,
 }
 
-/// a unit notices the closest living enemy within `vision_range` cells (`Unit`),
-/// or hunts its Focus::Entity, wherever it is, as long as the player sees it;
-/// a Fleeing unit notices nothing until it arrives
+/// a unit notices the closest living enemy within `vision_range` cells (`Unit`)
 pub(crate) fn engage(
     map: Res<Map>,
     players: Query<&Player>,
@@ -157,7 +155,7 @@ pub(crate) fn engage(
 }
 
 /// every entity with damage attacks the closest enemy within its `range`, hitting every enemy
-/// within `radius` of it; its owner sees this zone for ATTACK_REVEAL_DURATION
+/// within `radius` of it; its owner sees this zone and the line to it for ATTACK_REVEAL_DURATION
 pub(crate) fn attack(
     clock: Res<GameClock>,
     cards: Res<Cards>,
@@ -231,8 +229,11 @@ pub(crate) fn attack(
             continue;
         };
 
-        // its owner sees the zone it hits for a while
+        // its owner sees the zone it hits and the cells around the line to it for a while
         if let Some(owner) = owner {
+            for cell in pos.hex().line_to(target) {
+                visions.reveal_zone(owner, cell, 1, clock.now, ATTACK_REVEAL_DURATION);
+            }
             visions.reveal_zone(
                 owner,
                 target,
@@ -348,8 +349,6 @@ pub(crate) fn remove_dead(
 }
 
 /// eliminates the players of PlayersToEliminate: removes their units and buildings
-/// (the clients are told by sync_entities) and their alliances,
-/// their commands are refused from now on and they see the whole map (update_vision)
 pub(crate) fn eliminate_players(
     mut to_eliminate: ResMut<PlayersToEliminate>,
     mut players: Query<&mut Player>,

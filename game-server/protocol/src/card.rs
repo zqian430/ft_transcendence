@@ -5,10 +5,7 @@ fn one() -> f32 {
     1.0
 }
 
-/// stats of a card, depending on what it deploys (its damage is in the effects of the card, engine side).
-/// optional fields of a spell:
-/// - `reveal`: its caster (and his friends) sees its zone from the cast until the end of its effect (default false)
-/// - `delay`: seconds between the cast and the effect, every player is warned at the cast (default 0)
+/// stats of a card, depending on what it deploys (its damage is in the effects of the card, engine side)
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "type", content = "specs", deny_unknown_fields)]
 pub enum CardType {

@@ -54,6 +54,8 @@ pub struct UpdateCardTarget {
 pub enum GameMsg {
     // Basic commands
     Surrender {},
+    /// an eliminated player stops watching the game and goes back to the lobby
+    LeaveGame {},
     ChoseElement {
         element: Element,
     },

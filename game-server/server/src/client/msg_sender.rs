@@ -38,6 +38,11 @@ impl ClientMsgSender {
         self.send_inner(ToClient::GameStarted { game, match_found });
     }
 
+    /// tells the client task its player is eliminated (blocks the chat, allows leaving the game)
+    pub fn send_eliminated(&self) {
+        self.send_inner(ToClient::Eliminated);
+    }
+
     /// same as send, notifies an overflow if the queue is full
     fn send_inner(&self, msg: ToClient) {
         if let Err(TrySendError::Full(_)) = self.sender.try_send(msg) {

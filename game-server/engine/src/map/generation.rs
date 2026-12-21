@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use fastnoise_lite::*;
-use hexx::{Hex, Vec2, hex, algorithms::a_star};
+use hexx::{Hex, Vec2, algorithms::a_star, hex};
 use rand::seq::{IndexedRandom, IteratorRandom, SliceRandom};
 
 use super::Map;
@@ -146,7 +146,9 @@ fn check_base_connected(bases: &Vec<Hex>, cells: &HashMap<Hex, Cell>) -> bool {
             } else {
                 Some(1)
             }
-        }).is_none() {
+        })
+        .is_none()
+        {
             return false;
         }
     }

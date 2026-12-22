@@ -41,7 +41,7 @@ fn field_error(status: StatusCode, field: &str, message: &str) -> ApiError {
 }
 
 /// axum could not read the JSON body: answer in our {"error": ...} format
-fn bad_body(rejection: JsonRejection) -> ApiError {
+pub fn bad_body(rejection: JsonRejection) -> ApiError {
     tracing::info!(error = %rejection, "bad request body");
     let message = match &rejection {
         JsonRejection::MissingJsonContentType(_) => "Content-Type must be application/json",

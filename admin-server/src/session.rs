@@ -10,7 +10,7 @@ const COOKIE_NAME: &str = "session";
 const MAX_AGE: u32 = 7 * 24 * 60 * 60;
 
 /// the database stores only this hash: a stolen database gives no usable token
-fn hash(token: &str) -> Vec<u8> {
+pub fn hash(token: &str) -> Vec<u8> {
     Sha256::digest(token.as_bytes()).to_vec()
 }
 

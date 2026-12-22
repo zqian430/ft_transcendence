@@ -42,6 +42,29 @@ Body of POST and PUT:
 
 The answer is the deck with its `id`.
 
+## Export, import and bulk delete
+
+| Method | URL | What it does | Success |
+|---|---|---|---|
+| GET | `/api/decks/export?format=csv` | download all your decks (`csv` or `json`) | 200 |
+| POST | `/api/decks/import?format=csv` | add all the decks of a file (`csv` or `json`) | 200 |
+| POST | `/api/decks/bulk-delete` | delete several decks: `{"ids": [1, 2]}` | 204, no body |
+
+Import and bulk delete change everything or nothing: if one deck is wrong, nothing is saved.
+Importing a deck with the name of a saved deck replaces its cards.
+
+CSV file, in UTF-8 and separated by commas:
+
+```csv
+name,card1,card2,card3,card4,card5,card6,card7,card8
+Rush,Archer,Bombo,Cochonlier,Tower,Wall,Fireball,Shield,Heal
+```
+
+```sh
+curl -k -H "X-API-Key: $KEY" "https://localhost:8443/api/decks/export?format=csv" -o decks.csv
+curl -k -H "X-API-Key: $KEY" --data-binary @decks.csv "https://localhost:8443/api/decks/import?format=csv"
+```
+
 ## Example
 
 ```sh

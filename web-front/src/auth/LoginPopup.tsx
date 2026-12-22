@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import AuthModal from './AuthModal.tsx'
 import { takeGoogleError } from './googleError.ts'
 import LogoutButton from './LogoutButton.tsx'
-import { fetchSession, type Session } from './useSession.ts'
+import ServerDown from './ServerDown.tsx'
+import { fetchSession } from './useSession.ts'
 
 // what the game can call: window.openLogin()
 declare global {
@@ -31,14 +32,20 @@ function gameStarted(): Promise<void> {
 // read once, when the page loads
 const initialGoogleError = takeGoogleError()
 
-// what the platform adds on the game page: the login popup, or the log out button
+// what the platform adds on the game page: the login popup, the log out button,
+// or a full screen message if the server is down
 function LoginPopup() {
   const [open, setOpen] = useState(false)
   const [loggedIn, setLoggedIn] = useState(false)
+  const [serverDown, setServerDown] = useState(false)
   const [googleError, setGoogleError] = useState(initialGoogleError)
 
-  // the button for a logged-in player, the popup for the others
-  function showSession(session: Session) {
+  // asks the server who is logged in, then shows the right thing
+  async function checkSession() {
+    const session = await fetchSession()
+    // the popup and the button wait for the game, the "server down" screen does not
+    if (session.status !== 'error') await gameStarted()
+    setServerDown(session.status === 'error')
     setLoggedIn(session.status === 'loggedIn')
     if (session.status === 'loggedOut') setOpen(true)
   }
@@ -46,17 +53,16 @@ function LoginPopup() {
   useEffect(() => {
     // the game can open the popup too, for example if the session has expired
     window.openLogin = () => setOpen(true)
-    // when the page opens: a player who is not logged in gets the popup,
-    // once the game has started (both are asked at the same time)
-    Promise.all([fetchSession(), gameStarted()]).then(([session]) => showSession(session))
+    checkSession()
   }, [])
 
   return (
     <>
+      {serverDown && <ServerDown onRetry={checkSession} />}
       {loggedIn && (
         // fixed: stays in the corner, above the game's canvas
         <div className="fixed top-4 right-4">
-          <LogoutButton onSessionChange={() => fetchSession().then(showSession)} />
+          <LogoutButton onSessionChange={checkSession} />
         </div>
       )}
       {open && (

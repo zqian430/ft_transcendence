@@ -6,7 +6,6 @@ import Modal from '../ui/Modal.tsx'
 import RegisterForm from './RegisterForm.tsx'
 
 type AuthModalProps = {
-  open: boolean
   // without it, the player has to log in: the popup cannot be closed
   onClose?: () => void
   // the player is now logged in: the cookie is set
@@ -15,13 +14,14 @@ type AuthModalProps = {
   googleError?: string
 }
 
-// the login popup: one window, the login form or the register form inside
-function AuthModal({ open, onClose, onLoggedIn, googleError }: AuthModalProps) {
+// the login popup: one window, the login form or the register form inside.
+// the pages remove it when it closes, so the password does not stay in the form
+function AuthModal({ onClose, onLoggedIn, googleError }: AuthModalProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const login = mode === 'login'
 
   return (
-    <Modal open={open} onClose={onClose} title={login ? 'Log in' : 'Create an account'}>
+    <Modal onClose={onClose} title={login ? 'Log in' : 'Create an account'}>
       {login ? <LoginForm onLoggedIn={onLoggedIn} /> : <RegisterForm onLoggedIn={onLoggedIn} />}
       {/* Google creates the account if needed: same button in both modes */}
       <p className="my-4 text-center text-sm text-slate-500">or</p>

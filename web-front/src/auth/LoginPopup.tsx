@@ -59,18 +59,19 @@ function LoginPopup() {
           <LogoutButton onSessionChange={() => fetchSession().then(showSession)} />
         </div>
       )}
-      <AuthModal
-        open={open}
-        googleError={googleError}
-        // no onClose: the game cannot be played without an account
-        onLoggedIn={() => {
-          setOpen(false)
-          setLoggedIn(true)
-          setGoogleError('')
-          // the game listens to it, then asks /api/auth/game-token
-          window.dispatchEvent(new Event('loggedin'))
-        }}
-      />
+      {open && (
+        <AuthModal
+          googleError={googleError}
+          // no onClose: the game cannot be played without an account
+          onLoggedIn={() => {
+            setOpen(false)
+            setLoggedIn(true)
+            setGoogleError('')
+            // the game listens to it, then asks /api/auth/game-token
+            window.dispatchEvent(new Event('loggedin'))
+          }}
+        />
+      )}
     </>
   )
 }

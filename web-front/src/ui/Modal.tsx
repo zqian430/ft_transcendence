@@ -1,7 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 
 type ModalProps = {
-  open: boolean
   // called when the player closes the window: close button, Escape key
   // without it, the player cannot close the window
   onClose?: () => void
@@ -9,15 +8,15 @@ type ModalProps = {
   children: ReactNode
 }
 
-// a window above the page, built on the browser's <dialog> element
-function Modal({ open, onClose, title, children }: ModalProps) {
+// a window above the page, built on the browser's <dialog> element.
+// it is open as long as it is in the page: {open && <Modal ...>}
+function Modal({ onClose, title, children }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null)
 
-  // <dialog> is opened and closed by calling its methods, not by a prop
+  // <dialog> is opened by calling its method, not by a prop
   useEffect(() => {
-    if (open) dialog.current?.showModal()
-    else dialog.current?.close()
-  }, [open])
+    dialog.current?.showModal()
+  }, [])
 
   return (
     <dialog

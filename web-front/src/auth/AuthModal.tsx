@@ -22,6 +22,8 @@ function AuthModal({ onClose, onLoggedIn, googleError }: AuthModalProps) {
 
   return (
     <Modal onClose={onClose} title={login ? 'Log in' : 'Create an account'}>
+      {/* cannot be closed: says why */}
+      {!onClose && <p className="mb-4 text-sm text-slate-500">You need an account to play.</p>}
       {login ? <LoginForm onLoggedIn={onLoggedIn} /> : <RegisterForm onLoggedIn={onLoggedIn} />}
       {/* Google creates the account if needed: same button in both modes */}
       <p className="my-4 text-center text-sm text-slate-500">or</p>

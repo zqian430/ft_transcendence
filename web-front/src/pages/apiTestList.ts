@@ -33,7 +33,7 @@ export const groups: { title: string; tests: ApiTest[] }[] = [
     tests: [
       {
         title: '1. register',
-        expected: '201 {id, username}',
+        expected: '201 {id, username} + session cookie (see the browser DevTools)',
         run: async (account) => [await postJson('/api/auth/register', account)],
         ok: (results) => results[0].status === 201,
       },

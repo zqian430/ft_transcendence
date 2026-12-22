@@ -35,14 +35,15 @@ function Header({ session, onSessionChange }: HeaderProps) {
         </Button>
       )}
       {session.status === 'loggedIn' && <LogoutButton onSessionChange={onSessionChange} />}
-      <AuthModal
-        open={loginOpen}
-        onClose={() => setLoginOpen(false)}
-        onLoggedIn={() => {
-          setLoginOpen(false)
-          onSessionChange()
-        }}
-      />
+      {loginOpen && (
+        <AuthModal
+          onClose={() => setLoginOpen(false)}
+          onLoggedIn={() => {
+            setLoginOpen(false)
+            onSessionChange()
+          }}
+        />
+      )}
     </header>
   )
 }

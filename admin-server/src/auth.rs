@@ -28,11 +28,16 @@ pub struct UserResponse {
     username: String,
 }
 
-/// every error is: status code + {"error": "..."}
+/// every error is: status code + {"error": "..."}, sometimes with a "field"
 pub type ApiError = (StatusCode, Json<Value>);
 
 pub fn error(status: StatusCode, message: &str) -> ApiError {
     (status, Json(json!({ "error": message })))
+}
+
+/// error caused by one field of a form: the page shows it under this field
+fn field_error(status: StatusCode, field: &str, message: &str) -> ApiError {
+    (status, Json(json!({ "error": message, "field": field })))
 }
 
 /// axum could not read the JSON body: answer in our {"error": ...} format
@@ -63,22 +68,33 @@ fn valid_email(email: &str) -> bool {
     }
 }
 
+/// register could not write to the database: the details are for the logs only
+fn register_failed(e: sqlx::Error) -> ApiError {
+    tracing::error!(error = %e, "register failed");
+    error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
+}
+
+/// POST /api/auth/register: creates the account and logs in (session cookie)
 pub async fn register(
     State(pool): State<PgPool>,
     body: Result<Json<RegisterRequest>, JsonRejection>,
-) -> Result<(StatusCode, Json<UserResponse>), ApiError> {
+) -> Result<impl IntoResponse, ApiError> {
     let Json(req) = body.map_err(bad_body)?;
     let username = req.username.trim();
     let email = req.email.trim();
 
     if !valid_username(username) {
-        return Err(error(StatusCode::BAD_REQUEST, "username: 3-20 characters, letters, digits, _ or -"));
+        return Err(field_error(
+            StatusCode::BAD_REQUEST,
+            "username",
+            "username: 3-20 characters, letters, digits, _ or -",
+        ));
     }
     if !valid_email(email) {
-        return Err(error(StatusCode::BAD_REQUEST, "invalid email"));
+        return Err(field_error(StatusCode::BAD_REQUEST, "email", "invalid email"));
     }
     if !(8..=128).contains(&req.password.chars().count()) {
-        return Err(error(StatusCode::BAD_REQUEST, "password: 8-128 characters"));
+        return Err(field_error(StatusCode::BAD_REQUEST, "password", "password: 8-128 characters"));
     }
 
     // argon2 is slow on purpose: run it outside the async threads
@@ -88,32 +104,37 @@ pub async fn register(
         .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))?
         .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))?;
 
+    // all or nothing: without commit(), the database forgets the account and the session
+    let mut tx = pool.begin().await.map_err(register_failed)?;
+
     let result = sqlx::query_as::<_, (i64, String)>(
         "INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3) RETURNING id, username",
     )
     .bind(username)
     .bind(email)
     .bind(&hash)
-    .fetch_one(&pool)
+    .fetch_one(&mut *tx)
     .await;
 
-    match result {
-        Ok((id, username)) => Ok((StatusCode::CREATED, Json(UserResponse { id, username }))),
+    let (id, username) = match result {
+        Ok(row) => row,
         // a unique index refused it: its name tells which field is taken
         Err(sqlx::Error::Database(e)) if e.is_unique_violation() => {
-            let message = match e.constraint() {
-                Some("users_email_lower_key") => "email already taken",
-                _ => "username already taken",
+            let (field, message) = match e.constraint() {
+                Some("users_email_lower_key") => ("email", "email already taken"),
+                _ => ("username", "username already taken"),
             };
-            Err(error(StatusCode::CONFLICT, message))
+            return Err(field_error(StatusCode::CONFLICT, field, message));
         }
-        Err(e) => {
-            tracing::error!(error = %e, "register failed");
-            Err(error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))
-        }
-    }
-}
+        Err(e) => return Err(register_failed(e)),
+    };
 
+    let cookie = session::create(&mut *tx, id).await.map_err(register_failed)?;
+    tx.commit().await.map_err(register_failed)?;
+    tracing::info!(user_id = id, "register success");
+
+    Ok((StatusCode::CREATED, [(SET_COOKIE, cookie)], Json(UserResponse { id, username })))
+}
 
 /// body of POST /api/auth/login
 #[derive(Deserialize)]

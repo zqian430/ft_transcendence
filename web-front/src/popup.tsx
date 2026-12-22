@@ -2,8 +2,8 @@
 // <script type="module" src="/web/assets/popup.js"></script>
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { postJson } from './api.ts'
 import AuthModal from './auth/AuthModal.tsx'
+import LogoutButton from './auth/LogoutButton.tsx'
 // ?inline: the CSS comes as a string inside popup.js, so the game page needs no <link>
 import css from './index.css?inline'
 import { fetchSession, type Session } from './auth/useSession.ts'
@@ -64,12 +64,6 @@ function LoginPopup() {
     if (session.status === 'loggedOut') setOpen(true)
   }
 
-  async function logOut() {
-    // even if it failed, showSession shows what the server thinks
-    await postJson('/api/auth/logout', {})
-    showSession(await fetchSession())
-  }
-
   useEffect(() => {
     // the game can open the popup too, for example if the session has expired
     window.openLogin = () => setOpen(true)
@@ -82,13 +76,9 @@ function LoginPopup() {
     <>
       {loggedIn && (
         // fixed: stays in the corner, above the game's canvas
-        <button
-          type="button"
-          onClick={logOut}
-          className="fixed top-4 right-4 rounded bg-white px-3 py-1 text-slate-900 hover:bg-slate-200"
-        >
-          Log out
-        </button>
+        <div className="fixed top-4 right-4">
+          <LogoutButton onSessionChange={() => fetchSession().then(showSession)} />
+        </div>
       )}
       <AuthModal
         open={open}

@@ -3,8 +3,9 @@ import { postJson, type ApiError } from '../api.ts'
 import Button from '../ui/Button.tsx'
 import ErrorText from '../ui/ErrorText.tsx'
 import TextField from '../ui/TextField.tsx'
+import type { AuthFormProps } from './AuthModal.tsx'
 
-function RegisterForm({ onLoggedIn }: { onLoggedIn: () => void }) {
+function RegisterForm({ email, onEmailChange, onLoggedIn }: AuthFormProps) {
   const [error, setError] = useState<ApiError | null>(null)
   const [sending, setSending] = useState(false)
 
@@ -21,7 +22,7 @@ function RegisterForm({ onLoggedIn }: { onLoggedIn: () => void }) {
     // creates the account and logs in
     const newError = await postJson('/api/auth/register', {
       username: form.get('username'),
-      email: form.get('email'),
+      email,
       password: form.get('password'),
     })
     setSending(false)
@@ -56,6 +57,8 @@ function RegisterForm({ onLoggedIn }: { onLoggedIn: () => void }) {
         autoComplete="email"
         required
         maxLength={254}
+        value={email}
+        onChange={(event) => onEmailChange(event.target.value)}
         error={errorOf('email')}
       />
       <TextField

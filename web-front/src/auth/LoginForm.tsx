@@ -3,8 +3,9 @@ import { postJson, type ApiError } from '../api.ts'
 import Button from '../ui/Button.tsx'
 import ErrorText from '../ui/ErrorText.tsx'
 import TextField from '../ui/TextField.tsx'
+import type { AuthFormProps } from './AuthModal.tsx'
 
-function LoginForm({ onLoggedIn }: { onLoggedIn: () => void }) {
+function LoginForm({ email, onEmailChange, onLoggedIn }: AuthFormProps) {
   const [error, setError] = useState<ApiError | null>(null)
   const [sending, setSending] = useState(false)
 
@@ -17,7 +18,7 @@ function LoginForm({ onLoggedIn }: { onLoggedIn: () => void }) {
     setError(null)
     setSending(true)
     const newError = await postJson('/api/auth/login', {
-      email: form.get('email'),
+      email,
       password: form.get('password'),
     })
     setSending(false)
@@ -29,7 +30,16 @@ function LoginForm({ onLoggedIn }: { onLoggedIn: () => void }) {
   return (
     <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
       {/* same limits as admin-server: the browser checks them before sending */}
-      <TextField label="Email" type="email" name="email" autoComplete="email" required maxLength={254} />
+      <TextField
+        label="Email"
+        type="email"
+        name="email"
+        autoComplete="email"
+        required
+        maxLength={254}
+        value={email}
+        onChange={(event) => onEmailChange(event.target.value)}
+      />
       <TextField
         label="Password"
         type="password"

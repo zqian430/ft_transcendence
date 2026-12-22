@@ -1,4 +1,5 @@
 import { useId, type ComponentProps } from 'react'
+import ErrorText from './ErrorText.tsx'
 
 // every prop of an <input>, except className, plus a label, a hint and an error message
 type TextFieldProps = Omit<ComponentProps<'input'>, 'className'> & {
@@ -26,11 +27,7 @@ function TextField({ label, hint, error, ...props }: TextFieldProps) {
         className={`w-full rounded border px-3 py-2 ${error ? 'border-red-600' : 'border-slate-300'}`}
         {...props}
       />
-      {error && (
-        <p id={errorId} className="mt-1 text-sm text-red-600">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText id={errorId}>{error}</ErrorText>}
       {!error && hint && (
         <p id={hintId} className="mt-1 text-sm text-slate-500">
           {hint}

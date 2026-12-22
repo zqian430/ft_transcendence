@@ -10,7 +10,7 @@ use axum::{
     body::Bytes,
     extract::ws::{CloseFrame, Message, WebSocket},
 };
-use game_protocol::{ClientMsg, GameMsg, ServerMsg};
+use game_protocol::{ClientMsg, GameEvent, GameMsg, ServerMsg};
 use tokio::{
     sync::{mpsc, oneshot},
     time::timeout,
@@ -268,9 +268,16 @@ impl Client {
             return ControlFlow::Break(());
         };
         let msg = match outgoing {
-            ToClient::Msg(msg) => msg,
+            ToClient::Msg(msg) => {
+                // the client can still chat
+                if matches!(msg, ServerMsg::Game(GameEvent::GameOver { .. })) {
+                    self.eliminated = false;
+                }
+                msg
+            }
             ToClient::GameStarted { game, match_found } => {
                 self.game = Some(game);
+                self.eliminated = false;
                 match_found
             }
             ToClient::Eliminated => {

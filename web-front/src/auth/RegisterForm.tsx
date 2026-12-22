@@ -1,29 +1,38 @@
 import { useState, type FormEvent } from 'react'
-import { postJson } from '../api.ts'
+import { postJson, type ApiError } from '../api.ts'
 import Button from '../ui/Button.tsx'
 import ErrorText from '../ui/ErrorText.tsx'
 import TextField from '../ui/TextField.tsx'
 
 function RegisterForm({ onLoggedIn }: { onLoggedIn: () => void }) {
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ApiError | null>(null)
   const [sending, setSending] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     // we send the form ourselves, the page must not reload
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
+    // kept in a variable: event.currentTarget is empty after an await
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
 
     setSending(true)
     // creates the account and logs in
-    const message = await postJson('/api/auth/register', {
+    const newError = await postJson('/api/auth/register', {
       username: form.get('username'),
       email: form.get('email'),
       password: form.get('password'),
     })
     setSending(false)
 
-    if (message) setError(message)
-    else onLoggedIn()
+    if (!newError) return onLoggedIn()
+    setError(newError)
+    // puts the cursor in the field to correct
+    if (newError.field) formElement.querySelector<HTMLInputElement>(`[name="${newError.field}"]`)?.focus()
+  }
+
+  // the message to show under this field, if the error is about it
+  function errorOf(field: string): string | undefined {
+    return error?.field === field ? error.message : undefined
   }
 
   return (
@@ -36,8 +45,17 @@ function RegisterForm({ onLoggedIn }: { onLoggedIn: () => void }) {
         required
         pattern="[A-Za-z0-9_\-]{3,20}"
         hint="3 to 20 characters: letters, digits, _ or -"
+        error={errorOf('username')}
       />
-      <TextField label="Email" type="email" name="email" autoComplete="email" required maxLength={254} />
+      <TextField
+        label="Email"
+        type="email"
+        name="email"
+        autoComplete="email"
+        required
+        maxLength={254}
+        error={errorOf('email')}
+      />
       <TextField
         label="Password"
         type="password"
@@ -47,8 +65,10 @@ function RegisterForm({ onLoggedIn }: { onLoggedIn: () => void }) {
         minLength={8}
         maxLength={128}
         hint="8 to 128 characters"
+        error={errorOf('password')}
       />
-      {error && <ErrorText>{error}</ErrorText>}
+      {/* the error is not about one field: shown for the whole form */}
+      {error && !error.field && <ErrorText>{error.message}</ErrorText>}
       <Button type="submit" disabled={sending}>
         {sending ? 'Creating the account...' : 'Create the account'}
       </Button>

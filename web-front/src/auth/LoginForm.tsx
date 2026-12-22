@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react'
-import { postJson } from '../api.ts'
+import { postJson, type ApiError } from '../api.ts'
 import Button from '../ui/Button.tsx'
 import ErrorText from '../ui/ErrorText.tsx'
 import TextField from '../ui/TextField.tsx'
 
 function LoginForm({ onLoggedIn }: { onLoggedIn: () => void }) {
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ApiError | null>(null)
   const [sending, setSending] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -14,13 +14,13 @@ function LoginForm({ onLoggedIn }: { onLoggedIn: () => void }) {
     const form = new FormData(event.currentTarget)
 
     setSending(true)
-    const message = await postJson('/api/auth/login', {
+    const newError = await postJson('/api/auth/login', {
       email: form.get('email'),
       password: form.get('password'),
     })
     setSending(false)
 
-    if (message) setError(message)
+    if (newError) setError(newError)
     else onLoggedIn()
   }
 
@@ -36,7 +36,8 @@ function LoginForm({ onLoggedIn }: { onLoggedIn: () => void }) {
         required
         maxLength={128}
       />
-      {error && <ErrorText>{error}</ErrorText>}
+      {/* never under a field: the server does not say if the email or the password is wrong */}
+      {error && <ErrorText>{error.message}</ErrorText>}
       <Button type="submit" disabled={sending}>
         {sending ? 'Logging in...' : 'Log in'}
       </Button>

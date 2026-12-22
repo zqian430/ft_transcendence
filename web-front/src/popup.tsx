@@ -2,10 +2,11 @@
 // <script type="module" src="/web/assets/popup.js"></script>
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { postJson } from './api.ts'
 import AuthModal from './AuthModal.tsx'
 // ?inline: the CSS comes as a string inside popup.js, so the game page needs no <link>
 import css from './index.css?inline'
-import { fetchSession } from './useSession.ts'
+import { fetchSession, type Session } from './useSession.ts'
 
 // what the game can call: window.openLogin()
 declare global {
@@ -33,27 +34,51 @@ function gameStarted(): Promise<void> {
 
 function LoginPopup() {
   const [open, setOpen] = useState(false)
+  const [loggedIn, setLoggedIn] = useState(false)
+
+  // the button for a logged-in player, the popup for the others
+  function showSession(session: Session) {
+    setLoggedIn(session.status === 'loggedIn')
+    if (session.status === 'loggedOut') setOpen(true)
+  }
+
+  async function logOut() {
+    // even if it failed, showSession shows what the server thinks
+    await postJson('/api/auth/logout', {})
+    showSession(await fetchSession())
+  }
 
   useEffect(() => {
     // the game can open the popup too, for example if the session has expired
     window.openLogin = () => setOpen(true)
     // when the page opens: a player who is not logged in gets the popup,
     // once the game has started (both are asked at the same time)
-    Promise.all([fetchSession(), gameStarted()]).then(([session]) => {
-      if (session.status === 'loggedOut') setOpen(true)
-    })
+    Promise.all([fetchSession(), gameStarted()]).then(([session]) => showSession(session))
   }, [])
 
   return (
-    <AuthModal
-      open={open}
-      // no onClose: the game cannot be played without an account
-      onLoggedIn={() => {
-        setOpen(false)
-        // the game listens to it, then asks /api/auth/game-token
-        window.dispatchEvent(new Event('loggedin'))
-      }}
-    />
+    <>
+      {loggedIn && (
+        // fixed: stays in the corner, above the game's canvas
+        <button
+          type="button"
+          onClick={logOut}
+          className="fixed top-4 right-4 rounded bg-white px-3 py-1 text-slate-900 hover:bg-slate-200"
+        >
+          Log out
+        </button>
+      )}
+      <AuthModal
+        open={open}
+        // no onClose: the game cannot be played without an account
+        onLoggedIn={() => {
+          setOpen(false)
+          setLoggedIn(true)
+          // the game listens to it, then asks /api/auth/game-token
+          window.dispatchEvent(new Event('loggedin'))
+        }}
+      />
+    </>
   )
 }
 

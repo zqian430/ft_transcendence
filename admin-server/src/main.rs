@@ -1,6 +1,7 @@
 mod api_key;
 mod auth;
 mod db;
+mod deck_files;
 mod decks;
 mod game_token;
 mod internal;
@@ -67,6 +68,9 @@ async fn main() {
         .route("/api/auth/game-token", get(game_token::create))
         .route("/api/auth/api-key", post(api_key::create))
         .route("/api/decks", get(decks::list).post(decks::create))
+        .route("/api/decks/export", get(deck_files::export))
+        .route("/api/decks/import", post(deck_files::import))
+        .route("/api/decks/bulk-delete", post(deck_files::bulk_delete))
         .route("/api/decks/{id}", get(decks::read).put(decks::update).delete(decks::remove))
         .route("/api/auth/google", get(oauth::start))
         .route("/api/auth/google/callback", get(oauth::callback))

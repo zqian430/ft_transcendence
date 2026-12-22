@@ -23,19 +23,19 @@ const DECK_SIZE: usize = 8;
 #[derive(Serialize, sqlx::FromRow)]
 pub struct Deck {
     id: i64,
-    name: String,
-    cards: Vec<String>,
+    pub name: String,
+    pub cards: Vec<String>,
 }
 
 /// body of POST /api/decks and PUT /api/decks/{id}
 #[derive(Deserialize)]
 pub struct DeckRequest {
-    name: String,
-    cards: Vec<String>,
+    pub name: String,
+    pub cards: Vec<String>,
 }
 
 /// the details are for the logs only
-fn internal_error(e: sqlx::Error) -> ApiError {
+pub fn internal_error(e: sqlx::Error) -> ApiError {
     tracing::error!(error = %e, "deck query failed");
     error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
 }
@@ -51,13 +51,13 @@ fn write_error(e: sqlx::Error) -> ApiError {
 }
 
 /// this deck does not exist, or belongs to someone else: same answer for both
-fn not_found() -> ApiError {
+pub fn not_found() -> ApiError {
     error(StatusCode::NOT_FOUND, "deck not found")
 }
 
-/// checks the rules of a deck before writing it
-fn check(deck: &DeckRequest) -> Result<(), ApiError> {
-    let bad = |message: &str| Err(error(StatusCode::BAD_REQUEST, message));
+/// checks the rules of a deck before writing it; the error is the message to show
+pub fn check(deck: &DeckRequest) -> Result<(), String> {
+    let bad = |message: &str| Err(message.to_string());
 
     let name = deck.name.trim();
     if !(1..=30).contains(&name.chars().count()) || name.chars().any(char::is_control) {
@@ -78,22 +78,22 @@ fn check(deck: &DeckRequest) -> Result<(), ApiError> {
     Ok(())
 }
 
+/// every deck of this user (also used by the export)
+pub async fn find_all(pool: &PgPool, user_id: i64) -> Result<Vec<Deck>, ApiError> {
+    sqlx::query_as::<_, Deck>("SELECT id, name, cards FROM decks WHERE user_id = $1 ORDER BY id")
+        .bind(user_id)
+        .fetch_all(pool)
+        .await
+        .map_err(internal_error)
+}
+
 /// GET /api/decks: every deck of the user
 pub async fn list(
     State(pool): State<PgPool>,
     headers: HeaderMap,
 ) -> Result<Json<Vec<Deck>>, ApiError> {
     let user_id = api_key::require_user(&pool, &headers).await?;
-
-    let decks = sqlx::query_as::<_, Deck>(
-        "SELECT id, name, cards FROM decks WHERE user_id = $1 ORDER BY id",
-    )
-    .bind(user_id)
-    .fetch_all(&pool)
-    .await
-    .map_err(internal_error)?;
-
-    Ok(Json(decks))
+    Ok(Json(find_all(&pool, user_id).await?))
 }
 
 /// GET /api/decks/{id}: one deck
@@ -124,7 +124,7 @@ pub async fn create(
 ) -> Result<(StatusCode, Json<Deck>), ApiError> {
     let user_id = api_key::require_user(&pool, &headers).await?;
     let Json(req) = body.map_err(bad_body)?;
-    check(&req)?;
+    check(&req).map_err(|message| error(StatusCode::BAD_REQUEST, &message))?;
 
     let deck = sqlx::query_as::<_, Deck>(
         "INSERT INTO decks (user_id, name, cards) VALUES ($1, $2, $3) RETURNING id, name, cards",
@@ -148,7 +148,7 @@ pub async fn update(
 ) -> Result<Json<Deck>, ApiError> {
     let user_id = api_key::require_user(&pool, &headers).await?;
     let Json(req) = body.map_err(bad_body)?;
-    check(&req)?;
+    check(&req).map_err(|message| error(StatusCode::BAD_REQUEST, &message))?;
 
     let deck = sqlx::query_as::<_, Deck>(
         "UPDATE decks SET name = $1, cards = $2 WHERE id = $3 AND user_id = $4 \

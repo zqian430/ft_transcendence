@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { postJson } from './api.ts'
-import AuthModal from './AuthModal.tsx'
-import type { Session } from './useSession.ts'
+import AuthModal from './auth/AuthModal.tsx'
+import LogoutButton from './auth/LogoutButton.tsx'
+import type { Session } from './auth/useSession.ts'
+import Button from './ui/Button.tsx'
 
 function sessionText(session: Session): string {
   switch (session.status) {
@@ -22,31 +23,18 @@ type HeaderProps = {
   onSessionChange: () => void
 }
 
-// same look for the two buttons of the header
-const headerButton = 'rounded bg-white px-3 py-1 text-slate-900 hover:bg-slate-200'
-
 function Header({ session, onSessionChange }: HeaderProps) {
   const [loginOpen, setLoginOpen] = useState(false)
-
-  async function logOut() {
-    // even if it failed, onSessionChange shows what the server thinks
-    await postJson('/api/auth/logout', {})
-    onSessionChange()
-  }
 
   return (
     <header className="flex items-center justify-between bg-slate-900 p-4 text-white">
       <span>{sessionText(session)}</span>
       {session.status === 'loggedOut' && (
-        <button type="button" onClick={() => setLoginOpen(true)} className={headerButton}>
+        <Button variant="light" onClick={() => setLoginOpen(true)}>
           Log in
-        </button>
+        </Button>
       )}
-      {session.status === 'loggedIn' && (
-        <button type="button" onClick={logOut} className={headerButton}>
-          Log out
-        </button>
-      )}
+      {session.status === 'loggedIn' && <LogoutButton onSessionChange={onSessionChange} />}
       <AuthModal
         open={loginOpen}
         onClose={() => setLoginOpen(false)}

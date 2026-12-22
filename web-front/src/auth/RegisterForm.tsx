@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { postJson } from './api.ts'
-import Button from './Button.tsx'
-import TextField from './TextField.tsx'
+import { postJson } from '../api.ts'
+import Button from '../ui/Button.tsx'
+import ErrorText from '../ui/ErrorText.tsx'
+import TextField from '../ui/TextField.tsx'
 
 function RegisterForm({ onLoggedIn }: { onLoggedIn: () => void }) {
   const [error, setError] = useState('')
@@ -47,11 +48,7 @@ function RegisterForm({ onLoggedIn }: { onLoggedIn: () => void }) {
         maxLength={128}
         hint="8 to 128 characters"
       />
-      {error && (
-        <p role="alert" className="text-sm text-red-600">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText>{error}</ErrorText>}
       <Button type="submit" disabled={sending}>
         {sending ? 'Creating the account...' : 'Create the account'}
       </Button>

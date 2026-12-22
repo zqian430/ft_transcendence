@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import GoogleButton from './GoogleButton.tsx'
 import LoginForm from './LoginForm.tsx'
-import Modal from './Modal.tsx'
+import ErrorText from '../ui/ErrorText.tsx'
+import Modal from '../ui/Modal.tsx'
 import RegisterForm from './RegisterForm.tsx'
 
 type AuthModalProps = {
@@ -25,11 +26,7 @@ function AuthModal({ open, onClose, onLoggedIn, googleError }: AuthModalProps) {
       {/* Google creates the account if needed: same button in both modes */}
       <p className="my-4 text-center text-sm text-slate-500">or</p>
       <GoogleButton />
-      {googleError && (
-        <p role="alert" className="mt-2 text-sm text-red-600">
-          {googleError}
-        </p>
-      )}
+      {googleError && <ErrorText>{googleError}</ErrorText>}
       <p className="mt-4 text-center text-sm">
         {login ? 'No account yet? ' : 'Already have an account? '}
         <button

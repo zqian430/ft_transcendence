@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { postJson } from './api.ts'
-import Button from './Button.tsx'
-import TextField from './TextField.tsx'
+import { postJson } from '../api.ts'
+import Button from '../ui/Button.tsx'
+import ErrorText from '../ui/ErrorText.tsx'
+import TextField from '../ui/TextField.tsx'
 
 function LoginForm({ onLoggedIn }: { onLoggedIn: () => void }) {
   const [error, setError] = useState('')
@@ -35,11 +36,7 @@ function LoginForm({ onLoggedIn }: { onLoggedIn: () => void }) {
         required
         maxLength={128}
       />
-      {error && (
-        <p role="alert" className="text-sm text-red-600">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText>{error}</ErrorText>}
       <Button type="submit" disabled={sending}>
         {sending ? 'Logging in...' : 'Log in'}
       </Button>

@@ -32,9 +32,31 @@ function gameStarted(): Promise<void> {
   })
 }
 
+// after a failed Google sign-in, admin-server sends the browser back to /?google_error=<code>
+// (admin-server/src/oauth.rs)
+function googleErrorText(code: string | null): string {
+  switch (code) {
+    case null:
+      return ''
+    case 'cancelled':
+      return 'Google sign-in was cancelled'
+    case 'not_configured':
+      return 'Google sign-in is not available'
+    case 'email_not_verified':
+      return 'your Google email is not verified'
+    default:
+      return 'Google sign-in failed, please try again'
+  }
+}
+
+const initialGoogleError = googleErrorText(new URLSearchParams(location.search).get('google_error'))
+// the error is read: clean the URL, so a reload does not show it again
+if (initialGoogleError) history.replaceState(null, '', location.pathname)
+
 function LoginPopup() {
   const [open, setOpen] = useState(false)
   const [loggedIn, setLoggedIn] = useState(false)
+  const [googleError, setGoogleError] = useState(initialGoogleError)
 
   // the button for a logged-in player, the popup for the others
   function showSession(session: Session) {
@@ -70,10 +92,12 @@ function LoginPopup() {
       )}
       <AuthModal
         open={open}
+        googleError={googleError}
         // no onClose: the game cannot be played without an account
         onLoggedIn={() => {
           setOpen(false)
           setLoggedIn(true)
+          setGoogleError('')
           // the game listens to it, then asks /api/auth/game-token
           window.dispatchEvent(new Event('loggedin'))
         }}

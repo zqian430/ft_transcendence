@@ -1,7 +1,7 @@
 //! Google login (OAuth 2.0 "authorization code" flow)
 use axum::{
     extract::{Query, State},
-    http::{StatusCode, header::{LOCATION, SET_COOKIE}},
+    http::{HeaderName, StatusCode, header::{LOCATION, SET_COOKIE}},
     response::{AppendHeaders, IntoResponse},
 };
 use axum_extra::extract::cookie::CookieJar;
@@ -9,11 +9,20 @@ use serde::Deserialize;
 use sqlx::PgPool;
 use std::{env, fs, sync::LazyLock};
 
-use crate::auth::{ApiError, error};
 use crate::session;
 
 /// short-lived cookie that proves the callback comes from a login we started (CSRF)
 const STATE_COOKIE: &str = "oauth_state";
+
+/// these routes are opened by the browser itself, not by fetch: a JSON error would fill
+/// the whole page. So an error is a redirect to the game page, like a success
+type LoginError = (StatusCode, [(HeaderName, String); 1]);
+
+/// only a code in the URL, never the text: anyone can write a URL, and the popup
+/// must not show a stranger's text (web-front/src/popup.tsx has the messages)
+fn login_error(code: &str) -> LoginError {
+    (StatusCode::SEE_OTHER, [(LOCATION, format!("/?google_error={code}"))])
+}
 
 struct GoogleConfig {
     client_id: String,
@@ -40,9 +49,9 @@ static GOOGLE: LazyLock<Option<GoogleConfig>> = LazyLock::new(|| {
 });
 
 /// GET /api/auth/google: send the browser to Google's login page
-pub async fn start() -> Result<impl IntoResponse, ApiError> {
+pub async fn start() -> Result<impl IntoResponse, LoginError> {
     let Some(google) = GOOGLE.as_ref() else {
-        return Err(error(StatusCode::SERVICE_UNAVAILABLE, "Google login is not configured"));
+        return Err(login_error("not_configured"));
     };
 
     let state = hex::encode(rand::random::<[u8; 16]>());
@@ -57,7 +66,7 @@ pub async fn start() -> Result<impl IntoResponse, ApiError> {
             ("prompt", "select_account"),
         ],
     )
-    .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))?;
+    .map_err(|_| login_error("failed"))?;
 
     let cookie = format!(
         "{STATE_COOKIE}={state}; HttpOnly; Secure; SameSite=Lax; Path=/api/auth/google; Max-Age=600"
@@ -96,33 +105,33 @@ pub async fn callback(
     State(pool): State<PgPool>,
     jar: CookieJar,
     Query(query): Query<CallbackQuery>,
-) -> Result<impl IntoResponse, ApiError> {
+) -> Result<impl IntoResponse, LoginError> {
     let Some(google) = GOOGLE.as_ref() else {
-        return Err(error(StatusCode::SERVICE_UNAVAILABLE, "Google login is not configured"));
+        return Err(login_error("not_configured"));
     };
     if query.error.is_some() {
-        return Err(error(StatusCode::BAD_REQUEST, "Google login was cancelled"));
+        return Err(login_error("cancelled"));
     }
 
     // the state in the URL must match the cookie set by start(): the login was started here
     let expected = jar.get(STATE_COOKIE).map(|c| c.value().to_string());
     let (Some(code), Some(state), Some(expected)) = (query.code, query.state, expected) else {
-        return Err(error(StatusCode::BAD_REQUEST, "invalid Google login, please try again"));
+        return Err(login_error("failed"));
     };
     if state != expected {
-        return Err(error(StatusCode::BAD_REQUEST, "invalid Google login, please try again"));
+        return Err(login_error("failed"));
     }
 
     let user = fetch_google_user(google, &code).await.map_err(|e| {
         tracing::warn!(error = %e, "Google token/userinfo request failed");
-        error(StatusCode::BAD_GATEWAY, "Google login failed")
+        login_error("failed")
     })?;
 
     let user_id = find_or_create_user(&pool, &user).await?;
 
     let cookie = session::create(&pool, user_id).await.map_err(|e| {
         tracing::error!(error = %e, "cannot create session");
-        error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
+        login_error("failed")
     })?;
     tracing::info!(user_id, "Google login success");
 
@@ -165,14 +174,14 @@ async fn fetch_google_user(google: &GoogleConfig, code: &str) -> Result<GoogleUs
         .await
 }
 
-fn db_error(e: sqlx::Error) -> ApiError {
+fn db_error(e: sqlx::Error) -> LoginError {
     tracing::error!(error = %e, "Google login database error");
-    error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
+    login_error("failed")
 }
 
 /// known Google account -> its user; verified email already registered -> link it;
 /// otherwise -> create a new account without password
-async fn find_or_create_user(pool: &PgPool, google: &GoogleUser) -> Result<i64, ApiError> {
+async fn find_or_create_user(pool: &PgPool, google: &GoogleUser) -> Result<i64, LoginError> {
     // 1. this Google account already logged in before
     let known = sqlx::query_scalar::<_, i64>("SELECT id FROM users WHERE google_sub = $1")
         .bind(&google.sub)
@@ -185,7 +194,7 @@ async fn find_or_create_user(pool: &PgPool, google: &GoogleUser) -> Result<i64, 
 
     // never trust an email Google has not verified
     if !google.email_verified {
-        return Err(error(StatusCode::FORBIDDEN, "your Google email is not verified"));
+        return Err(login_error("email_not_verified"));
     }
 
     // 2. email already registered with a password: link the Google account to it,
@@ -239,7 +248,7 @@ async fn find_or_create_user(pool: &PgPool, google: &GoogleUser) -> Result<i64, 
             Err(e) => return Err(db_error(e)),
         }
     }
-    Err(error(StatusCode::CONFLICT, "could not choose a username, please try again"))
+    Err(login_error("failed"))
 }
 
 /// "Jean.Dupont+x@gmail.com" -> "JeanDupontx": same rules as register (3-20 chars, letters, digits, _ -)

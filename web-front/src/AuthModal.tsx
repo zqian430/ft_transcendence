@@ -10,10 +10,12 @@ type AuthModalProps = {
   onClose?: () => void
   // the player is now logged in: the cookie is set
   onLoggedIn: () => void
+  // why the last Google sign-in failed
+  googleError?: string
 }
 
 // the login popup: one window, the login form or the register form inside
-function AuthModal({ open, onClose, onLoggedIn }: AuthModalProps) {
+function AuthModal({ open, onClose, onLoggedIn, googleError }: AuthModalProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const login = mode === 'login'
 
@@ -23,6 +25,11 @@ function AuthModal({ open, onClose, onLoggedIn }: AuthModalProps) {
       {/* Google creates the account if needed: same button in both modes */}
       <p className="my-4 text-center text-sm text-slate-500">or</p>
       <GoogleButton />
+      {googleError && (
+        <p role="alert" className="mt-2 text-sm text-red-600">
+          {googleError}
+        </p>
+      )}
       <p className="mt-4 text-center text-sm">
         {login ? 'No account yet? ' : 'Already have an account? '}
         <button

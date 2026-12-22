@@ -15,6 +15,8 @@ function RegisterForm({ onLoggedIn }: { onLoggedIn: () => void }) {
     const formElement = event.currentTarget
     const form = new FormData(formElement)
 
+    // the old error is about the previous try
+    setError(null)
     setSending(true)
     // creates the account and logs in
     const newError = await postJson('/api/auth/register', {

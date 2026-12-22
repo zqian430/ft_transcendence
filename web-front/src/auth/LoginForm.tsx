@@ -13,6 +13,8 @@ function LoginForm({ onLoggedIn }: { onLoggedIn: () => void }) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
 
+    // the old error is about the previous try
+    setError(null)
     setSending(true)
     const newError = await postJson('/api/auth/login', {
       email: form.get('email'),

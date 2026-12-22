@@ -19,7 +19,7 @@ const STATE_COOKIE: &str = "oauth_state";
 type LoginError = (StatusCode, [(HeaderName, String); 1]);
 
 /// only a code in the URL, never the text: anyone can write a URL, and the popup
-/// must not show a stranger's text (web-front/src/popup.tsx has the messages)
+/// must not show a stranger's text (web-front/src/auth/googleError.ts has the messages)
 fn login_error(code: &str) -> LoginError {
     (StatusCode::SEE_OTHER, [(LOCATION, format!("/?google_error={code}"))])
 }

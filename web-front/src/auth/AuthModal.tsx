@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import GoogleButton from './GoogleButton.tsx'
 import LoginForm from './LoginForm.tsx'
-import Modal from './Modal.tsx'
+import Modal from '../ui/Modal.tsx'
 import RegisterForm from './RegisterForm.tsx'
 
 type AuthModalProps = {

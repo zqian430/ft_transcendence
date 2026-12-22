@@ -3,10 +3,10 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { postJson } from './api.ts'
-import AuthModal from './AuthModal.tsx'
+import AuthModal from './auth/AuthModal.tsx'
 // ?inline: the CSS comes as a string inside popup.js, so the game page needs no <link>
 import css from './index.css?inline'
-import { fetchSession, type Session } from './useSession.ts'
+import { fetchSession, type Session } from './auth/useSession.ts'
 
 // what the game can call: window.openLogin()
 declare global {

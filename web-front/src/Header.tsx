@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { postJson } from './api.ts'
-import AuthModal from './AuthModal.tsx'
-import type { Session } from './useSession.ts'
+import AuthModal from './auth/AuthModal.tsx'
+import type { Session } from './auth/useSession.ts'
 
 function sessionText(session: Session): string {
   switch (session.status) {

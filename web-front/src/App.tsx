@@ -4,7 +4,7 @@ import ApiTests from './pages/ApiTests.tsx'
 import NotFound from './pages/NotFound.tsx'
 import Stats from './pages/Stats.tsx'
 import Status from './pages/Status.tsx'
-import { useSession } from './useSession.ts'
+import { useSession } from './auth/useSession.ts'
 
 // each URL used in production must also be declared in nginx.conf.template
 function App() {

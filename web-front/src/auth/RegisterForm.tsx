@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { postJson } from './api.ts'
-import Button from './Button.tsx'
-import TextField from './TextField.tsx'
+import { postJson } from '../api.ts'
+import Button from '../ui/Button.tsx'
+import TextField from '../ui/TextField.tsx'
 
 function RegisterForm({ onLoggedIn }: { onLoggedIn: () => void }) {
   const [error, setError] = useState('')

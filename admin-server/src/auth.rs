@@ -63,10 +63,17 @@ fn valid_email(email: &str) -> bool {
     }
 }
 
+/// register could not write to the database: the details are for the logs only
+fn register_failed(e: sqlx::Error) -> ApiError {
+    tracing::error!(error = %e, "register failed");
+    error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
+}
+
+/// POST /api/auth/register: creates the account and logs in (session cookie)
 pub async fn register(
     State(pool): State<PgPool>,
     body: Result<Json<RegisterRequest>, JsonRejection>,
-) -> Result<(StatusCode, Json<UserResponse>), ApiError> {
+) -> Result<impl IntoResponse, ApiError> {
     let Json(req) = body.map_err(bad_body)?;
     let username = req.username.trim();
     let email = req.email.trim();
@@ -88,32 +95,37 @@ pub async fn register(
         .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))?
         .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))?;
 
+    // all or nothing: without commit(), the database forgets the account and the session
+    let mut tx = pool.begin().await.map_err(register_failed)?;
+
     let result = sqlx::query_as::<_, (i64, String)>(
         "INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3) RETURNING id, username",
     )
     .bind(username)
     .bind(email)
     .bind(&hash)
-    .fetch_one(&pool)
+    .fetch_one(&mut *tx)
     .await;
 
-    match result {
-        Ok((id, username)) => Ok((StatusCode::CREATED, Json(UserResponse { id, username }))),
+    let (id, username) = match result {
+        Ok(row) => row,
         // a unique index refused it: its name tells which field is taken
         Err(sqlx::Error::Database(e)) if e.is_unique_violation() => {
             let message = match e.constraint() {
                 Some("users_email_lower_key") => "email already taken",
                 _ => "username already taken",
             };
-            Err(error(StatusCode::CONFLICT, message))
+            return Err(error(StatusCode::CONFLICT, message));
         }
-        Err(e) => {
-            tracing::error!(error = %e, "register failed");
-            Err(error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))
-        }
-    }
-}
+        Err(e) => return Err(register_failed(e)),
+    };
 
+    let cookie = session::create(&mut *tx, id).await.map_err(register_failed)?;
+    tx.commit().await.map_err(register_failed)?;
+    tracing::info!(user_id = id, "register success");
+
+    Ok((StatusCode::CREATED, [(SET_COOKIE, cookie)], Json(UserResponse { id, username })))
+}
 
 /// body of POST /api/auth/login
 #[derive(Deserialize)]

@@ -1,7 +1,7 @@
 //! login sessions: a random token in an HttpOnly cookie, only its SHA-256 hash in the database
 use axum_extra::extract::cookie::CookieJar;
 use sha2::{Digest, Sha256};
-use sqlx::PgPool;
+use sqlx::{PgExecutor, PgPool};
 
 /// name of the cookie that holds the session token
 const COOKIE_NAME: &str = "session";
@@ -14,8 +14,9 @@ fn hash(token: &str) -> Vec<u8> {
     Sha256::digest(token.as_bytes()).to_vec()
 }
 
-/// creates a session for this user and returns the Set-Cookie header value
-pub async fn create(pool: &PgPool, user_id: i64) -> Result<String, sqlx::Error> {
+/// creates a session for this user and returns the Set-Cookie header value.
+/// db: the pool, or a transaction (register creates the account and the session together)
+pub async fn create(db: impl PgExecutor<'_>, user_id: i64) -> Result<String, sqlx::Error> {
     // 32 random bytes = 64 hex characters, impossible to guess
     let token = hex::encode(rand::random::<[u8; 32]>());
 
@@ -24,7 +25,7 @@ pub async fn create(pool: &PgPool, user_id: i64) -> Result<String, sqlx::Error> 
     )
     .bind(hash(&token))
     .bind(user_id)
-    .execute(pool)
+    .execute(db)
     .await?;
 
     Ok(format!(

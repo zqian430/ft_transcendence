@@ -12,14 +12,14 @@ function RegisterForm({ onLoggedIn }: { onLoggedIn: () => void }) {
     // we send the form ourselves, the page must not reload
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const email = form.get('email')
-    const password = form.get('password')
 
     setSending(true)
-    // register creates the account but does not log in: we log in right after
-    const message =
-      (await postJson('/api/auth/register', { username: form.get('username'), email, password })) ??
-      (await postJson('/api/auth/login', { email, password }))
+    // creates the account and logs in
+    const message = await postJson('/api/auth/register', {
+      username: form.get('username'),
+      email: form.get('email'),
+      password: form.get('password'),
+    })
     setSending(false)
 
     if (message) setError(message)

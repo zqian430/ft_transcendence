@@ -12,10 +12,12 @@ use crate::constants::{GAME_DURATION, GAME_OVER_DELAY};
 use crate::exchange::{EventTarget, OutgoingEvent, PendingEvents};
 use crate::player::{Names, Player};
 
-/// when the game ended (one team left or none) and if the winners were announced
+/// when the game ended (one team left or none), who won and if the winners were announced
 #[derive(Resource, Debug, Default)]
 pub struct GameOver {
     pub(crate) ended_at: Option<Instant>,
+    /// names of the winners, fixed when the game ends (empty if everybody lost)
+    pub(crate) winners: Vec<String>,
     pub(crate) announced: bool,
 }
 
@@ -39,8 +41,8 @@ pub(crate) fn end_game_on_timeout(
         .extend(alive.iter().map(|player| (player.id, None)));
 }
 
-/// once the game ended (at most one team still plays), sends the winners to everybody
-/// after GAME_OVER_DELAY: the players of the team left, nobody if all lost
+/// fixes the winners as soon as the game ends (at most one team still plays): the players of
+/// the team left, nobody if all lost; sends them to everybody after GAME_OVER_DELAY
 pub(crate) fn announce_game_over(
     clock: Res<GameClock>,
     players: Query<&Player>,
@@ -51,16 +53,25 @@ pub(crate) fn announce_game_over(
     if state.announced {
         return;
     }
+    if let Some(ended_at) = state.ended_at {
+        if clock.now >= ended_at + GAME_OVER_DELAY {
+            events.0.push(OutgoingEvent {
+                target: EventTarget::All,
+                event: GameEvent::GameOver {
+                    winners: state.winners.clone(),
+                },
+            });
+            state.announced = true;
+        }
+        return;
+    }
+
     let alive: Vec<&Player> = players.iter().filter(|player| !player.eliminated).collect();
     if alive.iter().any(|player| player.team != alive[0].team) {
         return;
     }
-    let ended_at = *state.ended_at.get_or_insert(clock.now);
-    if clock.now < ended_at + GAME_OVER_DELAY {
-        return;
-    }
-
-    let winners: Vec<String> = match alive.first() {
+    state.ended_at = Some(clock.now);
+    state.winners = match alive.first() {
         Some(survivor) => players
             .iter()
             .filter(|player| player.team == survivor.team)
@@ -68,9 +79,4 @@ pub(crate) fn announce_game_over(
             .collect(),
         None => Vec::new(),
     };
-    events.0.push(OutgoingEvent {
-        target: EventTarget::All,
-        event: GameEvent::GameOver { winners },
-    });
-    state.announced = true;
 }

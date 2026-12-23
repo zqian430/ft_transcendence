@@ -269,9 +269,15 @@ impl Client {
         };
         let msg = match outgoing {
             ToClient::Msg(msg) => {
-                // the client can still chat
-                if matches!(msg, ServerMsg::Game(GameEvent::GameOver { .. })) {
-                    self.eliminated = false;
+                match &msg {
+                    ServerMsg::Game(GameEvent::PlayerEliminated { player })
+                        if *player == self.user =>
+                    {
+                        self.eliminated = true;
+                    }
+                    // the client can still chat
+                    ServerMsg::Game(GameEvent::GameOver { .. }) => self.eliminated = false,
+                    _ => {}
                 }
                 msg
             }

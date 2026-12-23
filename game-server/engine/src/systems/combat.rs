@@ -387,8 +387,10 @@ pub(crate) fn eliminate_players(
         }
         eliminated_player.eliminated = true;
         events.0.push(OutgoingEvent {
-            target: EventTarget::Player(eliminated_player.id),
-            event: GameEvent::Eliminated,
+            target: EventTarget::All,
+            event: GameEvent::PlayerEliminated {
+                player: eliminated_player.name.clone(),
+            },
         });
     }
     for (entity, position, owner) in &entities {

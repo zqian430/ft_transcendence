@@ -40,6 +40,9 @@ pub enum AllianceCancelReason {
 pub struct PlayerState {
     pub name: String,
     pub element: Option<Element>,
+    /// true if he is eliminated and only watches the game
+    #[serde(default)]
+    pub eliminated: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]

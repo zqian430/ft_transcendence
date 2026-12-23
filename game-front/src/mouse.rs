@@ -8,6 +8,10 @@ use crate::parse_map::CurrentMap;
 #[derive(Resource, Default)]
 pub struct HoveredCell(pub Option<Hex>);
 
+// the player clicked on a cell of the map (never sent when they drag the camera)
+#[derive(Message)]
+pub struct MapClick(pub Hex);
+
 pub fn update_hovered_cell(
     window: Single<&Window>,
     camera: Single<(&Camera, &GlobalTransform), With<OrthoCam>>,
@@ -35,3 +39,9 @@ fn cell_under_mouse(window: &Window, camera: &Camera, transform: &GlobalTransfor
     // same layout as draw_map, the other way round: from a position to a cell
     Some(HexLayout::pointy().world_pos_to_hex(Vec2::new(point.x, point.z)))
 }
+
+pub fn log_map_click(mut clicks: MessageReader<MapClick>) {
+    for MapClick(cell) in clicks.read() {
+        debug!("click on the cell {}, {}", cell.x, cell.y);
+    }
+} 

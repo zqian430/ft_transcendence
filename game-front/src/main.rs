@@ -4,6 +4,7 @@ use bevy::prelude::*;
 mod camera;
 mod game_state;
 mod map;
+mod mouse;
 mod parse_map;
 mod remove_loading;
 mod state;
@@ -12,6 +13,7 @@ mod ui;
 use crate::parse_map::draw_map;
 use crate::ui::intro_screen::despawn_intro_ui;
 use game_state::AppState;
+use mouse::{HoveredCell, update_hovered_cell};
 
 use state::intro::keyboard_input;
 
@@ -63,6 +65,7 @@ fn main() {
         )
         .init_state::<AppState>()
         .add_plugins(LoadingScreenPlugin)
+        .init_resource::<HoveredCell>()
         .add_systems(Startup, perspective_setup)
         // intro
         .add_systems(OnEnter(AppState::Intro), (intro_ui, spawn_rect_transition))
@@ -97,6 +100,7 @@ fn main() {
             (
                 keyboard_input_in_game.run_if(in_state(AppState::InGame)),
                 mouse_move_input_game.run_if(in_state(AppState::InGame)),
+                update_hovered_cell.run_if(in_state(AppState::InGame)),
                 zoom_scroll.run_if(in_state(AppState::InGame)),
             ),
         )

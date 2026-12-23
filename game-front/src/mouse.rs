@@ -1,0 +1,37 @@
+use bevy::prelude::*;
+use hexx::{Hex, HexLayout};
+
+use crate::camera::ortho_cam::OrthoCam;
+use crate::parse_map::CurrentMap;
+
+// the map cell under the mouse, None when the mouse is not on the map
+#[derive(Resource, Default)]
+pub struct HoveredCell(pub Option<Hex>);
+
+pub fn update_hovered_cell(
+    window: Single<&Window>,
+    camera: Single<(&Camera, &GlobalTransform), With<OrthoCam>>,
+    map: Res<CurrentMap>,
+    mut hovered: ResMut<HoveredCell>,
+) {
+    let (camera, camera_transform) = *camera;
+    let cell = cell_under_mouse(&window, camera, camera_transform)
+        .filter(|cell| map.cells.iter().any(|(hex, _)| hex == cell));
+
+    // only when it changes, not on every frame
+    if cell != hovered.0 {
+        debug!("cell under the mouse: {cell:?}");
+        hovered.0 = cell;
+    }
+}
+
+fn cell_under_mouse(window: &Window, camera: &Camera, transform: &GlobalTransform) -> Option<Hex> {
+    let mouse = window.cursor_position()?;
+    // the line that goes from the camera through the mouse, into the scene
+    let ray = camera.viewport_to_world(transform, mouse).ok()?;
+    // where this line touches the ground (y = 0)
+    let distance = ray.intersect_plane(Vec3::ZERO, InfinitePlane3d::new(Vec3::Y))?;
+    let point = ray.get_point(distance);
+    // same layout as draw_map, the other way round: from a position to a cell
+    Some(HexLayout::pointy().world_pos_to_hex(Vec2::new(point.x, point.z)))
+}

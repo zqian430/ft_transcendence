@@ -1,25 +1,27 @@
 use bevy::prelude::*;
+use crate::network::ConnectionStatus;
 
 #[derive(Component)]
-pub struct ConnectionUi;
+pub struct StatusText;
 
-pub fn connection_ui(mut commands: Commands) {
+pub fn status_ui(mut commands: Commands) {
     commands.spawn((
-        Text::new("Create an account"),
+        Text::new(""),
         TextFont::from_font_size(32.0),
         TextColor::WHITE,
         Node {
             position_type: PositionType::Absolute,
-            top: Val::Percent(15.0),
+            top: Val::Percent(40.0),
             left: Val::Percent(5.0),
             ..default()
         },
-        ConnectionUi,
+        GlobalZIndex(1),
+        StatusText,
     ));
 }
 
-pub fn despawn_connection_ui(mut commands: Commands, query: Query<Entity, With<ConnectionUi>>) {
-    for entity in &query {
-        commands.entity(entity).despawn();
+pub fn update_status(status: Res<ConnectionStatus>, mut text: Single<&mut Text, With<StatusText>>) {
+    if status.is_changed() {
+        text.0 = status.0.to_string();
     }
 }

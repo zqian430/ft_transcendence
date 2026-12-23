@@ -20,6 +20,7 @@ use crate::map::spawn_desert;
 use crate::map::spawn_water;
 use crate::map::spawn_water::choose_coast;
 use crate::map::spawn_water::water_neighbors;
+use crate::map::variants::spawn_variant;
 
 #[derive(Resource, Deref, DerefMut)]
 pub struct CurrentMap(pub Map);
@@ -52,6 +53,11 @@ pub fn draw_map(mut commands: Commands, map: Res<CurrentMap>, asset_server: Res<
     for (hex, cell) in &map.cells {
         let pos: Vec2 = layout.hex_to_world_pos(*hex);
 
+        // a base or a well takes the whole cell: no tree, rock or mountain on it
+        if map.bases.contains(hex) || map.resources.contains(hex) {
+            spawn_plain::spawn_plain(&mut commands, &asset_server, pos);
+            continue;
+        }
         if cell.terrain == CellTerrain::Plain {
             let random_number = hash_hex(*hex, 0);
 
@@ -68,6 +74,10 @@ pub fn draw_map(mut commands: Commands, map: Res<CurrentMap>, asset_server: Res<
         if cell.terrain == CellTerrain::Water {
             let neighbor = water_neighbors(*hex, &map.cells);
             let choose_coast = choose_coast(neighbor);
+            // the coast tiles are already different from each other
+            if choose_coast.is_none() {
+                spawn_variant(&mut commands, &asset_server, pos, *hex, cell.terrain);
+            }
             spawn_water::spawn_water(&mut commands, &asset_server, pos, choose_coast);
         }
         if cell.terrain == CellTerrain::Forest {
@@ -80,13 +90,19 @@ pub fn draw_map(mut commands: Commands, map: Res<CurrentMap>, asset_server: Res<
         }
         if cell.terrain == CellTerrain::Mud {
             spawn_mud::spawn_mud(&mut commands, &asset_server, pos);
+            spawn_variant(&mut commands, &asset_server, pos, *hex, cell.terrain);
         }
         if cell.terrain == CellTerrain::Desert {
             spawn_desert::spawn_desert(&mut commands, &asset_server, pos);
+            spawn_variant(&mut commands, &asset_server, pos, *hex, cell.terrain);
         }
     }
     for hex in &map.bases {
         let pos: Vec2 = layout.hex_to_world_pos(*hex);
         spawn_bases::spawn_building(&mut commands, &asset_server, pos);
+    }
+    for hex in &map.resources {
+        let pos: Vec2 = layout.hex_to_world_pos(*hex);
+        spawn_bases::spawn_well(&mut commands, &asset_server, pos);
     }
 }

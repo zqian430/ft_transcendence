@@ -16,6 +16,7 @@ pub fn keyboard_input_connection(
     }
     if cfg!(debug_assertions) {
         // "make web" has no server: the lobby still opens in a debug build
+        status.0 = "";
         next.set(AppState::Lobby);
     } else {
         status.0 = "Connecting...";

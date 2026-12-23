@@ -5,6 +5,7 @@ mod camera;
 mod game_state;
 mod map;
 mod mouse;
+mod network;
 mod parse_map;
 mod remove_loading;
 mod state;
@@ -14,6 +15,7 @@ use crate::parse_map::draw_map;
 use crate::ui::intro_screen::despawn_intro_ui;
 use game_state::AppState;
 use mouse::{HoveredCell, MapClick, log_map_click, update_hovered_cell};
+use network::{NetworkPlugin, start_connection};
 
 use state::intro::keyboard_input;
 
@@ -23,8 +25,7 @@ use state::in_game::mouse_move_input_game;
 use state::in_game::zoom_scroll;
 use state::lobby::keyboard_input_lobby;
 
-use ui::connection_screen::connection_ui;
-use ui::connection_screen::despawn_connection_ui;
+use ui::connection_screen::{status_ui, update_status};
 
 use ui::intro_screen::intro_ui;
 use ui::intro_screen::spawn_rect_transition;
@@ -65,17 +66,19 @@ fn main() {
         )
         .init_state::<AppState>()
         .add_plugins(LoadingScreenPlugin)
+        .add_plugins(NetworkPlugin)
         .init_resource::<HoveredCell>()
         .add_message::<MapClick>()
         .add_systems(Startup, perspective_setup)
+        .add_systems(Startup, status_ui)
         // intro
         .add_systems(OnEnter(AppState::Intro), (intro_ui, spawn_rect_transition))
         .add_systems(OnExit(AppState::Intro), despawn_intro_ui)
         .add_systems(Update, keyboard_input.run_if(in_state(AppState::Intro)))
         .add_systems(Update, tick_rect_transition)
         // connection
-        .add_systems(OnEnter(AppState::Connection), connection_ui)
-        .add_systems(OnExit(AppState::Connection), despawn_connection_ui)
+        .add_systems(OnEnter(AppState::Connection), start_connection)
+        .add_systems(Update, update_status)
         .add_systems(
             Update,
             keyboard_input_connection.run_if(in_state(AppState::Connection)),

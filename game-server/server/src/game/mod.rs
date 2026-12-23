@@ -7,7 +7,7 @@ use std::{collections::HashMap, fmt, sync::Arc};
 use game_engine::{
     CardDatabase, Engine, EventTarget, GameCommand, OutgoingEvent, PlayerId, PlayerNames,
 };
-use game_protocol::{GameEvent, GameMsg, PassiveTree, ServerMsg, TeamMode};
+use game_protocol::{GameMsg, PassiveTree, ServerMsg, TeamMode};
 use tokio::{
     sync::mpsc,
     time::{MissedTickBehavior, interval},
@@ -147,9 +147,6 @@ fn dispatch_events(
             }
             EventTarget::Player(pid) => {
                 if let Some(sender) = player_senders.get(&pid) {
-                    if matches!(out.event, GameEvent::Eliminated) {
-                        sender.send_eliminated();
-                    }
                     sender.send(ServerMsg::Game(out.event));
                 }
             }

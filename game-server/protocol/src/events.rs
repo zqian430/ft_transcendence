@@ -266,8 +266,10 @@ pub enum GameEvent {
     GameOver {
         winners: Vec<String>,
     },
-    /// sent to a player who is eliminated (base destroyed, surrender): he only watches now
-    Eliminated,
+    /// sent to everybody when `player` is eliminated
+    PlayerEliminated {
+        player: String,
+    },
 
     // Special events
     SpecialGameEvent(SpecialGameEvent),

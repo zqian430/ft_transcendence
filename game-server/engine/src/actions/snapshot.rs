@@ -86,6 +86,7 @@ pub fn generate_snapshot(
         let state = PlayerState {
             name: get_player_name(players_names, PlayerId(id as u8)),
             element: other.element,
+            eliminated: other.eliminated,
         };
         if other.team == player_data.team {
             teammates.push(state);

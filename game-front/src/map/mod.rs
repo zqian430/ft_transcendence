@@ -11,3 +11,4 @@ pub mod spawn_moutain;
 pub mod spawn_mud;
 pub mod spawn_desert;
 pub mod tree;
+pub mod variants;

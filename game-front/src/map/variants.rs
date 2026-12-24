@@ -23,14 +23,15 @@ const DESERT: &[&str] = &["rock_single_A", "rock_single_B", "rock_single_C", "ro
 pub struct TileVariant;
 
 /// adds 0 to 3 small models: everything comes from the cell, so a cell always looks the same
-pub fn spawn_variant(commands: &mut Commands, asset_server: &AssetServer, pos: Vec2, hex: Hex, terrain: CellTerrain) {
+pub fn spawn_variant(commands: &mut Commands, asset_server: &AssetServer, pos: Vec2, hex: Hex, terrain: CellTerrain) -> Vec<Entity> {
     let (models, height, scale) = match terrain {
         CellTerrain::Water => (WATER, WATER_LEVEL, 2.5),
         CellTerrain::Mud => (MUD, 0.0, 2.0),
         CellTerrain::Desert => (DESERT, 0.0, 1.5),
-        _ => return,
+        _ => return Vec::new(),
     };
     let count = (hash_hex(hex, 1) * (MAX_MODELS + 1) as f32) as u32;
+    let mut spawned = Vec::new();
     let first_angle = hash_hex(hex, 2) * TAU;
 
     for i in 0..count {
@@ -40,12 +41,14 @@ pub fn spawn_variant(commands: &mut Commands, asset_server: &AssetServer, pos: V
         let offset = Vec2::from_angle(angle) * 0.5 * TILE_SCALE;
         let path = format!("KayKit_Medieval/Assets/gltf/decoration/nature/{model}.gltf");
 
-        commands.spawn((
+        let entity = commands.spawn((
             TileVariant,
             WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset(path))),
             Transform::from_xyz(pos.x + offset.x, height, pos.y + offset.y)
                 .with_rotation(Quat::from_rotation_y(angle))
                 .with_scale(Vec3::splat(scale * TILE_SCALE)),
         ));
+        spawned.push(entity.id());
     }
+    spawned
 }

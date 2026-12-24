@@ -11,7 +11,7 @@ mod remove_loading;
 mod state;
 mod ui;
 
-use crate::parse_map::draw_map;
+use crate::parse_map::{CurrentMap, draw_map, load_test_map, receive_map};
 use crate::ui::intro_screen::despawn_intro_ui;
 use game_state::AppState;
 use mouse::{HoveredCell, MapClick, log_map_click, update_hovered_cell};
@@ -44,7 +44,6 @@ use camera::persp_cam::perspective_setup;
 
 use camera::ortho_cam::ortho_setup;
 
-use parse_map::get_map;
 use remove_loading::LoadingScreenPlugin;
 
 fn main() {
@@ -68,6 +67,7 @@ fn main() {
         .add_plugins(LoadingScreenPlugin)
         .add_plugins(NetworkPlugin)
         .init_resource::<HoveredCell>()
+        .init_resource::<CurrentMap>()
         .add_message::<MapClick>()
         .add_systems(Startup, perspective_setup)
         .add_systems(Startup, status_ui)
@@ -96,9 +96,13 @@ fn main() {
         // in_game
         .add_systems(
             OnEnter(AppState::InGame),
-            (ortho_setup, in_game_ui, get_map, draw_map, draw_card).chain(),
+            (load_test_map, ortho_setup, in_game_ui, draw_card).chain(),
         )
         .add_systems(OnExit(AppState::InGame), despawn_in_game_ui)
+        .add_systems(
+            Update,
+            (receive_map, draw_map.run_if(in_state(AppState::InGame))).chain(),
+        )
         .add_systems(
             Update,
             (

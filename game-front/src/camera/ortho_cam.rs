@@ -1,14 +1,16 @@
 use bevy::camera::ScalingMode;
 use bevy::prelude::*;
 
+use crate::parse_map::CurrentMap;
+
 #[derive(Component)]
 pub struct OrthoCam;
 
 // use this cam for the game
-pub fn ortho_setup(mut commands: Commands) {
+pub fn ortho_setup(mut commands: Commands, map: Res<CurrentMap>) {
     // setup angle cam, when playing
     // let target = Vec3::new(0.0, 0.75, 0.0);
-    let target = Vec3::new(45.9, 0.0, 43.5);
+    let target = Vec3::new(map.home.x, 0.0, map.home.y);
     let yaw = 45.0_f32.to_radians();
     let pitch = 35.264_f32.to_radians();
     let dist = 100.0;

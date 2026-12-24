@@ -20,7 +20,7 @@ pub fn update_hovered_cell(
 ) {
     let (camera, camera_transform) = *camera;
     let cell = cell_under_mouse(&window, camera, camera_transform)
-        .filter(|cell| map.cells.iter().any(|(hex, _)| hex == cell));
+        .filter(|cell| map.cells.contains_key(cell));
 
     // only when it changes, not on every frame
     if cell != hovered.0 {

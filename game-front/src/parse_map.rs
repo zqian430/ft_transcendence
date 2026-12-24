@@ -26,6 +26,9 @@ use crate::map::spawn_water::water_neighbors;
 use crate::map::variants::spawn_variant;
 use crate::network::FromServer;
 
+/// card name of the main base, the same as in game-server (BASE_CARD)
+const BASE_CARD: &str = "Base";
+
 /// the part of the map the player knows
 #[derive(Resource, Default)]
 pub struct CurrentMap {
@@ -73,33 +76,35 @@ pub fn receive_map(
 ) {
     for FromServer(message) in messages.read() {
         match message {
-            // there is no map in the snapshot until the player has chosen an element
-            ServerMsg::Game(event @ GameEvent::Snapshot { map: Some(_), .. }) => {
-                read_snapshot(event, &mut commands, &mut map);
-                next.set_if_different(AppState::InGame);
-            }
             ServerMsg::Game(GameEvent::CellsRevealed { cells, bases, resources }) => {
                 map.add(cells, bases, resources);
+            }
+            ServerMsg::Game(event) => {
+                if read_snapshot(event, &mut commands, &mut map) {
+                    next.set_if_different(AppState::InGame);
+                }
             }
             _ => {}
         }
     }
 }
 
-fn read_snapshot(event: &GameEvent, commands: &mut Commands, current: &mut CurrentMap) {
+/// returns false when there is no map in this event: the server sends it once the player has chosen an element
+fn read_snapshot(event: &GameEvent, commands: &mut Commands, current: &mut CurrentMap) -> bool {
     let GameEvent::Snapshot { map: Some(map), hand, hand_costs, entities, teammates, opponents, .. } = event else {
-        return;
+        return false;
     };
     current.add(&map.cells, &map.bases, &map.resources);
 
-    // the player's own base is the one that belongs to none of the others
-    let is_other = |name: &String| teammates.iter().chain(opponents).any(|player| player.name == *name);
-    let own_base = entities
-        .iter()
-        .find(|entity| entity.card == "Base" && entity.owner.as_ref().is_some_and(|name| !is_other(name)));
+    // the player's own base: its owner is not one of the other players
+    let others: Vec<&String> = teammates.iter().chain(opponents).map(|player| &player.name).collect();
+    let own_base = entities.iter().find(|entity| {
+        entity.card == BASE_CARD && entity.owner.as_ref().is_some_and(|owner| !others.contains(&owner))
+    });
     if let Some(base) = own_base {
         current.home = Vec2::new(base.x, base.y);
     } else if let Some(base) = map.bases.first() {
+        // the test map has no entities
         current.home = HexLayout::pointy().hex_to_world_pos(*base);
     }
 
@@ -107,6 +112,7 @@ fn read_snapshot(event: &GameEvent, commands: &mut Commands, current: &mut Curre
         cards: hand.clone(),
         costs: hand_costs.clone(),
     });
+    true
 }
 
 /// a map to work on the game without game-server ("make web")
@@ -128,19 +134,22 @@ pub fn draw_map(mut commands: Commands, mut current: ResMut<CurrentMap>, asset_s
     }
     let layout = HexLayout::pointy();
     let map = &mut *current;
+    // takes the list and leaves an empty one: each cell is drawn once
+    let to_draw = std::mem::take(&mut map.to_draw);
 
-    for hex in &std::mem::take(&mut map.to_draw) {
+    for hex in &to_draw {
         let cell = &map.cells[hex];
         let pos: Vec2 = layout.hex_to_world_pos(*hex);
 
         // a base or a well takes the whole cell: no tree, rock or mountain on it
-        if map.bases.contains(hex) || map.resources.contains(hex) {
+        if map.bases.contains(hex) {
             spawn_plain::spawn_plain(&mut commands, &asset_server, pos);
-            if map.bases.contains(hex) {
-                spawn_bases::spawn_building(&mut commands, &asset_server, pos);
-            } else {
-                spawn_bases::spawn_well(&mut commands, &asset_server, pos);
-            }
+            spawn_bases::spawn_building(&mut commands, &asset_server, pos);
+            continue;
+        }
+        if map.resources.contains(hex) {
+            spawn_plain::spawn_plain(&mut commands, &asset_server, pos);
+            spawn_bases::spawn_well(&mut commands, &asset_server, pos);
             continue;
         }
         if cell.terrain == CellTerrain::Plain {

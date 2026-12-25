@@ -1,11 +1,16 @@
 //! profile pictures, stored in the avatars table
 use axum::{
     body::Bytes,
-    extract::{State, rejection::BytesRejection},
-    http::StatusCode,
+    extract::{Path, State, rejection::BytesRejection},
+    http::{
+        HeaderMap, StatusCode,
+        header::{CACHE_CONTROL, CONTENT_TYPE, ETAG, IF_NONE_MATCH, X_CONTENT_TYPE_OPTIONS},
+    },
+    response::{IntoResponse, Response},
 };
 use axum_extra::extract::cookie::CookieJar;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, imageops::FilterType};
+use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use std::io::Cursor;
 
@@ -21,6 +26,9 @@ const MAX_SIDE: u32 = 1024;
 
 /// width and height of the pictures we store
 const SIDE: u32 = 256;
+
+/// shown for a user who has no avatar; the file is copied into the program at compile time
+const DEFAULT_AVATAR: &[u8] = include_bytes!("default_avatar.png");
 
 /// the details are for the logs only
 fn internal_error(e: sqlx::Error) -> ApiError {
@@ -101,4 +109,49 @@ pub async fn update_me(
     .map_err(internal_error)?;
 
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// GET /api/users/{id}/avatar: the avatar of any user, or the default picture.
+/// For logged-in users only, like the profile
+pub async fn read(
+    State(pool): State<PgPool>,
+    Path(id): Path<i64>,
+    jar: CookieJar,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    if session::current_user(&pool, &jar).await.map_err(internal_error)?.is_none() {
+        return Err(error(StatusCode::UNAUTHORIZED, "not logged in"));
+    }
+
+    // LEFT JOIN keeps a user without avatar: no row = unknown user, NULL image = no avatar
+    let row = sqlx::query_scalar::<_, Option<Vec<u8>>>(
+        "SELECT avatars.image FROM users \
+         LEFT JOIN avatars ON avatars.user_id = users.id WHERE users.id = $1",
+    )
+    .bind(id)
+    .fetch_optional(&pool)
+    .await
+    .map_err(internal_error)?;
+
+    let Some(image) = row else {
+        return Err(error(StatusCode::NOT_FOUND, "user not found"));
+    };
+    let image = image.unwrap_or_else(|| DEFAULT_AVATAR.to_vec());
+
+    // a fingerprint of the picture: another picture has another one
+    let etag = format!("\"{}\"", hex::encode(Sha256::digest(&image)));
+    let cache = [
+        // the browser keeps the picture, but asks if it changed before showing it again
+        (CACHE_CONTROL, "private, no-cache".to_string()),
+        (ETAG, etag.clone()),
+    ];
+
+    // the browser already has this picture: no need to send it again
+    if headers.get(IF_NONE_MATCH).is_some_and(|value| value.as_bytes() == etag.as_bytes()) {
+        return Ok((StatusCode::NOT_MODIFIED, cache).into_response());
+    }
+
+    // nosniff: the browser must treat the file as a picture, never guess another type
+    let kind = [(CONTENT_TYPE, "image/png"), (X_CONTENT_TYPE_OPTIONS, "nosniff")];
+    Ok((cache, kind, image).into_response())
 }

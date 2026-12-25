@@ -79,6 +79,7 @@ async fn main() {
         .route("/api/users/me", put(users::update_me))
         .route("/api/users/me/avatar", put(avatars::update_me))
         .route("/api/users/{id}", get(users::read))
+        .route("/api/users/{id}/avatar", get(avatars::read))
         .merge(internal::router())
         .with_state(pool);
 

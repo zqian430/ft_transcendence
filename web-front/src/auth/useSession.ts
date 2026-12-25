@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 // what GET /api/auth/me returns when the player is logged in (null if not)
-type User = { id: number; username: string }
+export type User = { id: number; username: string }
 
 export type Session =
   | { status: 'loading' }

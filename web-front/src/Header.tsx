@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import AuthModal from './auth/AuthModal.tsx'
-import LogoutButton from './auth/LogoutButton.tsx'
+import UserMenu from './auth/UserMenu.tsx'
 import type { Session } from './auth/useSession.ts'
 import Button from './ui/Button.tsx'
 
@@ -34,7 +34,9 @@ function Header({ session, onSessionChange }: HeaderProps) {
           Log in
         </Button>
       )}
-      {session.status === 'loggedIn' && <LogoutButton onSessionChange={onSessionChange} />}
+      {session.status === 'loggedIn' && (
+        <UserMenu user={session.user} onSessionChange={onSessionChange} />
+      )}
       {loginOpen && (
         <AuthModal
           onClose={() => setLoginOpen(false)}

@@ -1,4 +1,5 @@
 use bevy::prelude::*;
+use game_protocol::EntityId;
 
 /// what the next click on the map is for
 #[derive(Resource, Default, Clone, PartialEq, Debug)]
@@ -7,4 +8,6 @@ pub enum Selection {
     Nothing,
     /// play this card
     Card(String),
+    /// send this unit
+    Unit(EntityId),
 }

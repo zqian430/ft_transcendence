@@ -45,6 +45,7 @@ use selection::Selection;
 use units::deployed::{OtherPlayers, Units, move_units, receive_units};
 use units::labels::{spawn_labels, update_labels};
 use units::models::UnitModels;
+use units::select::{select_unit, show_selected_unit};
 
 use camera::persp_cam::despawn_cam;
 use camera::persp_cam::despawn_cam_background;
@@ -143,13 +144,15 @@ fn main() {
                 .after(receive_hand)
                 .run_if(in_state(AppState::InGame).and_then(resource_changed::<CurrentHand>)),
         )
-        // play a card
+        // play a card, send a unit
         .add_observer(choose_card)
         .add_systems(
             Update,
-            (play_card, cancel_selection, show_chosen_card)
+            // select_unit is first: the click that plays a card must not select a unit too
+            (select_unit, play_card, cancel_selection, show_chosen_card, show_selected_unit)
                 .chain()
                 .after(mouse_move_input_game)
+                .after(receive_units)
                 .run_if(in_state(AppState::InGame)),
         )
         .run();

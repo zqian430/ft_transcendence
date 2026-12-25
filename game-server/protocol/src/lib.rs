@@ -13,6 +13,6 @@ pub use events::{
 };
 pub use exchange::{ClientMsg, ServerMsg};
 pub use map::{Cell, CellKind, CellTerrain, Map};
-pub use messages::{ChatMsg, DeckMsg, GameMsg, MatchmakingMsg, Target, TeamMode};
+pub use messages::{ChatMsg, DeckMsg, GameMsg, MatchmakingMsg, Target, TeamMode, UpdateCardTarget};
 pub use passives::{PassiveBonus, PassiveNode, PassiveTree, PassiveUpgradeState, PassivesState};
 pub use utils::Element;

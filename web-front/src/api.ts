@@ -3,11 +3,20 @@ export type ApiError = { message: string; field?: string }
 
 const unavailable = 'server unavailable, please try again'
 
+// POST creates something, PUT replaces something that exists
+export function postJson(path: string, body: unknown) {
+  return sendJson('POST', path, body)
+}
+
+export function putJson(path: string, body: unknown) {
+  return sendJson('PUT', path, body)
+}
+
 // sends JSON to the server: returns its error, or null if it worked
-export async function postJson(path: string, body: unknown): Promise<ApiError | null> {
+async function sendJson(method: string, path: string, body: unknown): Promise<ApiError | null> {
   try {
     const response = await fetch(path, {
-      method: 'POST',
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })

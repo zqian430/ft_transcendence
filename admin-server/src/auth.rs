@@ -36,7 +36,7 @@ pub fn error(status: StatusCode, message: &str) -> ApiError {
 }
 
 /// error caused by one field of a form: the page shows it under this field
-fn field_error(status: StatusCode, field: &str, message: &str) -> ApiError {
+pub fn field_error(status: StatusCode, field: &str, message: &str) -> ApiError {
     (status, Json(json!({ "error": message, "field": field })))
 }
 
@@ -53,7 +53,7 @@ pub fn bad_body(rejection: JsonRejection) -> ApiError {
 }
 
 /// 3-20 characters: letters, digits, _ or -
-fn valid_username(name: &str) -> bool {
+pub fn valid_username(name: &str) -> bool {
     (3..=20).contains(&name.len())
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }

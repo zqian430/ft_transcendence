@@ -14,7 +14,7 @@ use axum::{
     Router,
     extract::State,
     http::StatusCode,
-    routing::{get, post},
+    routing::{get, post, put},
 };
 use sqlx::PgPool;
 use std::{env, sync::LazyLock, time::Duration};
@@ -75,6 +75,7 @@ async fn main() {
         .route("/api/decks/{id}", get(decks::read).put(decks::update).delete(decks::remove))
         .route("/api/auth/google", get(oauth::start))
         .route("/api/auth/google/callback", get(oauth::callback))
+        .route("/api/users/me", put(users::update_me))
         .route("/api/users/{id}", get(users::read))
         .merge(internal::router())
         .with_state(pool);

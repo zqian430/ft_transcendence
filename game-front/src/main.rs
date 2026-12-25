@@ -8,6 +8,7 @@ mod mouse;
 mod network;
 mod parse_map;
 mod remove_loading;
+mod selection;
 mod state;
 mod ui;
 mod units;
@@ -38,7 +39,9 @@ use ui::lobby_screen::lobby_ui;
 use ui::in_game_screen::despawn_in_game_ui;
 use ui::in_game_screen::in_game_ui;
 use ui::hand::{draw_hand, receive_hand};
+use ui::play_card::{cancel_selection, choose_card, play_card, show_chosen_card};
 
+use selection::Selection;
 use units::deployed::{OtherPlayers, Units, move_units, receive_units};
 use units::labels::{spawn_labels, update_labels};
 use units::models::UnitModels;
@@ -77,6 +80,7 @@ fn main() {
         .init_resource::<Units>()
         .init_resource::<OtherPlayers>()
         .init_resource::<UnitModels>()
+        .init_resource::<Selection>()
         .add_message::<MapClick>()
         .add_systems(Startup, perspective_setup)
         .add_systems(Startup, status_ui)
@@ -138,6 +142,15 @@ fn main() {
             draw_hand
                 .after(receive_hand)
                 .run_if(in_state(AppState::InGame).and_then(resource_changed::<CurrentHand>)),
+        )
+        // play a card
+        .add_observer(choose_card)
+        .add_systems(
+            Update,
+            (play_card, cancel_selection, show_chosen_card)
+                .chain()
+                .after(mouse_move_input_game)
+                .run_if(in_state(AppState::InGame)),
         )
         .run();
 }

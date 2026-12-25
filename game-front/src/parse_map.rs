@@ -61,7 +61,7 @@ impl CurrentMap {
     }
 }
 
-#[derive(Resource)]
+#[derive(Resource, Default)]
 pub struct CurrentHand {
     pub cards: Vec<String>,
     pub costs: Vec<u32>,

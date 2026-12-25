@@ -1,0 +1,124 @@
+use bevy::prelude::*;
+use bevy::picking::hover::Hovered;
+use bevy::ui_widgets::Button;
+use game_protocol::GameEvent;
+use game_protocol::ServerMsg;
+
+use crate::network::FromServer;
+use crate::parse_map::CurrentHand;
+use crate::ui::in_game_screen::InGameUi;
+
+/// a card in the player's hand: its index in CurrentHand.cards
+#[derive(Component)]
+pub struct HandCard(pub usize);
+
+/// the row holding the player's hand at the bottom of the screen
+#[derive(Component)]
+pub struct CardHand;
+
+/// how big one card is on screen
+const CARD_WIDTH: Val = Val::Px(126.0);
+const CARD_HEIGHT: Val = Val::Px(224.0);
+
+/// dark colour used for the cost and the card name
+const DARK: Color = Color::srgb(0.1, 0.05, 0.0);
+
+/// colour of a card that has no picture yet
+const CARD_BG: Color = Color::srgb(0.85, 0.78, 0.65);
+
+/// invisible until the player chooses the card
+const CARD_OUTLINE: Outline = Outline::new(Val::Px(4.0), Val::ZERO, Color::NONE);
+
+/// replaces the hand with the one game-server just sent
+pub fn receive_hand(
+    mut messages: MessageReader<FromServer>,
+    mut hand: ResMut<CurrentHand>,
+) {
+    for FromServer(message) in messages.read() {
+        if let ServerMsg::Game(GameEvent::NewHand { cards, costs, .. }) = message {
+            hand.cards = cards.clone();
+            hand.costs = costs.clone();
+        }
+    }
+}
+
+/// draws the hand again, only when it changed (see main.rs)
+pub fn draw_hand(
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+    hand: Res<CurrentHand>,
+    old: Query<Entity, With<CardHand>>,
+) {
+    for entity in &old {
+        commands.entity(entity).despawn();
+    }
+
+    commands
+        .spawn((
+            InGameUi,
+            CardHand,
+            // the row covers the full width: only the cards must stop the mouse
+            Pickable::IGNORE,
+            Node {
+                position_type: PositionType::Absolute,
+                bottom: Val::Px(20.0),
+                left: Val::Px(0.0),
+                width: Val::Percent(100.0),
+                display: Display::Flex,
+                flex_direction: FlexDirection::Row,
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::FlexEnd,
+                column_gap: Val::Px(12.0),
+                ..default()
+            },
+        ))
+        .with_children(|parent| {
+            for (i, (name, cost)) in hand.cards.iter().zip(hand.costs.iter()).enumerate()
+            {
+                let texture = asset_server.load(format!("tmp/{name}.png"));
+
+                parent
+                    .spawn((
+                        HandCard(i),
+                        Button,
+                        Hovered::default(),
+                        ImageNode::new(texture),
+                        Node {
+                            width: CARD_WIDTH,
+                            height: CARD_HEIGHT,
+                            ..default()
+                        },
+                        CARD_OUTLINE,
+                        BackgroundColor(CARD_BG),
+                    ))
+                    .with_children(|card| {
+                        card.spawn((
+                            Pickable::IGNORE,
+                            Text::new(cost.to_string()),
+                            TextFont::from_font_size(24.0),
+                            TextColor(DARK),
+                            Node {
+                                position_type: PositionType::Absolute,
+                                top: Val::Px(12.0),
+                                left: Val::Px(12.0),
+                                ..default()
+                            },
+                        ));
+                        card.spawn((
+                            Pickable::IGNORE,
+                            Text::new(name),
+                            TextFont::from_font_size(16.0),
+                            TextColor(DARK),
+                            TextLayout::justify(Justify::Center),
+                            Node {
+                                position_type: PositionType::Absolute,
+                                bottom: Val::Px(8.0),
+                                left: Val::Px(0.0),
+                                width: Val::Percent(100.0),
+                                ..default()
+                            },
+                        ));
+                    });
+            }
+        });
+}

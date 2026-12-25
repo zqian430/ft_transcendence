@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Button from '../ui/Button.tsx'
+import AvatarPicker from './AvatarPicker.tsx'
 import ProfileForm from './ProfileForm.tsx'
 
 // what GET /api/users/{id} returns
@@ -18,6 +19,8 @@ function Profile({ id, own, onSaved }: ProfileProps) {
   const [user, setUser] = useState<User | null>(null)
   const [message, setMessage] = useState('Loading...')
   const [editing, setEditing] = useState(false)
+  // changes after each new picture: another URL, so the browser loads the image again
+  const [avatarVersion, setAvatarVersion] = useState(0)
 
   async function load() {
     try {
@@ -55,16 +58,16 @@ function Profile({ id, own, onSaved }: ProfileProps) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-4">
-        {/* the first letter of the name, until the avatars exist */}
-        <div
-          aria-hidden="true"
-          className="flex size-16 shrink-0 items-center justify-center rounded-full bg-slate-900 text-2xl text-white"
-        >
-          {user.username[0].toUpperCase()}
-        </div>
+        {/* alt="": the name is written next to it, a screen reader must not say it twice */}
+        <img
+          src={`/api/users/${user.id}/avatar?v=${avatarVersion}`}
+          alt=""
+          className="size-16 shrink-0 rounded-full"
+        />
         <div>
           <h1 className="text-xl font-semibold">{user.username}</h1>
           <p className="text-sm text-slate-500">Member since {user.member_since}</p>
+          {own && <AvatarPicker onSaved={() => setAvatarVersion(avatarVersion + 1)} />}
         </div>
       </div>
       {/* pre-line keeps the line breaks, break-words cuts a very long word */}

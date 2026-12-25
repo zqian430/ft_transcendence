@@ -10,6 +10,7 @@ mod parse_map;
 mod remove_loading;
 mod state;
 mod ui;
+mod units;
 
 use crate::parse_map::{CurrentMap, draw_map, load_test_map, receive_map};
 use crate::ui::intro_screen::despawn_intro_ui;
@@ -37,6 +38,10 @@ use ui::lobby_screen::lobby_ui;
 use ui::in_game_screen::despawn_in_game_ui;
 use ui::in_game_screen::in_game_ui;
 use ui::in_game_screen::draw_card;
+
+use units::deployed::{OtherPlayers, Units, move_units, receive_units};
+use units::labels::{spawn_labels, update_labels};
+use units::models::UnitModels;
 
 use camera::persp_cam::despawn_cam;
 use camera::persp_cam::despawn_cam_background;
@@ -68,6 +73,9 @@ fn main() {
         .add_plugins(NetworkPlugin)
         .init_resource::<HoveredCell>()
         .init_resource::<CurrentMap>()
+        .init_resource::<Units>()
+        .init_resource::<OtherPlayers>()
+        .init_resource::<UnitModels>()
         .add_message::<MapClick>()
         .add_systems(Startup, perspective_setup)
         .add_systems(Startup, status_ui)
@@ -112,6 +120,15 @@ fn main() {
                     .run_if(in_state(AppState::InGame)),
                 zoom_scroll.run_if(in_state(AppState::InGame)),
             ),
+        )
+        // units and buildings
+        .add_systems(Update, receive_units)
+        .add_systems(
+            Update,
+            (move_units, spawn_labels, update_labels)
+                .chain()
+                .after(receive_units)
+                .run_if(in_state(AppState::InGame)),
         )
         .run();
 }

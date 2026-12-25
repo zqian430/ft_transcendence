@@ -116,7 +116,11 @@ fn read_snapshot(event: &GameEvent, commands: &mut Commands, current: &mut Curre
 }
 
 /// a map to work on the game without game-server ("make web")
-pub fn load_test_map(mut commands: Commands, mut map: ResMut<CurrentMap>) {
+pub fn load_test_map(
+    mut commands: Commands,
+    mut map: ResMut<CurrentMap>,
+    mut messages: MessageWriter<FromServer>,
+) {
     // game-server has already sent the real one
     if !map.cells.is_empty() {
         return;
@@ -126,6 +130,8 @@ pub fn load_test_map(mut commands: Commands, mut map: ResMut<CurrentMap>) {
     if let ServerMsg::Game(event) = &msg {
         read_snapshot(event, &mut commands, &mut map);
     }
+    // the units are read from the messages, like the ones of game-server
+    messages.write(FromServer(msg));
 }
 
 pub fn draw_map(mut commands: Commands, mut current: ResMut<CurrentMap>, asset_server: Res<AssetServer>) {

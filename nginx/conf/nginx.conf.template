@@ -34,14 +34,14 @@ server {
 
     # Web pages (React, built into /web/): the browser keeps the page URL,
     # nginx sends the single index.html and React picks the page to show
-    location ~ ^/(stats|status)$ {
+    location ~ ^/(stats|status|users/[0-9]+)$ {
         root /usr/share/nginx/html;
         try_files /web/index.html =404;
         # like the static files: the browser asks if the page changed (304 if not)
         add_header Cache-Control "no-cache";
     }
 
-    location ~ ^/(stats|status)/$ {
+    location ~ ^/(stats|status|users/[0-9]+)/$ {
         return 301 /$1;
     }
 

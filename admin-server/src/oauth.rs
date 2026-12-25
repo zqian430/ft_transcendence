@@ -197,8 +197,9 @@ async fn find_or_create_user(pool: &PgPool, google: &GoogleUser) -> Result<i64, 
         return Err(login_error("email_not_verified"));
     }
 
-    // 2. email already registered with a password: link the Google account to it,
-    //    and log out the existing sessions of that account
+    // 2. email already registered with a password: link the Google account to it.
+    //    register never checks emails, so a stranger may have created that account:
+    //    remove every old way in (password, sessions, API key)
     let existing = sqlx::query_scalar::<_, i64>("SELECT id FROM users WHERE lower(email) = lower($1)")
         .bind(&google.email)
         .fetch_optional(pool)
@@ -206,13 +207,18 @@ async fn find_or_create_user(pool: &PgPool, google: &GoogleUser) -> Result<i64, 
         .map_err(db_error)?;
     if let Some(id) = existing {
         let mut tx = pool.begin().await.map_err(db_error)?;
-        sqlx::query("UPDATE users SET google_sub = $1 WHERE id = $2")
+        sqlx::query("UPDATE users SET google_sub = $1, password_hash = NULL WHERE id = $2")
             .bind(&google.sub)
             .bind(id)
             .execute(&mut *tx)
             .await
             .map_err(db_error)?;
         sqlx::query("DELETE FROM sessions WHERE user_id = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .map_err(db_error)?;
+        sqlx::query("DELETE FROM api_keys WHERE user_id = $1")
             .bind(id)
             .execute(&mut *tx)
             .await

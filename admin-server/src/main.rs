@@ -8,6 +8,7 @@ mod internal;
 mod oauth;
 mod password;
 mod session;
+mod users;
 
 use axum::{
     Router,
@@ -74,6 +75,7 @@ async fn main() {
         .route("/api/decks/{id}", get(decks::read).put(decks::update).delete(decks::remove))
         .route("/api/auth/google", get(oauth::start))
         .route("/api/auth/google/callback", get(oauth::callback))
+        .route("/api/users/{id}", get(users::read))
         .merge(internal::router())
         .with_state(pool);
 

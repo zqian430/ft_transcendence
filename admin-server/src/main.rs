@@ -1,5 +1,6 @@
 mod api_key;
 mod auth;
+mod avatars;
 mod db;
 mod deck_files;
 mod decks;
@@ -76,7 +77,9 @@ async fn main() {
         .route("/api/auth/google", get(oauth::start))
         .route("/api/auth/google/callback", get(oauth::callback))
         .route("/api/users/me", put(users::update_me))
+        .route("/api/users/me/avatar", put(avatars::update_me))
         .route("/api/users/{id}", get(users::read))
+        .route("/api/users/{id}/avatar", get(avatars::read))
         .merge(internal::router())
         .with_state(pool);
 

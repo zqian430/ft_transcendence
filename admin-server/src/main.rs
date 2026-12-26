@@ -4,6 +4,7 @@ mod avatars;
 mod db;
 mod deck_files;
 mod decks;
+mod friends;
 mod game_token;
 mod internal;
 mod oauth;
@@ -80,6 +81,7 @@ async fn main() {
         .route("/api/users/me/avatar", put(avatars::update_me))
         .route("/api/users/{id}", get(users::read))
         .route("/api/users/{id}/avatar", get(avatars::read))
+        .route("/api/friends", post(friends::create))
         .merge(internal::router())
         .with_state(pool);
 

@@ -51,7 +51,7 @@ use selection::Selection;
 use units::deployed::{OtherPlayers, Units, move_units, receive_units};
 use units::labels::{spawn_labels, update_labels};
 use units::models::UnitModels;
-use units::select::{select_unit, show_selected_unit};
+use units::select::{SelectionRingModel, select_unit, show_selected_units};
 
 use camera::persp_cam::despawn_cam;
 use camera::persp_cam::despawn_cam_background;
@@ -88,6 +88,7 @@ fn main() {
         .init_resource::<OtherPlayers>()
         .init_resource::<UnitModels>()
         .init_resource::<Selection>()
+        .init_resource::<SelectionRingModel>()
         .init_resource::<GameEnd>()
         .init_resource::<GlucideProduction>()
         .add_message::<MapClick>()
@@ -178,12 +179,12 @@ fn main() {
         // errors sent by game-server
         .add_systems(Startup, server_errors_ui)
         .add_systems(Update, (receive_errors, remove_old_errors).chain())
-        // play a card, send a unit
+        // play a card, send units
         .add_observer(choose_card)
         .add_systems(
             Update,
             // select_unit is first: the click that plays a card must not select a unit too
-            (select_unit, play_card, cancel_selection, show_chosen_card, show_selected_unit)
+            (select_unit, play_card, cancel_selection, show_chosen_card, show_selected_units)
                 .chain()
                 .after(mouse_move_input_game)
                 .after(receive_units)

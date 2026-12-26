@@ -41,6 +41,9 @@ use ui::in_game_screen::despawn_in_game_ui;
 use ui::in_game_screen::in_game_ui;
 use ui::hand::{draw_hand, receive_hand};
 use ui::play_card::{cancel_selection, choose_card, play_card, show_chosen_card};
+use ui::remaining_time::{
+    GameEnd, receive_remaining_time, remaining_time_ui, update_remaining_time,
+};
 
 use selection::Selection;
 use units::deployed::{OtherPlayers, Units, move_units, receive_units};
@@ -83,6 +86,7 @@ fn main() {
         .init_resource::<OtherPlayers>()
         .init_resource::<UnitModels>()
         .init_resource::<Selection>()
+        .init_resource::<GameEnd>()
         .add_message::<MapClick>()
         .add_systems(Startup, perspective_setup)
         .add_systems(Startup, status_ui)
@@ -147,6 +151,16 @@ fn main() {
             draw_hand
                 .after(receive_hand)
                 .run_if(in_state(AppState::InGame).and_then(resource_changed::<CurrentHand>)),
+        )
+        // remaining time
+        .add_systems(OnEnter(AppState::InGame), remaining_time_ui)
+        .add_systems(
+            Update,
+            (
+                receive_remaining_time,
+                update_remaining_time.run_if(in_state(AppState::InGame)),
+            )
+                .chain(),
         )
         // play a card, send a unit
         .add_observer(choose_card)

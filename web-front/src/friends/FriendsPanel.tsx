@@ -12,6 +12,8 @@ type FriendsPanelProps = {
   onSessionChange: () => void
   // on the game page: the profiles open in a new tab, leaving the page would stop the game
   onGamePage?: boolean
+  // during a match: no panel and no button, but still online for our friends
+  inGame?: boolean
 }
 
 // the choice of the player, kept by the browser from one page to the next
@@ -25,7 +27,7 @@ function openAtFirst(): boolean {
 const smallButton = 'rounded px-2 py-1 text-sm hover:bg-slate-200'
 
 // the panel on the right of every page: the player, their friends and the requests
-function FriendsPanel({ user, onSessionChange, onGamePage = false }: FriendsPanelProps) {
+function FriendsPanel({ user, onSessionChange, onGamePage = false, inGame = false }: FriendsPanelProps) {
   const friends = useFriends(onSessionChange)
   const [open, setOpen] = useState(openAtFirst)
   const [error, setError] = useState<ApiError | null>(null)
@@ -34,9 +36,9 @@ function FriendsPanel({ user, onSessionChange, onGamePage = false }: FriendsPane
   // leaves room for the panel: the page, or the game, takes the width that remains.
   // pr-80 = the width of the panel (w-80), md: = not on a small screen
   useEffect(() => {
-    document.body.classList.toggle('md:pr-80', open)
+    document.body.classList.toggle('md:pr-80', open && !inGame)
     return () => document.body.classList.remove('md:pr-80')
-  }, [open])
+  }, [open, inGame])
 
   function show(newOpen: boolean) {
     setOpen(newOpen)
@@ -58,6 +60,9 @@ function FriendsPanel({ user, onSessionChange, onGamePage = false }: FriendsPane
   async function remove(id: number) {
     setError(await sendDelete(`/api/friends/${id}`))
   }
+
+  // hidden, not removed by the parent: the connection stays open, and so does the choice open/closed
+  if (inGame) return null
 
   const received = friends?.filter((friend) => friend.status === 'received') ?? []
   const sent = friends?.filter((friend) => friend.status === 'sent') ?? []

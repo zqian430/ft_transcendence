@@ -5,10 +5,11 @@ import { takeGoogleError } from './googleError.ts'
 import ServerDown from './ServerDown.tsx'
 import { fetchSession, type User } from './useSession.ts'
 
-// what the game can call: window.openLogin()
+// what the game can call: window.openLogin(), window.setInGame(true)
 declare global {
   interface Window {
     openLogin: () => void
+    setInGame: (inGame: boolean) => void
   }
 }
 
@@ -38,6 +39,8 @@ function LoginPopup() {
   const [open, setOpen] = useState(false)
   // null: nobody is logged in
   const [user, setUser] = useState<User | null>(null)
+  // a match is being played: the friends panel is hidden
+  const [inGame, setInGame] = useState(false)
   const [serverDown, setServerDown] = useState(false)
   const [googleError, setGoogleError] = useState(initialGoogleError)
 
@@ -54,13 +57,15 @@ function LoginPopup() {
   useEffect(() => {
     // the game can open the popup too, for example if the session has expired
     window.openLogin = () => setOpen(true)
+    // called when a match starts and ends (game-front/src/page.rs)
+    window.setInGame = setInGame
     checkSession()
   }, [])
 
   return (
     <>
       {serverDown && <ServerDown onRetry={checkSession} />}
-      {user && <FriendsPanel user={user} onSessionChange={checkSession} onGamePage />}
+      {user && <FriendsPanel user={user} onSessionChange={checkSession} onGamePage inGame={inGame} />}
       {open && (
         <AuthModal
           googleError={googleError}

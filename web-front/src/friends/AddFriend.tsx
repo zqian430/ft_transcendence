@@ -16,7 +16,7 @@ function AddFriend() {
 
     setError('')
     setSending(true)
-    const newError = await postJson('/api/friends', { username: new FormData(form).get('username') })
+    const newError = await postJson('/api/friends', { username: new FormData(form).get('friend') })
     setSending(false)
 
     if (newError) setError(newError.message)
@@ -25,7 +25,16 @@ function AddFriend() {
 
   return (
     <form className="flex flex-col gap-2" onSubmit={handleSubmit}>
-      <TextField label="Add a friend" name="username" placeholder="Username" autoComplete="off" required error={error} />
+      {/* another player's name, not a login: the browser and Bitwarden must not offer our accounts */}
+      <TextField
+        label="Add a friend"
+        name="friend"
+        placeholder="Username"
+        autoComplete="off"
+        data-bwignore
+        required
+        error={error}
+      />
       <Button type="submit" disabled={sending}>
         {sending ? 'Sending...' : 'Send a request'}
       </Button>

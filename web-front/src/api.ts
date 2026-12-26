@@ -13,6 +13,10 @@ export function putJson(path: string, body: unknown) {
   return send(path, { method: 'PUT', headers: jsonHeaders, body: JSON.stringify(body) })
 }
 
+export function sendDelete(path: string) {
+  return send(path, { method: 'DELETE' })
+}
+
 // the body is the file itself, not JSON
 export function putFile(path: string, file: Blob) {
   return send(path, { method: 'PUT', body: file })

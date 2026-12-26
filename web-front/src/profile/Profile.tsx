@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
+import FriendButton from '../friends/FriendButton.tsx'
+import type { Friend } from '../friends/useFriends.ts'
 import Button from '../ui/Button.tsx'
 import AvatarPicker from './AvatarPicker.tsx'
+import { tellProfileChanged } from './profileChanged.ts'
 import ProfileForm from './ProfileForm.tsx'
 
 // what GET /api/users/{id} returns
@@ -11,11 +14,11 @@ type ProfileProps = {
   id: string
   // the logged-in player looks at their own profile: they can edit it
   own: boolean
-  // the username may have changed: the header must ask for it again
-  onSaved: () => void
+  // the friends of the logged-in player
+  friends: Friend[] | null
 }
 
-function Profile({ id, own, onSaved }: ProfileProps) {
+function Profile({ id, own, friends }: ProfileProps) {
   const [user, setUser] = useState<User | null>(null)
   const [message, setMessage] = useState('Loading...')
   const [editing, setEditing] = useState(false)
@@ -49,7 +52,7 @@ function Profile({ id, own, onSaved }: ProfileProps) {
           // shows what the server has saved, not what was typed
           await load()
           setEditing(false)
-          onSaved()
+          tellProfileChanged()
         }}
       />
     )
@@ -67,12 +70,23 @@ function Profile({ id, own, onSaved }: ProfileProps) {
         <div>
           <h1 className="text-xl font-semibold">{user.username}</h1>
           <p className="text-sm text-slate-500">Member since {user.member_since}</p>
-          {own && <AvatarPicker onSaved={() => setAvatarVersion(avatarVersion + 1)} />}
+          {own && (
+            <AvatarPicker
+              onSaved={() => {
+                setAvatarVersion(avatarVersion + 1)
+                tellProfileChanged()
+              }}
+            />
+          )}
         </div>
       </div>
       {/* pre-line keeps the line breaks, break-words cuts a very long word */}
       <p className="break-words whitespace-pre-line">{user.bio || 'No bio yet.'}</p>
-      {own && <Button onClick={() => setEditing(true)}>Edit my profile</Button>}
+      {own ? (
+        <Button onClick={() => setEditing(true)}>Edit my profile</Button>
+      ) : (
+        <FriendButton user={user} friends={friends} />
+      )}
     </div>
   )
 }

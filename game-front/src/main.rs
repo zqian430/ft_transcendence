@@ -6,6 +6,7 @@ mod game_state;
 mod map;
 mod mouse;
 mod network;
+mod page;
 mod parse_map;
 mod remove_loading;
 mod selection;
@@ -113,6 +114,9 @@ fn main() {
             (load_test_map, ortho_setup, in_game_ui).chain(),
         )
         .add_systems(OnExit(AppState::InGame), despawn_in_game_ui)
+        // the page hides the friends panel during a match
+        .add_systems(OnEnter(AppState::InGame), page::match_started)
+        .add_systems(OnExit(AppState::InGame), page::match_ended)
         .add_systems(
             Update,
             (receive_map, draw_map.run_if(in_state(AppState::InGame))).chain(),

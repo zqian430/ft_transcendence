@@ -30,6 +30,7 @@ export default defineConfig(({ command }) => ({
       // the final / matters: /api-tests and /status are React pages
       '/api/': nginx,
       '/status/': nginx,
+      '/ws/': { ...nginx, ws: true },
     },
   },
 }))

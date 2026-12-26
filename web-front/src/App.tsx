@@ -6,21 +6,20 @@ import ProfilePage from './pages/ProfilePage.tsx'
 import Stats from './pages/Stats.tsx'
 import Status from './pages/Status.tsx'
 import { useSession } from './auth/useSession.ts'
+import { useFriends } from './friends/useFriends.ts'
 
 // each URL used in production must also be declared in nginx.conf.template
 function App() {
   const { session, refreshSession } = useSession()
+  const friends = useFriends(session.status === 'loggedIn', refreshSession)
 
   return (
     <BrowserRouter>
-      <Header session={session} onSessionChange={refreshSession} />
+      <Header session={session} friends={friends} onSessionChange={refreshSession} />
       <Routes>
         <Route path="/stats" element={<Stats />} />
         <Route path="/status" element={<Status />} />
-        <Route
-          path="/users/:id"
-          element={<ProfilePage session={session} onSessionChange={refreshSession} />}
-        />
+        <Route path="/users/:id" element={<ProfilePage session={session} friends={friends} />} />
         {/* only with npm run dev: these tests create accounts */}
         {import.meta.env.DEV && <Route path="/api-tests" element={<ApiTests />} />}
         <Route path="*" element={<NotFound />} />

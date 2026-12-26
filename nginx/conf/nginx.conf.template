@@ -69,6 +69,18 @@ server {
         proxy_send_timeout 3600s;
     }
 
+    # WebSocket Admin-Server: friends list. It pings every 30 s, so the default 60 s timeouts are enough
+    location = /ws/friends {
+        proxy_pass http://${ADMIN_SERVER_HOST}:${ADMIN_SERVER_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "Upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     # login/register: rate limited, then same proxy as /api/
     location ~ ^/api/auth/(login|register)$ {
         limit_req zone=auth burst=5 nodelay;

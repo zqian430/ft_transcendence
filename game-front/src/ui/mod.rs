@@ -6,3 +6,4 @@ pub mod hand;
 pub mod play_card;
 pub mod glucide;
 pub mod remaining_time;
+pub mod server_errors;

@@ -45,6 +45,7 @@ use ui::play_card::{cancel_selection, choose_card, play_card, show_chosen_card};
 use ui::remaining_time::{
     GameEnd, receive_remaining_time, remaining_time_ui, update_remaining_time,
 };
+use ui::server_errors::{receive_errors, remove_old_errors, server_errors_ui};
 
 use selection::Selection;
 use units::deployed::{OtherPlayers, Units, move_units, receive_units};
@@ -174,6 +175,9 @@ fn main() {
             )
                 .chain(),
         )
+        // errors sent by game-server
+        .add_systems(Startup, server_errors_ui)
+        .add_systems(Update, (receive_errors, remove_old_errors).chain())
         // play a card, send a unit
         .add_observer(choose_card)
         .add_systems(

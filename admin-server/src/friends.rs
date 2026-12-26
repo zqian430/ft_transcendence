@@ -1,11 +1,11 @@
 //! friends and friend requests, stored in the friendships table
 use axum::{
     Json,
-    extract::{State, rejection::JsonRejection},
+    extract::{Path, State, rejection::JsonRejection},
     http::StatusCode,
 };
 use axum_extra::extract::cookie::CookieJar;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
 use crate::auth::{ApiError, bad_body, error, field_error};
@@ -15,6 +15,14 @@ use crate::session;
 #[derive(Deserialize)]
 pub struct FriendRequest {
     username: String,
+}
+
+/// one line of the list: a friend, or someone with a request waiting
+#[derive(Serialize, sqlx::FromRow)]
+pub struct Friend {
+    id: i64,
+    username: String,
+    status: String, // "friend", "received" or "sent"
 }
 
 /// the details are for the logs only
@@ -44,6 +52,32 @@ async fn accept_request(pool: &PgPool, me: i64, other: i64) -> Result<bool, ApiE
     .map_err(internal_error)?;
 
     Ok(result.rows_affected() == 1)
+}
+
+/// GET /api/friends: the friends of the logged-in user, and the requests received and sent
+pub async fn list(
+    State(pool): State<PgPool>,
+    jar: CookieJar,
+) -> Result<Json<Vec<Friend>>, ApiError> {
+    let me = require_user(&pool, &jar).await?;
+
+    // we can be on either side of the row: the JOIN takes the user on the other side
+    let friends = sqlx::query_as::<_, Friend>(
+        "SELECT users.id, users.username, \
+             CASE WHEN accepted_at IS NOT NULL THEN 'friend' \
+                  WHEN requester_id = $1 THEN 'sent' \
+                  ELSE 'received' END AS status \
+         FROM friendships \
+         JOIN users ON users.id = CASE WHEN requester_id = $1 THEN addressee_id ELSE requester_id END \
+         WHERE requester_id = $1 OR addressee_id = $1 \
+         ORDER BY lower(users.username)",
+    )
+    .bind(me)
+    .fetch_all(&pool)
+    .await
+    .map_err(internal_error)?;
+
+    Ok(Json(friends))
 }
 
 /// POST /api/friends: asks a user to be friends.
@@ -89,5 +123,47 @@ pub async fn create(
             "already your friend, or request already sent",
         )),
         Err(e) => Err(internal_error(e)),
+    }
+}
+
+/// PUT /api/friends/{id}: accepts the request sent by this user
+pub async fn accept(
+    State(pool): State<PgPool>,
+    Path(other): Path<i64>,
+    jar: CookieJar,
+) -> Result<StatusCode, ApiError> {
+    let me = require_user(&pool, &jar).await?;
+
+    if accept_request(&pool, me, other).await? {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(error(StatusCode::NOT_FOUND, "no friend request from this user"))
+    }
+}
+
+/// DELETE /api/friends/{id}: removes a friend, refuses a request or cancels ours.
+/// The same thing for the database: the row of these two users disappears
+pub async fn remove(
+    State(pool): State<PgPool>,
+    Path(other): Path<i64>,
+    jar: CookieJar,
+) -> Result<StatusCode, ApiError> {
+    let me = require_user(&pool, &jar).await?;
+
+    let result = sqlx::query(
+        "DELETE FROM friendships \
+         WHERE (requester_id = $1 AND addressee_id = $2) \
+            OR (requester_id = $2 AND addressee_id = $1)",
+    )
+    .bind(me)
+    .bind(other)
+    .execute(&pool)
+    .await
+    .map_err(internal_error)?;
+
+    if result.rows_affected() == 1 {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(error(StatusCode::NOT_FOUND, "no friend or request with this user"))
     }
 }

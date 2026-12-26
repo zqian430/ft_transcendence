@@ -81,7 +81,8 @@ async fn main() {
         .route("/api/users/me/avatar", put(avatars::update_me))
         .route("/api/users/{id}", get(users::read))
         .route("/api/users/{id}/avatar", get(avatars::read))
-        .route("/api/friends", post(friends::create))
+        .route("/api/friends", get(friends::list).post(friends::create))
+        .route("/api/friends/{id}", put(friends::accept).delete(friends::remove))
         .merge(internal::router())
         .with_state(pool);
 

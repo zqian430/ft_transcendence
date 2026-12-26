@@ -1,0 +1,182 @@
+import { useEffect, useState } from 'react'
+import { postJson, putJson, sendDelete, type ApiError } from '../api.ts'
+import type { User } from '../auth/useSession.ts'
+import ErrorText from '../ui/ErrorText.tsx'
+import AddFriend from './AddFriend.tsx'
+import FriendGroup from './FriendGroup.tsx'
+import { useFriends } from './useFriends.ts'
+
+type FriendsPanelProps = {
+  user: User
+  // logged out, here or in another tab: ask the server again who is logged in
+  onSessionChange: () => void
+  // on the game page: the profiles open in a new tab, leaving the page would stop the game
+  onGamePage?: boolean
+}
+
+// the choice of the player, kept by the browser from one page to the next
+const STORAGE_KEY = 'friends-panel'
+
+// on a small screen the panel covers the page: it always starts closed
+function openAtFirst(): boolean {
+  return window.innerWidth >= 768 && localStorage.getItem(STORAGE_KEY) !== 'closed'
+}
+
+const smallButton = 'rounded px-2 py-1 text-sm hover:bg-slate-200'
+
+// the panel on the right of every page: the player, their friends and the requests
+function FriendsPanel({ user, onSessionChange, onGamePage = false }: FriendsPanelProps) {
+  const friends = useFriends(onSessionChange)
+  const [open, setOpen] = useState(openAtFirst)
+  const [error, setError] = useState<ApiError | null>(null)
+  const linkTarget = onGamePage ? '_blank' : undefined
+
+  // leaves room for the panel: the page, or the game, takes the width that remains.
+  // pr-80 = the width of the panel (w-80), md: = not on a small screen
+  useEffect(() => {
+    document.body.classList.toggle('md:pr-80', open)
+    return () => document.body.classList.remove('md:pr-80')
+  }, [open])
+
+  function show(newOpen: boolean) {
+    setOpen(newOpen)
+    localStorage.setItem(STORAGE_KEY, newOpen ? 'open' : 'closed')
+  }
+
+  async function logOut() {
+    // even if it failed: the parent then shows what the server thinks
+    await postJson('/api/auth/logout', {})
+    onSessionChange()
+  }
+
+  // the list is not changed here: the server tells us when it has changed
+  async function accept(id: number) {
+    setError(await putJson(`/api/friends/${id}`, {}))
+  }
+
+  // refuses a request, cancels ours or removes a friend
+  async function remove(id: number) {
+    setError(await sendDelete(`/api/friends/${id}`))
+  }
+
+  const received = friends?.filter((friend) => friend.status === 'received') ?? []
+  const sent = friends?.filter((friend) => friend.status === 'sent') ?? []
+  const accepted = friends?.filter((friend) => friend.status === 'friend') ?? []
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => show(true)}
+        aria-label={`Open the friends panel, ${received.length} requests`}
+        className="fixed top-2 right-4 flex size-10 items-center justify-center rounded-full bg-white text-slate-900 shadow hover:bg-slate-200"
+      >
+        {/* two people */}
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-6">
+          <circle cx="9" cy="8" r="4" />
+          <path d="M1 20c0-4 4-6 8-6s8 2 8 6z" />
+          <circle cx="17" cy="9" r="3" />
+          <path d="M19 20h4c0-3-2-5-6-5 1.5 1.3 2 3 2 5z" />
+        </svg>
+        {received.length > 0 && (
+          <span className="absolute -top-1 -right-1 min-w-5 rounded-full bg-red-600 px-1 text-center text-xs leading-5 text-white">
+            {received.length}
+          </span>
+        )}
+      </button>
+    )
+  }
+
+  // the button that removes a friend is one click further: no accident
+  const friendMenu = (id: number) => (
+    // name: opening one menu closes the others
+    <details name="friend-menu" className="relative">
+      <summary aria-label="More" className={`${smallButton} cursor-pointer list-none`}>
+        ⋯
+      </summary>
+      <button
+        type="button"
+        onClick={() => remove(id)}
+        className="absolute right-0 z-10 rounded bg-white px-3 py-2 text-sm whitespace-nowrap text-red-600 shadow-lg ring-1 ring-slate-200 hover:bg-slate-100"
+      >
+        Remove friend
+      </button>
+    </details>
+  )
+
+  return (
+    <aside
+      aria-label="Friends"
+      className="fixed inset-y-0 right-0 flex w-80 max-w-full flex-col gap-4 overflow-y-auto bg-white p-4 text-slate-900 shadow-xl"
+    >
+      <div className="flex items-center gap-3">
+        <a href={`/users/${user.id}`} target={linkTarget} className="flex min-w-0 flex-1 items-center gap-3 hover:underline">
+          <img src={`/api/users/${user.id}/avatar`} alt="" className="size-12 shrink-0 rounded-full" />
+          <span className="truncate font-semibold">{user.username}</span>
+        </a>
+        <button
+          type="button"
+          onClick={() => show(false)}
+          aria-label="Close the friends panel"
+          className="rounded px-2 text-2xl leading-none text-slate-500 hover:bg-slate-100"
+        >
+          ×
+        </button>
+      </div>
+      <div className="flex gap-2 border-b border-slate-200 pb-4">
+        <a href={`/users/${user.id}`} target={linkTarget} className={smallButton}>
+          My profile
+        </a>
+        <button type="button" onClick={logOut} className={smallButton}>
+          Log out
+        </button>
+      </div>
+
+      <AddFriend />
+      {error && <ErrorText>{error.message}</ErrorText>}
+
+      {!friends && <p className="text-sm text-slate-500">Connecting...</p>}
+      {friends?.length === 0 && <p className="text-sm text-slate-500">No friends yet.</p>}
+
+      <FriendGroup
+        title="Requests"
+        friends={received}
+        linkTarget={linkTarget}
+        actions={(friend) => (
+          <>
+            <button type="button" onClick={() => accept(friend.id)} className={`${smallButton} font-semibold`}>
+              Accept
+            </button>
+            <button type="button" onClick={() => remove(friend.id)} className={smallButton}>
+              Refuse
+            </button>
+          </>
+        )}
+      />
+      <FriendGroup
+        title="Online"
+        friends={accepted.filter((friend) => friend.online)}
+        linkTarget={linkTarget}
+        actions={(friend) => friendMenu(friend.id)}
+      />
+      <FriendGroup
+        title="Offline"
+        friends={accepted.filter((friend) => !friend.online)}
+        linkTarget={linkTarget}
+        actions={(friend) => friendMenu(friend.id)}
+      />
+      <FriendGroup
+        title="Sent"
+        friends={sent}
+        linkTarget={linkTarget}
+        actions={(friend) => (
+          <button type="button" onClick={() => remove(friend.id)} className={smallButton}>
+            Cancel
+          </button>
+        )}
+      />
+    </aside>
+  )
+}
+
+export default FriendsPanel

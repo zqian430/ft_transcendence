@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import AuthModal from './auth/AuthModal.tsx'
-import UserMenu from './auth/UserMenu.tsx'
 import type { Session } from './auth/useSession.ts'
+import FriendsPanel from './friends/FriendsPanel.tsx'
 import Button from './ui/Button.tsx'
 
 function sessionText(session: Session): string {
@@ -35,7 +35,7 @@ function Header({ session, onSessionChange }: HeaderProps) {
         </Button>
       )}
       {session.status === 'loggedIn' && (
-        <UserMenu user={session.user} onSessionChange={onSessionChange} />
+        <FriendsPanel user={session.user} onSessionChange={onSessionChange} />
       )}
       {loginOpen && (
         <AuthModal

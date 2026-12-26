@@ -13,7 +13,8 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
 use crate::auth::{ApiError, bad_body, error, field_error};
-use crate::friends::require_user;
+use crate::friends::{require_user, ring_both};
+use crate::online;
 
 /// in characters (same limit in the database)
 const MAX_LENGTH: usize = 500;
@@ -187,6 +188,9 @@ pub async fn create(
         .map_err(internal_error)?;
     tx.commit().await.map_err(internal_error)?;
 
+    // after the commit: before it, the pages would reload without the new message
+    ring_both(me, other);
+
     Ok(StatusCode::CREATED)
 }
 
@@ -203,7 +207,7 @@ pub async fn mark_read(
     let conversation = conversation(&pool, me, other).await?;
 
     // sender_id: we cannot mark our own messages as read
-    sqlx::query(
+    let result = sqlx::query(
         "UPDATE messages SET read_at = now() \
          WHERE friendship_id = $1 AND sender_id = $2 AND id <= $3 AND read_at IS NULL",
     )
@@ -213,6 +217,11 @@ pub async fn mark_read(
     .execute(&pool)
     .await
     .map_err(internal_error)?;
+
+    // our other tabs must update their number of unread messages
+    if result.rows_affected() > 0 {
+        online::ring(me);
+    }
 
     Ok(StatusCode::NO_CONTENT)
 }

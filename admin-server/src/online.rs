@@ -1,4 +1,4 @@
-//! who is online, and the WebSocket that tells a page when its friends list has changed.
+//! who is online, and the WebSocket that tells a page when its friends list or a conversation has changed.
 //! Online = at least one open connection
 use axum::{
     body::Bytes,
@@ -35,7 +35,7 @@ pub fn is_online(user_id: i64) -> bool {
     BELLS.lock().unwrap().contains_key(&user_id)
 }
 
-/// tells every open tab of this user that their friends list has changed
+/// tells every open tab of this user that their friends list or a conversation has changed
 pub fn ring(user_id: i64) {
     if let Some(bell) = BELLS.lock().unwrap().get(&user_id) {
         bell.send_replace(());

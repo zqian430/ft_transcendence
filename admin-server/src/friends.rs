@@ -55,8 +55,8 @@ pub async fn friend_ids(pool: &PgPool, user_id: i64) -> Result<Vec<i64>, sqlx::E
     .await
 }
 
-/// the row of these two users has changed: every open tab of both must reload its list
-fn ring_both(me: i64, other: i64) {
+/// their friendship or their conversation has changed: every open tab of both must reload
+pub fn ring_both(me: i64, other: i64) {
     online::ring(me);
     online::ring(other);
 }

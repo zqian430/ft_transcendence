@@ -8,6 +8,8 @@ export type Friend = {
   // received: they asked us. sent: we asked them
   status: 'friend' | 'received' | 'sent'
   online: boolean
+  // messages from them that we have not read
+  unread: number
 }
 
 const RETRY_AFTER = 5000

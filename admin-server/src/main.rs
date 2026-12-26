@@ -8,6 +8,7 @@ mod friends;
 mod game_token;
 mod internal;
 mod oauth;
+mod online;
 mod password;
 mod session;
 mod users;
@@ -83,6 +84,7 @@ async fn main() {
         .route("/api/users/{id}/avatar", get(avatars::read))
         .route("/api/friends", get(friends::list).post(friends::create))
         .route("/api/friends/{id}", put(friends::accept).delete(friends::remove))
+        .route("/ws/friends", get(online::connect))
         .merge(internal::router())
         .with_state(pool);
 

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
 use crate::auth::{ApiError, bad_body, error, field_error};
+use crate::online;
 use crate::session;
 
 /// body of POST /api/friends
@@ -23,6 +24,8 @@ pub struct Friend {
     id: i64,
     username: String,
     status: String, // "friend", "received" or "sent"
+    #[sqlx(default)] // not in the database: filled by list()
+    online: bool,
 }
 
 /// the details are for the logs only
@@ -32,11 +35,29 @@ fn internal_error(e: sqlx::Error) -> ApiError {
 }
 
 /// id of the logged-in user, or a 401 error
-async fn require_user(pool: &PgPool, jar: &CookieJar) -> Result<i64, ApiError> {
+pub async fn require_user(pool: &PgPool, jar: &CookieJar) -> Result<i64, ApiError> {
     match session::current_user(pool, jar).await.map_err(internal_error)? {
         Some((id, _)) => Ok(id),
         None => Err(error(StatusCode::UNAUTHORIZED, "not logged in")),
     }
+}
+
+/// ids of the friends of this user (accepted requests only)
+pub async fn friend_ids(pool: &PgPool, user_id: i64) -> Result<Vec<i64>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT CASE WHEN requester_id = $1 THEN addressee_id ELSE requester_id END \
+         FROM friendships \
+         WHERE (requester_id = $1 OR addressee_id = $1) AND accepted_at IS NOT NULL",
+    )
+    .bind(user_id)
+    .fetch_all(pool)
+    .await
+}
+
+/// the row of these two users has changed: every open tab of both must reload its list
+fn ring_both(me: i64, other: i64) {
+    online::ring(me);
+    online::ring(other);
 }
 
 /// accepts the request that `other` sent to `me`; false if there is none waiting
@@ -62,7 +83,7 @@ pub async fn list(
     let me = require_user(&pool, &jar).await?;
 
     // we can be on either side of the row: the JOIN takes the user on the other side
-    let friends = sqlx::query_as::<_, Friend>(
+    let mut friends = sqlx::query_as::<_, Friend>(
         "SELECT users.id, users.username, \
              CASE WHEN accepted_at IS NOT NULL THEN 'friend' \
                   WHEN requester_id = $1 THEN 'sent' \
@@ -76,6 +97,11 @@ pub async fn list(
     .fetch_all(&pool)
     .await
     .map_err(internal_error)?;
+
+    // only friends can know who is online, not someone with a request waiting
+    for friend in &mut friends {
+        friend.online = friend.status == "friend" && online::is_online(friend.id);
+    }
 
     Ok(Json(friends))
 }
@@ -105,6 +131,7 @@ pub async fn create(
 
     // both want to be friends: no need to wait for an answer
     if accept_request(&pool, me, other).await? {
+        ring_both(me, other);
         return Ok(StatusCode::OK);
     }
 
@@ -115,7 +142,10 @@ pub async fn create(
         .await;
 
     match result {
-        Ok(_) => Ok(StatusCode::CREATED),
+        Ok(_) => {
+            ring_both(me, other);
+            Ok(StatusCode::CREATED)
+        }
         // there is already a row for these two users
         Err(sqlx::Error::Database(e)) if e.is_unique_violation() => Err(field_error(
             StatusCode::CONFLICT,
@@ -135,6 +165,7 @@ pub async fn accept(
     let me = require_user(&pool, &jar).await?;
 
     if accept_request(&pool, me, other).await? {
+        ring_both(me, other);
         Ok(StatusCode::NO_CONTENT)
     } else {
         Err(error(StatusCode::NOT_FOUND, "no friend request from this user"))
@@ -162,6 +193,7 @@ pub async fn remove(
     .map_err(internal_error)?;
 
     if result.rows_affected() == 1 {
+        ring_both(me, other);
         Ok(StatusCode::NO_CONTENT)
     } else {
         Err(error(StatusCode::NOT_FOUND, "no friend or request with this user"))

@@ -39,6 +39,7 @@ use ui::lobby_screen::lobby_ui;
 
 use ui::in_game_screen::despawn_in_game_ui;
 use ui::in_game_screen::in_game_ui;
+use ui::glucide::{GlucideProduction, production_ui, receive_production, update_production};
 use ui::hand::{draw_hand, receive_hand};
 use ui::play_card::{cancel_selection, choose_card, play_card, show_chosen_card};
 use ui::remaining_time::{
@@ -87,6 +88,7 @@ fn main() {
         .init_resource::<UnitModels>()
         .init_resource::<Selection>()
         .init_resource::<GameEnd>()
+        .init_resource::<GlucideProduction>()
         .add_message::<MapClick>()
         .add_systems(Startup, perspective_setup)
         .add_systems(Startup, status_ui)
@@ -159,6 +161,16 @@ fn main() {
             (
                 receive_remaining_time,
                 update_remaining_time.run_if(in_state(AppState::InGame)),
+            )
+                .chain(),
+        )
+        // glucide production
+        .add_systems(OnEnter(AppState::InGame), production_ui)
+        .add_systems(
+            Update,
+            (
+                receive_production,
+                update_production.run_if(in_state(AppState::InGame)),
             )
                 .chain(),
         )

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import FriendButton from '../friends/FriendButton.tsx'
+import type { Friend } from '../friends/useFriends.ts'
 import Button from '../ui/Button.tsx'
 import AvatarPicker from './AvatarPicker.tsx'
 import ProfileForm from './ProfileForm.tsx'
@@ -11,11 +13,13 @@ type ProfileProps = {
   id: string
   // the logged-in player looks at their own profile: they can edit it
   own: boolean
+  // the friends of the logged-in player
+  friends: Friend[] | null
   // the username may have changed: the header must ask for it again
   onSaved: () => void
 }
 
-function Profile({ id, own, onSaved }: ProfileProps) {
+function Profile({ id, own, friends, onSaved }: ProfileProps) {
   const [user, setUser] = useState<User | null>(null)
   const [message, setMessage] = useState('Loading...')
   const [editing, setEditing] = useState(false)
@@ -72,7 +76,11 @@ function Profile({ id, own, onSaved }: ProfileProps) {
       </div>
       {/* pre-line keeps the line breaks, break-words cuts a very long word */}
       <p className="break-words whitespace-pre-line">{user.bio || 'No bio yet.'}</p>
-      {own && <Button onClick={() => setEditing(true)}>Edit my profile</Button>}
+      {own ? (
+        <Button onClick={() => setEditing(true)}>Edit my profile</Button>
+      ) : (
+        <FriendButton user={user} friends={friends} />
+      )}
     </div>
   )
 }

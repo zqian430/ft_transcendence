@@ -13,11 +13,15 @@ export type Friend = {
 const RETRY_AFTER = 5000
 
 // the friends list, always up to date: null while we are not connected.
+// called once per page, for the panel and the profile: one connection is enough.
 // the open connection is also what shows us online to our friends
-export function useFriends(onLoggedOut: () => void) {
+export function useFriends(loggedIn: boolean, onLoggedOut: () => void) {
   const [friends, setFriends] = useState<Friend[] | null>(null)
 
   useEffect(() => {
+    // the server would refuse the connection
+    if (!loggedIn) return
+
     let socket: WebSocket | undefined
     let timer: number | undefined
     let stopped = false
@@ -63,13 +67,16 @@ export function useFriends(onLoggedOut: () => void) {
 
     connect()
 
-    // when the panel is removed from the page (log out)
+    // after a log out: the next player must not see this list
     return () => {
       stopped = true
+      // forget the answers still on their way
+      lastLoad++
       clearTimeout(timer)
       socket?.close()
+      setFriends(null)
     }
-  }, [])
+  }, [loggedIn])
 
   return friends
 }

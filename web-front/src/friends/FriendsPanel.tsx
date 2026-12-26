@@ -4,10 +4,12 @@ import type { User } from '../auth/useSession.ts'
 import ErrorText from '../ui/ErrorText.tsx'
 import AddFriend from './AddFriend.tsx'
 import FriendGroup from './FriendGroup.tsx'
-import { useFriends } from './useFriends.ts'
+import type { Friend } from './useFriends.ts'
 
 type FriendsPanelProps = {
   user: User
+  // from useFriends: null while we are not connected
+  friends: Friend[] | null
   // logged out, here or in another tab: ask the server again who is logged in
   onSessionChange: () => void
   // on the game page: the profiles open in a new tab, leaving the page would stop the game
@@ -27,8 +29,7 @@ function openAtFirst(): boolean {
 const smallButton = 'rounded px-2 py-1 text-sm hover:bg-slate-200'
 
 // the panel on the right of every page: the player, their friends and the requests
-function FriendsPanel({ user, onSessionChange, onGamePage = false, inGame = false }: FriendsPanelProps) {
-  const friends = useFriends(onSessionChange)
+function FriendsPanel({ user, friends, onSessionChange, onGamePage = false, inGame = false }: FriendsPanelProps) {
   const [open, setOpen] = useState(openAtFirst)
   const [error, setError] = useState<ApiError | null>(null)
   const linkTarget = onGamePage ? '_blank' : undefined

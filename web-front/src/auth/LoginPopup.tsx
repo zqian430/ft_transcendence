@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import FriendsPanel from '../friends/FriendsPanel.tsx'
+import { useFriends } from '../friends/useFriends.ts'
 import AuthModal from './AuthModal.tsx'
 import { takeGoogleError } from './googleError.ts'
 import ServerDown from './ServerDown.tsx'
@@ -41,6 +42,7 @@ function LoginPopup() {
   const [user, setUser] = useState<User | null>(null)
   // a match is being played: the friends panel is hidden
   const [inGame, setInGame] = useState(false)
+  const friends = useFriends(user !== null, checkSession)
   const [serverDown, setServerDown] = useState(false)
   const [googleError, setGoogleError] = useState(initialGoogleError)
 
@@ -65,7 +67,9 @@ function LoginPopup() {
   return (
     <>
       {serverDown && <ServerDown onRetry={checkSession} />}
-      {user && <FriendsPanel user={user} onSessionChange={checkSession} onGamePage inGame={inGame} />}
+      {user && (
+        <FriendsPanel user={user} friends={friends} onSessionChange={checkSession} onGamePage inGame={inGame} />
+      )}
       {open && (
         <AuthModal
           googleError={googleError}

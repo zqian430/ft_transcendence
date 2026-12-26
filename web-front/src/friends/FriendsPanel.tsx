@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { postJson, putJson, sendDelete, type ApiError } from '../api.ts'
 import type { User } from '../auth/useSession.ts'
+import { onProfileChanged } from '../profile/profileChanged.ts'
 import ErrorText from '../ui/ErrorText.tsx'
 import AddFriend from './AddFriend.tsx'
 import FriendGroup from './FriendGroup.tsx'
@@ -10,7 +11,7 @@ type FriendsPanelProps = {
   user: User
   // from useFriends: null while we are not connected
   friends: Friend[] | null
-  // logged out, here or in another tab: ask the server again who is logged in
+  // logged out, or new name: ask the server again who is logged in
   onSessionChange: () => void
   // on the game page: the profiles open in a new tab, leaving the page would stop the game
   onGamePage?: boolean
@@ -32,6 +33,8 @@ const smallButton = 'rounded px-2 py-1 text-sm hover:bg-slate-200'
 function FriendsPanel({ user, friends, onSessionChange, onGamePage = false, inGame = false }: FriendsPanelProps) {
   const [open, setOpen] = useState(openAtFirst)
   const [error, setError] = useState<ApiError | null>(null)
+  // changes after each new picture: another URL, so the browser loads the image again
+  const [avatarVersion, setAvatarVersion] = useState(0)
   const linkTarget = onGamePage ? '_blank' : undefined
 
   // leaves room for the panel: the page, or the game, takes the width that remains.
@@ -40,6 +43,16 @@ function FriendsPanel({ user, friends, onSessionChange, onGamePage = false, inGa
     document.body.classList.toggle('md:pr-80', open && !inGame)
     return () => document.body.classList.remove('md:pr-80')
   }, [open, inGame])
+
+  // the player has edited their profile, here or in another tab
+  useEffect(
+    () =>
+      onProfileChanged(() => {
+        setAvatarVersion((version) => version + 1)
+        onSessionChange()
+      }),
+    [],
+  )
 
   function show(newOpen: boolean) {
     setOpen(newOpen)
@@ -117,7 +130,11 @@ function FriendsPanel({ user, friends, onSessionChange, onGamePage = false, inGa
     >
       <div className="flex items-center gap-3">
         <a href={`/users/${user.id}`} target={linkTarget} className="flex min-w-0 flex-1 items-center gap-3 hover:underline">
-          <img src={`/api/users/${user.id}/avatar`} alt="" className="size-12 shrink-0 rounded-full" />
+          <img
+            src={`/api/users/${user.id}/avatar?v=${avatarVersion}`}
+            alt=""
+            className="size-12 shrink-0 rounded-full"
+          />
           <span className="truncate font-semibold">{user.username}</span>
         </a>
         <button

@@ -19,10 +19,7 @@ function App() {
       <Routes>
         <Route path="/stats" element={<Stats />} />
         <Route path="/status" element={<Status />} />
-        <Route
-          path="/users/:id"
-          element={<ProfilePage session={session} friends={friends} onSessionChange={refreshSession} />}
-        />
+        <Route path="/users/:id" element={<ProfilePage session={session} friends={friends} />} />
         {/* only with npm run dev: these tests create accounts */}
         {import.meta.env.DEV && <Route path="/api-tests" element={<ApiTests />} />}
         <Route path="*" element={<NotFound />} />

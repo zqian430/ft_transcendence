@@ -26,6 +26,7 @@ pub struct Friend {
     status: String, // "friend", "received" or "sent"
     #[sqlx(default)] // not in the database: filled by list()
     online: bool,
+    unread: i64, // messages from this friend that we have not read
 }
 
 /// the details are for the logs only
@@ -87,7 +88,9 @@ pub async fn list(
         "SELECT users.id, users.username, \
              CASE WHEN accepted_at IS NOT NULL THEN 'friend' \
                   WHEN requester_id = $1 THEN 'sent' \
-                  ELSE 'received' END AS status \
+                  ELSE 'received' END AS status, \
+             (SELECT count(*) FROM messages \
+              WHERE friendship_id = friendships.id AND sender_id <> $1 AND read_at IS NULL) AS unread \
          FROM friendships \
          JOIN users ON users.id = CASE WHEN requester_id = $1 THEN addressee_id ELSE requester_id END \
          WHERE requester_id = $1 OR addressee_id = $1 \

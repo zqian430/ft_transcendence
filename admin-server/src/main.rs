@@ -7,6 +7,7 @@ mod decks;
 mod friends;
 mod game_token;
 mod internal;
+mod messages;
 mod oauth;
 mod online;
 mod password;
@@ -48,7 +49,7 @@ async fn main() {
     LazyLock::force(&internal::SECRET);
     tracing::info!("internal api secret loaded");
 
-    // background task: every hour, remove expired sessions from the database
+    // background task: every hour, remove expired sessions and old messages from the database
     let cleanup_pool = pool.clone();
     tokio::spawn(async move {
         let mut timer = tokio::time::interval(Duration::from_secs(60 * 60));
@@ -57,6 +58,10 @@ async fn main() {
             match session::delete_expired(&cleanup_pool).await {
                 Ok(count) => tracing::info!("session cleanup: {count} expired sessions deleted"),
                 Err(e) => tracing::warn!(error = %e, "session cleanup failed"),
+            }
+            match messages::delete_old(&cleanup_pool).await {
+                Ok(count) => tracing::info!("message cleanup: {count} old messages deleted"),
+                Err(e) => tracing::warn!(error = %e, "message cleanup failed"),
             }
         }
     });
@@ -84,6 +89,8 @@ async fn main() {
         .route("/api/users/{id}/avatar", get(avatars::read))
         .route("/api/friends", get(friends::list).post(friends::create))
         .route("/api/friends/{id}", put(friends::accept).delete(friends::remove))
+        .route("/api/friends/{id}/messages", get(messages::list).post(messages::create))
+        .route("/api/friends/{id}/messages/read", put(messages::mark_read))
         .route("/ws/friends", get(online::connect))
         .merge(internal::router())
         .with_state(pool);

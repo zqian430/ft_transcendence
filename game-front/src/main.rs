@@ -27,6 +27,7 @@ use state::in_game::keyboard_input_in_game;
 use state::in_game::mouse_move_input_game;
 use state::in_game::zoom_scroll;
 use state::lobby::keyboard_input_lobby;
+use state::matchmaking::follow_matchmaking;
 
 use ui::connection_screen::{status_ui, update_status};
 
@@ -38,6 +39,8 @@ use ui::lobby_screen::despawn_lobby_ui;
 use ui::lobby_screen::join_queue;
 use ui::lobby_screen::{ChosenFormat, choose_format, show_chosen_format};
 use ui::lobby_screen::lobby_ui;
+
+use ui::search_screen::{cancel_search, search_ui, update_search_time};
 
 use ui::in_game_screen::despawn_in_game_ui;
 use ui::in_game_screen::in_game_ui;
@@ -106,18 +109,20 @@ fn main() {
         .init_resource::<ChosenFormat>()
         .add_observer(choose_format)
         .add_systems(Update, show_chosen_format.run_if(in_state(AppState::Lobby)))
-        .add_systems(
-            OnExit(AppState::Lobby),
-            (despawn_lobby_ui, despawn_cam_background, despawn_cam),
-        )
+        .add_systems(OnExit(AppState::Lobby), despawn_lobby_ui)
         .add_systems(
             Update,
             keyboard_input_lobby.run_if(in_state(AppState::Lobby)),
         )
+        // from the queue to the map
+        .add_systems(Update, follow_matchmaking.before(receive_map))
+        .add_systems(OnEnter(AppState::SearchGame), search_ui)
+        .add_systems(Update, update_search_time.run_if(in_state(AppState::SearchGame)))
+        .add_observer(cancel_search)
         // in_game
         .add_systems(
             OnEnter(AppState::InGame),
-            (load_test_map, ortho_setup, in_game_ui).chain(),
+            (despawn_cam_background, despawn_cam, load_test_map, ortho_setup, in_game_ui).chain(),
         )
         .add_systems(OnExit(AppState::InGame), despawn_in_game_ui)
         // the page hides the friends panel during a match

@@ -2,6 +2,9 @@ use std::time::Duration;
 
 pub const SERVER_LISTEN_HOST: &str = "0.0.0.0";
 pub const SERVER_PORT_ENV: &str = "GAME_SERVER_PORT";
+pub const JWT_PUBLIC_KEY_FILE_ENV: &str = "JWT_PUBLIC_KEY_FILE";
+pub const ADMIN_SERVER_URL_ENV: &str = "ADMIN_SERVER_URL";
+pub const INTERNAL_API_SECRET_FILE_ENV: &str = "INTERNAL_API_SECRET_FILE";
 pub const CARDS_PATH_ENV: &str = "GAME_CARDS_PATH";
 pub const DEFAULT_CARDS_PATH: &str = "engine/cards.json";
 pub const PRIVATE_CARDS_PATH_ENV: &str = "GAME_PRIVATE_CARDS_PATH";

@@ -47,14 +47,19 @@ use ui::result_screen::{back_to_lobby, despawn_result_ui, result_ui};
 
 use ui::in_game_screen::despawn_in_game_ui;
 use ui::in_game_screen::in_game_ui;
+use ui::glucide::{GlucideProduction, production_ui, receive_production, update_production};
 use ui::hand::{draw_hand, receive_hand};
 use ui::play_card::{cancel_selection, choose_card, play_card, show_chosen_card};
+use ui::remaining_time::{
+    GameEnd, receive_remaining_time, remaining_time_ui, update_remaining_time,
+};
+use ui::server_errors::{receive_errors, remove_old_errors, server_errors_ui};
 
 use selection::Selection;
 use units::deployed::{OtherPlayers, Units, move_units, receive_units};
 use units::labels::{spawn_labels, update_labels};
 use units::models::UnitModels;
-use units::select::{select_unit, show_selected_unit};
+use units::select::{SelectionRingModel, select_unit, show_selected_units};
 
 use camera::persp_cam::despawn_cam;
 use camera::persp_cam::despawn_cam_background;
@@ -92,6 +97,10 @@ fn main() {
         .init_resource::<OtherPlayers>()
         .init_resource::<UnitModels>()
         .init_resource::<Selection>()
+        .init_resource::<SelectionRingModel>()
+        .init_resource::<GameEnd>()
+        .init_resource::<GlucideProduction>()
+
         .init_resource::<MatchResult>()
         .add_message::<MapClick>()
         .add_systems(Startup, (perspective_setup, light_setup))
@@ -174,12 +183,35 @@ fn main() {
                 .after(receive_hand)
                 .run_if(in_state(AppState::InGame).and_then(resource_changed::<CurrentHand>)),
         )
-        // play a card, send a unit
+        // remaining time
+        .add_systems(OnEnter(AppState::InGame), remaining_time_ui)
+        .add_systems(
+            Update,
+            (
+                receive_remaining_time,
+                update_remaining_time.run_if(in_state(AppState::InGame)),
+            )
+                .chain(),
+        )
+        // glucide production
+        .add_systems(OnEnter(AppState::InGame), production_ui)
+        .add_systems(
+            Update,
+            (
+                receive_production,
+                update_production.run_if(in_state(AppState::InGame)),
+            )
+                .chain(),
+        )
+        // errors sent by game-server
+        .add_systems(Startup, server_errors_ui)
+        .add_systems(Update, (receive_errors, remove_old_errors).chain())
+        // play a card, send units
         .add_observer(choose_card)
         .add_systems(
             Update,
             // select_unit is first: the click that plays a card must not select a unit too
-            (select_unit, play_card, cancel_selection, show_chosen_card, show_selected_unit)
+            (select_unit, play_card, cancel_selection, show_chosen_card, show_selected_units)
                 .chain()
                 .after(mouse_move_input_game)
                 .after(receive_units)

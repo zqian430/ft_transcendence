@@ -8,6 +8,6 @@ pub enum Selection {
     Nothing,
     /// play this card
     Card(String),
-    /// send this unit
-    Unit(EntityId),
+    /// send these units, never empty
+    Units(Vec<EntityId>),
 }

@@ -6,8 +6,9 @@ use crate::camera::ortho_cam::OrthoCam;
 use crate::mouse::MapClick;
 use crate::network::ToServer;
 use crate::selection::Selection;
-use crate::units::deployed::{Deployed, Units};
+use crate::units::deployed::{Deployed, OtherPlayers, Units};
 use crate::units::models::Side;
+use crate::units::target::Targets;
 
 // flat ring drawn under the unit the player currently controls
 const RING_COLOR: Color = Color::srgb(1.0, 0.85, 0.2);
@@ -69,6 +70,8 @@ pub fn select_unit(
     time: Res<Time<Real>>,
     camera: Single<(&Camera, &GlobalTransform), With<OrthoCam>>,
     units: Query<(&Deployed, &Transform)>,
+    players: Res<OtherPlayers>,
+    mut targets: ResMut<Targets>,
     mut selection: ResMut<Selection>,
     mut orders: MessageWriter<ToServer>,
     mut last_click: Local<Option<(EntityId, f32)>>,
@@ -85,7 +88,8 @@ pub fn select_unit(
             units.iter().map(|(unit, _)| unit).find(|unit| on_cell(unit) && wanted(unit))
         };
         let mine = find(&is_mine);
-        let enemy = find(&|unit| unit.side == Side::Opponent);
+        let enemy = find(&|unit| unit.side == Side::Opponent && !players.is_ally(unit));
+        let ally = find(&|unit| players.is_ally(unit));
 
         match (selection.clone(), mine) {
             // this click plays the card
@@ -122,13 +126,18 @@ pub fn select_unit(
             // no own unit on the cell: order the units that are already selected
             (Selection::Units(ids), None) => {
                 *last_click = None;
-                let target = match enemy {
-                    Some(enemy) => Target::Entity { id: enemy.id },
-                    None => {
+                let target = match (enemy, ally) {
+                    (Some(enemy), _) => Target::Entity { id: enemy.id },
+                    // an ally is not a target
+                    (None, Some(_)) => continue,
+                    (None, None) => {
                         let center = layout.hex_to_world_pos(*hex);
                         Target::Cell { x: center.x, y: center.y }
                     }
                 };
+                for id in &ids {
+                    targets.set(*id, enemy.map(|enemy| enemy.id));
+                }
                 // the units stay selected: the player can send them again
                 let updates = ids.into_iter().map(|id| UpdateCardTarget { id, target }).collect();
                 orders.write(ToServer(ClientMsg::Game(GameMsg::UpdateCardsTargets { updates })));

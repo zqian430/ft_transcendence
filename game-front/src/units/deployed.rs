@@ -50,6 +50,15 @@ impl Units {
 pub struct OtherPlayers {
     teammates: Vec<String>,
     opponents: Vec<String>,
+    /// opponents in an alliance with the player
+    allies: Vec<String>,
+}
+
+impl OtherPlayers {
+    pub fn is_ally(&self, unit: &Deployed) -> bool {
+        unit.side == Side::Teammate
+            || unit.owner.as_ref().is_some_and(|owner| self.allies.contains(owner))
+    }
 }
 
 /// which team an entity belongs to, from its owner and the player list
@@ -114,9 +123,11 @@ pub fn receive_units(
             ServerMsg::Game(GameEvent::Snapshot {
                 teammates,
                 opponents,
+                alliances,
                 entities,
                 ..
             }) => {
+                players.allies = alliances.clone();
                 players.teammates = teammates.iter().map(|player| player.name.clone()).collect();
                 players.opponents = opponents.iter().map(|player| player.name.clone()).collect();
                 // a snapshot replaces the known ones
@@ -165,6 +176,15 @@ pub fn receive_units(
                     }
                     units.max_health.remove(id);
                 }
+            }
+            ServerMsg::Game(GameEvent::AllianceAccepted { with }) => {
+                players.allies.push(with.clone());
+            }
+            ServerMsg::Game(
+                GameEvent::AllianceBroke { from: name }
+                | GameEvent::AllianceCancelled { with: name, .. },
+            ) => {
+                players.allies.retain(|ally| ally != name);
             }
             _ => {}
         }

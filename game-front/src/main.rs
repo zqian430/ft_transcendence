@@ -60,6 +60,7 @@ use units::deployed::{OtherPlayers, Units, move_units, receive_units};
 use units::labels::{spawn_labels, update_labels};
 use units::models::UnitModels;
 use units::select::{SelectionRingModel, select_unit, show_selected_units};
+use units::target::{TargetRingModel, Targets, show_targets};
 
 use camera::persp_cam::despawn_cam;
 use camera::persp_cam::despawn_cam_background;
@@ -98,6 +99,8 @@ fn main() {
         .init_resource::<UnitModels>()
         .init_resource::<Selection>()
         .init_resource::<SelectionRingModel>()
+        .init_resource::<Targets>()
+        .init_resource::<TargetRingModel>()
         .init_resource::<GameEnd>()
         .init_resource::<GlucideProduction>()
 
@@ -211,7 +214,14 @@ fn main() {
         .add_systems(
             Update,
             // select_unit is first: the click that plays a card must not select a unit too
-            (select_unit, play_card, cancel_selection, show_chosen_card, show_selected_units)
+            (
+                select_unit,
+                play_card,
+                cancel_selection,
+                show_chosen_card,
+                show_selected_units,
+                show_targets,
+            )
                 .chain()
                 .after(mouse_move_input_game)
                 .after(receive_units)

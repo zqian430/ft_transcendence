@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { postJson, putJson, sendDelete, type ApiError } from '../api.ts'
 import type { User } from '../auth/useSession.ts'
+import Conversation from '../chat/Conversation.tsx'
 import { onProfileChanged } from '../profile/profileChanged.ts'
+import Badge from '../ui/Badge.tsx'
 import ErrorText from '../ui/ErrorText.tsx'
 import AddFriend from './AddFriend.tsx'
 import FriendGroup from './FriendGroup.tsx'
@@ -35,6 +37,8 @@ function FriendsPanel({ user, friends, onSessionChange, onGamePage = false, inGa
   const [error, setError] = useState<ApiError | null>(null)
   // changes after each new picture: another URL, so the browser loads the image again
   const [avatarVersion, setAvatarVersion] = useState(0)
+  // the friend we are chatting with, null: the lists are shown
+  const [chat, setChat] = useState<Friend | null>(null)
   const linkTarget = onGamePage ? '_blank' : undefined
 
   // leaves room for the panel: the page, or the game, takes the width that remains.
@@ -81,13 +85,17 @@ function FriendsPanel({ user, friends, onSessionChange, onGamePage = false, inGa
   const received = friends?.filter((friend) => friend.status === 'received') ?? []
   const sent = friends?.filter((friend) => friend.status === 'sent') ?? []
   const accepted = friends?.filter((friend) => friend.status === 'friend') ?? []
+  const unread = accepted.reduce((total, friend) => total + friend.unread, 0)
+  // connection lost: the conversation stays open, a message being written is not lost.
+  // No longer a friend: not found in the list, so the conversation closes
+  const chatFriend = friends ? accepted.find((friend) => friend.id === chat?.id) : chat
 
   if (!open) {
     return (
       <button
         type="button"
         onClick={() => show(true)}
-        aria-label={`Open the friends panel, ${received.length} requests`}
+        aria-label={`Open the friends panel, ${received.length} requests, ${unread} unread messages`}
         className="fixed top-2 right-4 flex size-10 items-center justify-center rounded-full bg-white text-slate-900 shadow hover:bg-slate-200"
       >
         {/* two people */}
@@ -97,30 +105,47 @@ function FriendsPanel({ user, friends, onSessionChange, onGamePage = false, inGa
           <circle cx="17" cy="9" r="3" />
           <path d="M19 20h4c0-3-2-5-6-5 1.5 1.3 2 3 2 5z" />
         </svg>
-        {received.length > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-5 rounded-full bg-red-600 px-1 text-center text-xs leading-5 text-white">
-            {received.length}
-          </span>
-        )}
+        <span className="absolute -top-1 -right-1">
+          <Badge count={received.length + unread} />
+        </span>
       </button>
     )
   }
 
-  // the button that removes a friend is one click further: no accident
-  const friendMenu = (id: number) => (
-    // name: opening one menu closes the others
-    <details name="friend-menu" className="relative">
-      <summary aria-label="More" className={`${smallButton} cursor-pointer list-none`}>
-        ⋯
-      </summary>
+  const friendActions = (friend: Friend) => (
+    <>
       <button
         type="button"
-        onClick={() => remove(id)}
-        className="absolute right-0 z-10 rounded bg-white px-3 py-2 text-sm whitespace-nowrap text-red-600 shadow-lg ring-1 ring-slate-200 hover:bg-slate-100"
+        onClick={() => setChat(friend)}
+        aria-label={`Chat with ${friend.username}, ${friend.unread} unread messages`}
+        className={`${smallButton} flex items-center gap-1`}
       >
-        Remove friend
+        <Badge count={friend.unread} />
+        {/* a speech bubble */}
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-5">
+          <path d="M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-5 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
+        </svg>
       </button>
-    </details>
+      {/* the button that removes a friend is one click further: no accident.
+          name: opening one menu closes the others */}
+      <details name="friend-menu" className="relative">
+        <summary aria-label="More" className={`${smallButton} cursor-pointer list-none`}>
+          ⋯
+        </summary>
+        <div className="absolute right-0 z-10 flex flex-col rounded bg-white text-sm whitespace-nowrap shadow-lg ring-1 ring-slate-200">
+          <a href={`/users/${friend.id}`} target={linkTarget} className="px-3 py-2 hover:bg-slate-100">
+            View profile
+          </a>
+          <button
+            type="button"
+            onClick={() => remove(friend.id)}
+            className="px-3 py-2 text-left text-red-600 hover:bg-slate-100"
+          >
+            Remove friend
+          </button>
+        </div>
+      </details>
+    </>
   )
 
   return (
@@ -155,49 +180,62 @@ function FriendsPanel({ user, friends, onSessionChange, onGamePage = false, inGa
         </button>
       </div>
 
-      <AddFriend />
-      {error && <ErrorText>{error.message}</ErrorText>}
+      {chatFriend ? (
+        <Conversation
+          // key: another friend is another conversation, so React starts again from zero
+          key={chatFriend.id}
+          friend={chatFriend}
+          friends={friends}
+          linkTarget={linkTarget}
+          onClose={() => setChat(null)}
+        />
+      ) : (
+        <>
+          <AddFriend />
+          {error && <ErrorText>{error.message}</ErrorText>}
 
-      {!friends && <p className="text-sm text-slate-500">Connecting...</p>}
-      {friends?.length === 0 && <p className="text-sm text-slate-500">No friends yet.</p>}
+          {!friends && <p className="text-sm text-slate-500">Connecting...</p>}
+          {friends?.length === 0 && <p className="text-sm text-slate-500">No friends yet.</p>}
 
-      <FriendGroup
-        title="Requests"
-        friends={received}
-        linkTarget={linkTarget}
-        actions={(friend) => (
-          <>
-            <button type="button" onClick={() => accept(friend.id)} className={`${smallButton} font-semibold`}>
-              Accept
-            </button>
-            <button type="button" onClick={() => remove(friend.id)} className={smallButton}>
-              Refuse
-            </button>
-          </>
-        )}
-      />
-      <FriendGroup
-        title="Online"
-        friends={accepted.filter((friend) => friend.online)}
-        linkTarget={linkTarget}
-        actions={(friend) => friendMenu(friend.id)}
-      />
-      <FriendGroup
-        title="Offline"
-        friends={accepted.filter((friend) => !friend.online)}
-        linkTarget={linkTarget}
-        actions={(friend) => friendMenu(friend.id)}
-      />
-      <FriendGroup
-        title="Sent"
-        friends={sent}
-        linkTarget={linkTarget}
-        actions={(friend) => (
-          <button type="button" onClick={() => remove(friend.id)} className={smallButton}>
-            Cancel
-          </button>
-        )}
-      />
+          <FriendGroup
+            title="Requests"
+            friends={received}
+            linkTarget={linkTarget}
+            actions={(friend) => (
+              <>
+                <button type="button" onClick={() => accept(friend.id)} className={`${smallButton} font-semibold`}>
+                  Accept
+                </button>
+                <button type="button" onClick={() => remove(friend.id)} className={smallButton}>
+                  Refuse
+                </button>
+              </>
+            )}
+          />
+          <FriendGroup
+            title="Online"
+            friends={accepted.filter((friend) => friend.online)}
+            onOpen={setChat}
+            actions={friendActions}
+          />
+          <FriendGroup
+            title="Offline"
+            friends={accepted.filter((friend) => !friend.online)}
+            onOpen={setChat}
+            actions={friendActions}
+          />
+          <FriendGroup
+            title="Sent"
+            friends={sent}
+            linkTarget={linkTarget}
+            actions={(friend) => (
+              <button type="button" onClick={() => remove(friend.id)} className={smallButton}>
+                Cancel
+              </button>
+            )}
+          />
+        </>
+      )}
     </aside>
   )
 }

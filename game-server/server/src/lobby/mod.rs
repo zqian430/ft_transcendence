@@ -29,6 +29,7 @@ type Players = HashMap<UserId, ClientMsgSender>;
 type InGame = HashMap<UserId, GameId>;
 type Games = HashMap<GameId, GameSender>;
 type Decks = HashMap<UserId, Vec<String>>;
+type AccountIds = HashMap<UserId, i64>;
 
 // sent to the client when he connects
 pub enum JoinResult {
@@ -40,6 +41,7 @@ pub enum JoinResult {
 pub enum InnerCommand {
     Connect {
         user: UserId,
+        account_id: i64,
         msg_sender: ClientMsgSender,
         join_result_sender: oneshot::Sender<JoinResult>,
     },
@@ -70,6 +72,7 @@ pub struct Lobby {
     cards: Arc<CardDatabase>,
     passive_tree: Arc<PassiveTree>,
     decks: Decks,
+    account_ids: AccountIds, // kept after a disconnection, to save the results
 }
 
 impl Lobby {
@@ -89,6 +92,7 @@ impl Lobby {
             cards,
             passive_tree,
             decks: Decks::new(),
+            account_ids: AccountIds::new(),
         }
     }
 
@@ -112,9 +116,11 @@ impl Lobby {
         match cmd {
             InnerCommand::Connect {
                 user,
+                account_id,
                 msg_sender,
                 join_result_sender,
             } => {
+                self.account_ids.insert(user.clone(), account_id);
                 let join_result = self.on_connect(user, msg_sender);
                 let _ = join_result_sender.send(join_result);
             }

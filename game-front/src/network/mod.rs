@@ -73,6 +73,10 @@ impl Network {
     pub fn is_connecting(&self) -> bool {
         self.connecting
     }
+
+    pub fn is_connected(&self) -> bool {
+        self.socket.is_some()
+    }
 }
 
 pub fn start_connection(mut network: NonSendMut<Network>, mut status: ResMut<ConnectionStatus>) {

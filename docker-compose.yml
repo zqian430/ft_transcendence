@@ -9,6 +9,8 @@ services:
     container_name: nginx-proxy
     ports:
       - "${NGINX_HTTPS_PORT}:${NGINX_HTTPS_PORT}"
+      # Mailpit inbox: only from this machine, its emails contain login links
+      - "127.0.0.1:${MAILPIT_PORT}:${MAILPIT_PORT}"
     environment:
       - DOMAIN_NAME=${DOMAIN_NAME}
       - NGINX_HTTPS_PORT=${NGINX_HTTPS_PORT}
@@ -17,6 +19,7 @@ services:
       - GAME_SERVER_PORT=${GAME_SERVER_PORT}
       - ADMIN_SERVER_HOST=${ADMIN_SERVER_HOST}
       - ADMIN_SERVER_PORT=${ADMIN_SERVER_PORT}
+      - MAILPIT_PORT=${MAILPIT_PORT}
       - SSL_COUNTRY=${SSL_COUNTRY}
       - SSL_STATE=${SSL_STATE}
       - SSL_CITY=${SSL_CITY}
@@ -85,11 +88,19 @@ services:
       - GOOGLE_CLIENT_SECRET_FILE=/run/secrets/google_client_secret
       - JWT_PRIVATE_KEY_FILE=/run/secrets/jwt_private_key
       - INTERNAL_API_SECRET_FILE=/run/secrets/internal_api_secret
+      - SITE_URL=https://${DOMAIN_NAME}:${NGINX_HTTPS_PORT}
+      - MAILPIT_HOST=mailpit
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_FROM=${SMTP_FROM:-}
+      - SMTP_PASSWORD_FILE=/run/secrets/smtp_password
     secrets:
       - db_password
       - google_client_secret
       - jwt_private_key
       - internal_api_secret
+      - smtp_password
     depends_on:
       database:
         condition: service_healthy
@@ -156,6 +167,23 @@ services:
     networks:
       - db-net
 
+  # ----------------------------------------------------------------------------
+  # 6. Mailpit - keeps the emails instead of sending them (when SMTP_HOST is empty)
+  #    Inbox: https://localhost:${MAILPIT_PORT}, through nginx, only from this machine
+  # ----------------------------------------------------------------------------
+  mailpit:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    container_name: mailpit
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - app-net
+
 # ------------------------------------------------------------------------------
 # SECRETS, VOLUMES & NETWORKS
 # ------------------------------------------------------------------------------
@@ -170,6 +198,8 @@ secrets:
     file: ./secrets/jwt_public.pem
   internal_api_secret:
     file: ./secrets/internal_api_secret.txt
+  smtp_password:
+    file: ./secrets/smtp_password.txt
 
 volumes:
   postgres_data:
@@ -184,6 +214,6 @@ networks:
   db-net:
     driver: bridge
     internal: true
-  # outgoing internet only (admin-server -> Google OAuth); no port is published
+  # outgoing internet only (admin-server -> Google OAuth, SMTP); no port is published
   egress:
     driver: bridge

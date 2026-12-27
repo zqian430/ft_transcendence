@@ -27,6 +27,8 @@ use state::in_game::keyboard_input_in_game;
 use state::in_game::mouse_move_input_game;
 use state::in_game::zoom_scroll;
 use state::lobby::keyboard_input_lobby;
+use state::matchmaking::follow_matchmaking;
+use state::result::{MatchResult, clear_match, receive_result};
 
 use ui::connection_screen::{status_ui, update_status};
 
@@ -35,7 +37,13 @@ use ui::intro_screen::spawn_rect_transition;
 use ui::intro_screen::tick_rect_transition;
 
 use ui::lobby_screen::despawn_lobby_ui;
+use ui::lobby_screen::join_queue;
+use ui::lobby_screen::{ChosenFormat, choose_format, show_chosen_format};
 use ui::lobby_screen::lobby_ui;
+
+use ui::element_screen::{choose_element, element_ui};
+use ui::search_screen::{cancel_search, search_ui, update_search_time};
+use ui::result_screen::{back_to_lobby, despawn_result_ui, result_ui};
 
 use ui::in_game_screen::despawn_in_game_ui;
 use ui::in_game_screen::in_game_ui;
@@ -50,6 +58,7 @@ use units::select::{select_unit, show_selected_unit};
 
 use camera::persp_cam::despawn_cam;
 use camera::persp_cam::despawn_cam_background;
+use camera::persp_cam::light_setup;
 use camera::persp_cam::perspective_setup;
 
 use camera::ortho_cam::ortho_setup;
@@ -83,8 +92,9 @@ fn main() {
         .init_resource::<OtherPlayers>()
         .init_resource::<UnitModels>()
         .init_resource::<Selection>()
+        .init_resource::<MatchResult>()
         .add_message::<MapClick>()
-        .add_systems(Startup, perspective_setup)
+        .add_systems(Startup, (perspective_setup, light_setup))
         .add_systems(Startup, status_ui)
         // intro
         .add_systems(OnEnter(AppState::Intro), (intro_ui, spawn_rect_transition))
@@ -99,19 +109,27 @@ fn main() {
             keyboard_input_connection.run_if(in_state(AppState::Connection)),
         )
         // lobby
-        .add_systems(OnEnter(AppState::Lobby), lobby_ui)
-        .add_systems(
-            OnExit(AppState::Lobby),
-            (despawn_lobby_ui, despawn_cam_background, despawn_cam),
-        )
+        .add_systems(OnEnter(AppState::Lobby), (perspective_setup, lobby_ui))
+        .add_observer(join_queue)
+        .init_resource::<ChosenFormat>()
+        .add_observer(choose_format)
+        .add_systems(Update, show_chosen_format.run_if(in_state(AppState::Lobby)))
+        .add_systems(OnExit(AppState::Lobby), despawn_lobby_ui)
         .add_systems(
             Update,
             keyboard_input_lobby.run_if(in_state(AppState::Lobby)),
         )
+        // from the queue to the map
+        .add_systems(Update, follow_matchmaking.before(receive_map))
+        .add_systems(OnEnter(AppState::SearchGame), search_ui)
+        .add_systems(Update, update_search_time.run_if(in_state(AppState::SearchGame)))
+        .add_observer(cancel_search)
+        .add_systems(OnEnter(AppState::ChooseElement), element_ui)
+        .add_observer(choose_element)
         // in_game
         .add_systems(
             OnEnter(AppState::InGame),
-            (load_test_map, ortho_setup, in_game_ui).chain(),
+            (despawn_cam_background, despawn_cam, load_test_map, ortho_setup, in_game_ui).chain(),
         )
         .add_systems(OnExit(AppState::InGame), despawn_in_game_ui)
         // the page hides the friends panel during a match
@@ -131,6 +149,14 @@ fn main() {
                 zoom_scroll.run_if(in_state(AppState::InGame)),
             ),
         )
+        // result of the match
+        .add_systems(Update, receive_result.after(receive_map))
+        .add_systems(
+            OnEnter(AppState::Stats),
+            (clear_match, perspective_setup, result_ui).chain(),
+        )
+        .add_systems(OnExit(AppState::Stats), despawn_result_ui)
+        .add_observer(back_to_lobby)
         // units and buildings
         .add_systems(Update, receive_units)
         .add_systems(

@@ -8,6 +8,7 @@ pub enum AppState {
     Lobby,
     DeckBuilding,
     SearchGame,
+    ChooseElement,
     InGame,
     Stats,
 }

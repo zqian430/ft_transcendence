@@ -1,3 +1,4 @@
+pub mod admin_api;
 pub mod auth;
 pub mod client;
 pub mod constants;

@@ -9,7 +9,7 @@ use axum::{
 };
 use game_engine::{CardDatabase, parse_passive_tree};
 use game_server::{
-    auth, client,
+    admin_api, auth, client,
     constants::{
         CARDS_PATH_ENV, CLIENT_MAX_MSG_SIZE, DEFAULT_CARDS_PATH, DEFAULT_PASSIVE_TREE_PATH,
         DEFAULT_PRIVATE_CARDS_PATH, LOBBY_CHANNEL_SIZE, PASSIVE_TREE_PATH_ENV,
@@ -59,6 +59,7 @@ async fn main() {
     // load the public key from env
     LazyLock::force(&auth::PUBLIC_KEY);
     tracing::info!("JWT public key loaded");
+    admin_api::check().await;
 
     let (lobby_msg_sender, lobby_msg_receiver) = mpsc::channel(LOBBY_CHANNEL_SIZE);
     // start the lobby
@@ -92,9 +93,9 @@ async fn websocket_upgrade(
     Query(params): Query<ConnectParams>,             // ?token=
     State(lobby): State<mpsc::Sender<InnerCommand>>, // given by the server
 ) -> Response {
-    let Some(user) = auth::verify(&params.token) else {
+    let Some((user, account_id)) = auth::verify(&params.token) else {
         return StatusCode::UNAUTHORIZED.into_response(); // bad signature or expired
     };
     ws.max_message_size(CLIENT_MAX_MSG_SIZE)
-        .on_upgrade(move |socket| client::handle_client(socket, user, lobby))
+        .on_upgrade(move |socket| client::handle_client(socket, user, account_id, lobby))
 }

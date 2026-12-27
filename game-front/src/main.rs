@@ -35,6 +35,8 @@ use ui::intro_screen::spawn_rect_transition;
 use ui::intro_screen::tick_rect_transition;
 
 use ui::lobby_screen::despawn_lobby_ui;
+use ui::lobby_screen::join_queue;
+use ui::lobby_screen::{ChosenFormat, choose_format, show_chosen_format};
 use ui::lobby_screen::lobby_ui;
 
 use ui::in_game_screen::despawn_in_game_ui;
@@ -100,6 +102,10 @@ fn main() {
         )
         // lobby
         .add_systems(OnEnter(AppState::Lobby), lobby_ui)
+        .add_observer(join_queue)
+        .init_resource::<ChosenFormat>()
+        .add_observer(choose_format)
+        .add_systems(Update, show_chosen_format.run_if(in_state(AppState::Lobby)))
         .add_systems(
             OnExit(AppState::Lobby),
             (despawn_lobby_ui, despawn_cam_background, despawn_cam),

@@ -40,6 +40,7 @@ use ui::lobby_screen::join_queue;
 use ui::lobby_screen::{ChosenFormat, choose_format, show_chosen_format};
 use ui::lobby_screen::lobby_ui;
 
+use ui::element_screen::{choose_element, element_ui};
 use ui::search_screen::{cancel_search, search_ui, update_search_time};
 
 use ui::in_game_screen::despawn_in_game_ui;
@@ -119,6 +120,8 @@ fn main() {
         .add_systems(OnEnter(AppState::SearchGame), search_ui)
         .add_systems(Update, update_search_time.run_if(in_state(AppState::SearchGame)))
         .add_observer(cancel_search)
+        .add_systems(OnEnter(AppState::ChooseElement), element_ui)
+        .add_observer(choose_element)
         // in_game
         .add_systems(
             OnEnter(AppState::InGame),

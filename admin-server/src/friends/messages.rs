@@ -8,13 +8,13 @@ use axum::{
     },
     http::StatusCode,
 };
-use axum_extra::extract::cookie::CookieJar;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
-use crate::auth::{ApiError, bad_body, error, field_error};
-use crate::friends::{require_user, ring_both};
-use crate::online;
+use crate::error::{ApiError, error, field_error};
+use crate::friends::ring_both;
+use crate::friends::online;
+use crate::auth::session::CurrentUser;
 
 /// in characters (same limit in the database)
 const MAX_LENGTH: usize = 500;
@@ -53,12 +53,6 @@ pub struct ReadRequest {
     last_id: i64,
 }
 
-/// the details are for the logs only
-fn internal_error(e: sqlx::Error) -> ApiError {
-    tracing::error!(error = %e, "messages query failed");
-    error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
-}
-
 fn not_a_friend() -> ApiError {
     error(StatusCode::NOT_FOUND, "this user is not your friend")
 }
@@ -81,8 +75,7 @@ async fn conversation(pool: &PgPool, me: i64, other: i64) -> Result<i64, ApiErro
     .bind(me)
     .bind(other)
     .fetch_optional(pool)
-    .await
-    .map_err(internal_error)?
+    .await?
     .ok_or_else(not_a_friend)
 }
 
@@ -93,9 +86,8 @@ pub async fn list(
     State(pool): State<PgPool>,
     Path(other): Path<i64>,
     query: Result<Query<PageQuery>, QueryRejection>,
-    jar: CookieJar,
+    CurrentUser { id: me, .. }: CurrentUser,
 ) -> Result<Json<Vec<Message>>, ApiError> {
-    let me = require_user(&pool, &jar).await?;
     let Query(page) = query
         .map_err(|_| error(StatusCode::BAD_REQUEST, "after and before must be message ids"))?;
     let conversation = conversation(&pool, me, other).await?;
@@ -111,8 +103,7 @@ pub async fn list(
         .bind(after)
         .bind(PAGE_SIZE)
         .fetch_all(&pool)
-        .await
-        .map_err(internal_error)?
+        .await?
     } else {
         // DESC: starts from the end, to keep the last ones
         let mut messages = sqlx::query_as::<_, Message>(
@@ -126,8 +117,7 @@ pub async fn list(
         .bind(page.before.unwrap_or(i64::MAX))
         .bind(PAGE_SIZE)
         .fetch_all(&pool)
-        .await
-        .map_err(internal_error)?;
+        .await?;
         messages.reverse();
         messages
     };
@@ -139,11 +129,10 @@ pub async fn list(
 pub async fn create(
     State(pool): State<PgPool>,
     Path(other): Path<i64>,
-    jar: CookieJar,
+    CurrentUser { id: me, .. }: CurrentUser,
     body: Result<Json<MessageRequest>, JsonRejection>,
 ) -> Result<StatusCode, ApiError> {
-    let me = require_user(&pool, &jar).await?;
-    let Json(req) = body.map_err(bad_body)?;
+    let Json(req) = body?;
     let text = req.text.trim();
 
     if !valid_text(text) {
@@ -153,12 +142,11 @@ pub async fn create(
 
     // one message at a time in a conversation: FOR UPDATE makes the next one wait for our commit.
     // Otherwise message 43 could appear before message 42, and ?after=43 would never show 42
-    let mut tx = pool.begin().await.map_err(internal_error)?;
+    let mut tx = pool.begin().await?;
     let locked = sqlx::query("SELECT id FROM friendships WHERE id = $1 FOR UPDATE")
         .bind(conversation)
         .fetch_optional(&mut *tx)
-        .await
-        .map_err(internal_error)?;
+        .await?;
     if locked.is_none() {
         // removed from the friends just now
         return Err(not_a_friend());
@@ -173,8 +161,7 @@ pub async fn create(
     .bind(conversation)
     .bind(me)
     .fetch_one(&mut *tx)
-    .await
-    .map_err(internal_error)?;
+    .await?;
     if recent >= MAX_RECENT {
         return Err(error(StatusCode::TOO_MANY_REQUESTS, "too many messages, wait a few seconds"));
     }
@@ -184,9 +171,8 @@ pub async fn create(
         .bind(me)
         .bind(text)
         .execute(&mut *tx)
-        .await
-        .map_err(internal_error)?;
-    tx.commit().await.map_err(internal_error)?;
+        .await?;
+    tx.commit().await?;
 
     // after the commit: before it, the pages would reload without the new message
     ring_both(me, other);
@@ -199,11 +185,10 @@ pub async fn create(
 pub async fn mark_read(
     State(pool): State<PgPool>,
     Path(other): Path<i64>,
-    jar: CookieJar,
+    CurrentUser { id: me, .. }: CurrentUser,
     body: Result<Json<ReadRequest>, JsonRejection>,
 ) -> Result<StatusCode, ApiError> {
-    let me = require_user(&pool, &jar).await?;
-    let Json(req) = body.map_err(bad_body)?;
+    let Json(req) = body?;
     let conversation = conversation(&pool, me, other).await?;
 
     // sender_id: we cannot mark our own messages as read
@@ -215,8 +200,7 @@ pub async fn mark_read(
     .bind(other)
     .bind(req.last_id)
     .execute(&pool)
-    .await
-    .map_err(internal_error)?;
+    .await?;
 
     // our other tabs must update their number of unread messages
     if result.rows_affected() > 0 {

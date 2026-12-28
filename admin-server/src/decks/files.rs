@@ -11,9 +11,9 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use std::collections::HashSet;
 
-use crate::api_key;
-use crate::auth::{ApiError, bad_body, error};
-use crate::decks::{self, DeckRequest, internal_error};
+use crate::auth::api_key;
+use crate::decks::{self, DeckRequest};
+use crate::error::{ApiError, error, internal_error};
 
 /// first line of a CSV file
 const CSV_HEADER: [&str; 9] = [
@@ -112,20 +112,16 @@ pub async fn export(
     let Query(FormatQuery { format }) = query.map_err(bad_format)?;
     let decks = decks::find_all(&pool, user_id).await?;
 
-    let failed = |e: String| {
-        tracing::error!(error = %e, "deck export failed");
-        error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
-    };
     let (content_type, disposition, file) = match format {
         Format::Json => (
             "application/json",
             "attachment; filename=\"decks.json\"",
-            serde_json::to_vec_pretty(&decks).map_err(|e| failed(e.to_string()))?,
+            serde_json::to_vec_pretty(&decks).map_err(|e| internal_error("deck export", e))?,
         ),
         Format::Csv => (
             "text/csv; charset=utf-8",
             "attachment; filename=\"decks.csv\"",
-            to_csv(&decks).map_err(|e| failed(e.to_string()))?,
+            to_csv(&decks).map_err(|e| internal_error("deck export", e))?,
         ),
     };
 
@@ -145,7 +141,7 @@ pub async fn import(
     let decks = read_file(format, &file).map_err(|message| bad_request(&message))?;
 
     // all or nothing: without commit(), the database forgets every deck of the file
-    let mut tx = pool.begin().await.map_err(internal_error)?;
+    let mut tx = pool.begin().await?;
     for deck in &decks {
         sqlx::query(
             "INSERT INTO decks (user_id, name, cards) VALUES ($1, $2, $3) \
@@ -155,10 +151,9 @@ pub async fn import(
         .bind(deck.name.trim())
         .bind(&deck.cards)
         .execute(&mut *tx)
-        .await
-        .map_err(internal_error)?;
+        .await?;
     }
-    tx.commit().await.map_err(internal_error)?;
+    tx.commit().await?;
 
     Ok(Json(json!({ "imported": decks.len() })))
 }
@@ -170,22 +165,21 @@ pub async fn bulk_delete(
     body: Result<Json<BulkDeleteRequest>, JsonRejection>,
 ) -> Result<StatusCode, ApiError> {
     let user_id = api_key::require_user(&pool, &headers).await?;
-    let Json(req) = body.map_err(bad_body)?;
+    let Json(req) = body?;
     // a set: the same id twice counts once
     let ids: HashSet<i64> = req.ids.into_iter().collect();
 
-    let mut tx = pool.begin().await.map_err(internal_error)?;
+    let mut tx = pool.begin().await?;
     let result = sqlx::query("DELETE FROM decks WHERE user_id = $1 AND id = ANY($2)")
         .bind(user_id)
         .bind(ids.iter().copied().collect::<Vec<i64>>())
         .execute(&mut *tx)
-        .await
-        .map_err(internal_error)?;
+        .await?;
 
     // returning without commit() cancels the delete
     if result.rows_affected() != ids.len() as u64 {
         return Err(decks::not_found());
     }
-    tx.commit().await.map_err(internal_error)?;
+    tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

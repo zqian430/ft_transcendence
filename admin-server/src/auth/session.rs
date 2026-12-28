@@ -1,7 +1,13 @@
 //! login sessions: a random token in an HttpOnly cookie, only its SHA-256 hash in the database
+use axum::{
+    extract::FromRequestParts,
+    http::{StatusCode, request::Parts},
+};
 use axum_extra::extract::cookie::CookieJar;
 use sha2::{Digest, Sha256};
 use sqlx::{PgExecutor, PgPool};
+
+use crate::error::{ApiError, error};
 
 /// name of the cookie that holds the session token
 const COOKIE_NAME: &str = "session";
@@ -50,13 +56,32 @@ pub async fn lock_current(
     .await
 }
 
-/// returns (id, username) if the request has a valid, not expired session cookie
-pub async fn current_user(pool: &PgPool, jar: &CookieJar) -> Result<Option<(i64, String)>, sqlx::Error> {
+/// the logged-in user. A route that has it in its parameters answers 401 to a visitor
+#[derive(sqlx::FromRow)]
+pub struct CurrentUser {
+    pub id: i64,
+    pub username: String,
+}
+
+/// axum calls this before the route; an error is sent back and the route does not run
+impl FromRequestParts<PgPool> for CurrentUser {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, pool: &PgPool) -> Result<Self, ApiError> {
+        let jar = CookieJar::from_headers(&parts.headers);
+        current_user(pool, &jar)
+            .await?
+            .ok_or_else(|| error(StatusCode::UNAUTHORIZED, "not logged in"))
+    }
+}
+
+/// returns the user if the request has a valid, not expired session cookie
+pub async fn current_user(pool: &PgPool, jar: &CookieJar) -> Result<Option<CurrentUser>, sqlx::Error> {
     let Some(cookie) = jar.get(COOKIE_NAME) else {
         return Ok(None); // no cookie: not logged in
     };
 
-    sqlx::query_as::<_, (i64, String)>(
+    sqlx::query_as::<_, CurrentUser>(
         "SELECT users.id, users.username FROM sessions \
          JOIN users ON users.id = sessions.user_id \
          WHERE sessions.token_hash = $1 AND sessions.expires_at > now()",

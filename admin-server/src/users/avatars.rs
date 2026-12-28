@@ -8,14 +8,13 @@ use axum::{
     },
     response::{IntoResponse, Response},
 };
-use axum_extra::extract::cookie::CookieJar;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, imageops::FilterType};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use std::io::Cursor;
 
-use crate::auth::{ApiError, error};
-use crate::session;
+use crate::error::{ApiError, error, internal_error};
+use crate::auth::session::CurrentUser;
 
 /// biggest file we accept, 1 MB: same limit as nginx
 const MAX_SIZE: usize = 1024 * 1024;
@@ -29,12 +28,6 @@ const SIDE: u32 = 256;
 
 /// shown for a user who has no avatar; the file is copied into the program at compile time
 const DEFAULT_AVATAR: &[u8] = include_bytes!("default_avatar.png");
-
-/// the details are for the logs only
-fn internal_error(e: sqlx::Error) -> ApiError {
-    tracing::error!(error = %e, "avatar query failed");
-    error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
-}
 
 /// reads the pixels of the picture and writes them into a new 256x256 PNG.
 /// Nothing else of the received file is kept: no hidden code, no GPS position.
@@ -75,12 +68,9 @@ fn reencode(file: &[u8]) -> Result<Vec<u8>, &'static str> {
 /// It replaces the old avatar
 pub async fn update_me(
     State(pool): State<PgPool>,
-    jar: CookieJar,
+    user: CurrentUser,
     body: Result<Bytes, BytesRejection>,
 ) -> Result<StatusCode, ApiError> {
-    let Some((user_id, _)) = session::current_user(&pool, &jar).await.map_err(internal_error)? else {
-        return Err(error(StatusCode::UNAUTHORIZED, "not logged in"));
-    };
     let too_big = || error(StatusCode::PAYLOAD_TOO_LARGE, "avatar: 1 MB maximum");
 
     // axum stops reading a body at 2 MB, so a huge file never fills the memory
@@ -95,18 +85,17 @@ pub async fn update_me(
     // pure calculation, a few milliseconds: run it outside the async threads
     let image = tokio::task::spawn_blocking(move || reencode(&file))
         .await
-        .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))?
+        .map_err(|e| internal_error("avatar conversion", e))?
         .map_err(|message| error(StatusCode::BAD_REQUEST, message))?;
 
     sqlx::query(
         "INSERT INTO avatars (user_id, image) VALUES ($1, $2) \
          ON CONFLICT (user_id) DO UPDATE SET image = EXCLUDED.image",
     )
-    .bind(user_id)
+    .bind(user.id)
     .bind(image)
     .execute(&pool)
-    .await
-    .map_err(internal_error)?;
+    .await?;
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -116,13 +105,9 @@ pub async fn update_me(
 pub async fn read(
     State(pool): State<PgPool>,
     Path(id): Path<i64>,
-    jar: CookieJar,
+    _: CurrentUser,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
-    if session::current_user(&pool, &jar).await.map_err(internal_error)?.is_none() {
-        return Err(error(StatusCode::UNAUTHORIZED, "not logged in"));
-    }
-
     // LEFT JOIN keeps a user without avatar: no row = unknown user, NULL image = no avatar
     let row = sqlx::query_scalar::<_, Option<Vec<u8>>>(
         "SELECT avatars.image FROM users \
@@ -130,8 +115,7 @@ pub async fn read(
     )
     .bind(id)
     .fetch_optional(&pool)
-    .await
-    .map_err(internal_error)?;
+    .await?;
 
     let Some(image) = row else {
         return Err(error(StatusCode::NOT_FOUND, "user not found"));

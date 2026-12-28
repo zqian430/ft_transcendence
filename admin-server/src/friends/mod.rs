@@ -1,16 +1,17 @@
 //! friends and friend requests, stored in the friendships table
+pub mod messages;
+pub mod online;
+
 use axum::{
     Json,
     extract::{Path, State, rejection::JsonRejection},
     http::StatusCode,
 };
-use axum_extra::extract::cookie::CookieJar;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
-use crate::auth::{ApiError, bad_body, error, field_error};
-use crate::online;
-use crate::session;
+use crate::error::{ApiError, error, field_error};
+use crate::auth::session::CurrentUser;
 
 /// body of POST /api/friends
 #[derive(Deserialize)]
@@ -27,20 +28,6 @@ pub struct Friend {
     #[sqlx(default)] // not in the database: filled by list()
     online: bool,
     unread: i64, // messages from this friend that we have not read
-}
-
-/// the details are for the logs only
-fn internal_error(e: sqlx::Error) -> ApiError {
-    tracing::error!(error = %e, "friends query failed");
-    error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
-}
-
-/// id of the logged-in user, or a 401 error
-pub async fn require_user(pool: &PgPool, jar: &CookieJar) -> Result<i64, ApiError> {
-    match session::current_user(pool, jar).await.map_err(internal_error)? {
-        Some((id, _)) => Ok(id),
-        None => Err(error(StatusCode::UNAUTHORIZED, "not logged in")),
-    }
 }
 
 /// ids of the friends of this user (accepted requests only)
@@ -70,8 +57,7 @@ async fn accept_request(pool: &PgPool, me: i64, other: i64) -> Result<bool, ApiE
     .bind(other)
     .bind(me)
     .execute(pool)
-    .await
-    .map_err(internal_error)?;
+    .await?;
 
     Ok(result.rows_affected() == 1)
 }
@@ -79,10 +65,8 @@ async fn accept_request(pool: &PgPool, me: i64, other: i64) -> Result<bool, ApiE
 /// GET /api/friends: the friends of the logged-in user, and the requests received and sent
 pub async fn list(
     State(pool): State<PgPool>,
-    jar: CookieJar,
+    CurrentUser { id: me, .. }: CurrentUser,
 ) -> Result<Json<Vec<Friend>>, ApiError> {
-    let me = require_user(&pool, &jar).await?;
-
     // we can be on either side of the row: the JOIN takes the user on the other side
     let mut friends = sqlx::query_as::<_, Friend>(
         "SELECT users.id, users.username, \
@@ -98,8 +82,7 @@ pub async fn list(
     )
     .bind(me)
     .fetch_all(&pool)
-    .await
-    .map_err(internal_error)?;
+    .await?;
 
     // only friends can know who is online, not someone with a request waiting
     for friend in &mut friends {
@@ -113,17 +96,15 @@ pub async fn list(
 /// 201: the request is sent. 200: they had already asked us, so we are now friends
 pub async fn create(
     State(pool): State<PgPool>,
-    jar: CookieJar,
+    CurrentUser { id: me, .. }: CurrentUser,
     body: Result<Json<FriendRequest>, JsonRejection>,
 ) -> Result<StatusCode, ApiError> {
-    let me = require_user(&pool, &jar).await?;
-    let Json(req) = body.map_err(bad_body)?;
+    let Json(req) = body?;
 
     let other = sqlx::query_scalar::<_, i64>("SELECT id FROM users WHERE lower(username) = lower($1)")
         .bind(req.username.trim())
         .fetch_optional(&pool)
-        .await
-        .map_err(internal_error)?;
+        .await?;
 
     let Some(other) = other else {
         return Err(field_error(StatusCode::NOT_FOUND, "username", "user not found"));
@@ -155,7 +136,7 @@ pub async fn create(
             "username",
             "already your friend, or request already sent",
         )),
-        Err(e) => Err(internal_error(e)),
+        Err(e) => Err(e.into()),
     }
 }
 
@@ -163,10 +144,8 @@ pub async fn create(
 pub async fn accept(
     State(pool): State<PgPool>,
     Path(other): Path<i64>,
-    jar: CookieJar,
+    CurrentUser { id: me, .. }: CurrentUser,
 ) -> Result<StatusCode, ApiError> {
-    let me = require_user(&pool, &jar).await?;
-
     if accept_request(&pool, me, other).await? {
         ring_both(me, other);
         Ok(StatusCode::NO_CONTENT)
@@ -180,10 +159,8 @@ pub async fn accept(
 pub async fn remove(
     State(pool): State<PgPool>,
     Path(other): Path<i64>,
-    jar: CookieJar,
+    CurrentUser { id: me, .. }: CurrentUser,
 ) -> Result<StatusCode, ApiError> {
-    let me = require_user(&pool, &jar).await?;
-
     let result = sqlx::query(
         "DELETE FROM friendships \
          WHERE (requester_id = $1 AND addressee_id = $2) \
@@ -192,8 +169,7 @@ pub async fn remove(
     .bind(me)
     .bind(other)
     .execute(&pool)
-    .await
-    .map_err(internal_error)?;
+    .await?;
 
     if result.rows_affected() == 1 {
         ring_both(me, other);

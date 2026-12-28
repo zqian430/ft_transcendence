@@ -7,15 +7,11 @@ use axum::{
 use serde::Deserialize;
 use sqlx::PgPool;
 
-use crate::auth::{self, ApiError, code_error, error, field_error};
-use crate::email_links::{self, Purpose};
-use crate::{email, password};
-
-/// the details are for the logs only
-fn internal_error(e: impl std::fmt::Display) -> ApiError {
-    tracing::error!(error = %e, "password reset failed");
-    error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
-}
+use crate::auth::{self, password};
+use crate::config::CONFIG;
+use crate::auth::email_links::{self, Purpose};
+use crate::error::{ApiError, code_error, field_error, internal_error};
+use crate::email;
 
 /// body of POST /api/auth/forgot-password
 #[derive(Deserialize)]
@@ -29,7 +25,7 @@ pub async fn request(
     State(pool): State<PgPool>,
     body: Result<Json<ForgotRequest>, JsonRejection>,
 ) -> Result<StatusCode, ApiError> {
-    let Json(req) = body.map_err(auth::bad_body)?;
+    let Json(req) = body?;
     let typed = req.email.trim();
     if !auth::valid_email(typed) {
         return Err(field_error(StatusCode::BAD_REQUEST, "email", "invalid email"));
@@ -40,8 +36,7 @@ pub async fn request(
     )
     .bind(typed)
     .fetch_optional(&pool)
-    .await
-    .map_err(internal_error)?;
+    .await?;
 
     // in the background: writing the link takes time too, the answer must not wait for it.
     // Sent to the address of the account, not to the typed one
@@ -75,7 +70,7 @@ fn send_link(address: String, token: &str) {
          {}/reset-password#token={token}\n\n\
          It works once, for 30 minutes.\n\
          If you did not ask for it, ignore this email: your password does not change.\n",
-        *email::SITE_URL
+        CONFIG.site_url
     );
     email::send(address, "Choose a new password", body);
 }
@@ -97,10 +92,9 @@ pub async fn check(
     State(pool): State<PgPool>,
     body: Result<Json<CheckRequest>, JsonRejection>,
 ) -> Result<StatusCode, ApiError> {
-    let Json(req) = body.map_err(auth::bad_body)?;
+    let Json(req) = body?;
     let valid = email_links::is_valid(&pool, &req.token, Purpose::ResetPassword)
-        .await
-        .map_err(internal_error)?;
+        .await?;
     if valid { Ok(StatusCode::NO_CONTENT) } else { Err(invalid_link()) }
 }
 
@@ -117,31 +111,29 @@ pub async fn reset(
     State(pool): State<PgPool>,
     body: Result<Json<ResetRequest>, JsonRejection>,
 ) -> Result<StatusCode, ApiError> {
-    let Json(req) = body.map_err(auth::bad_body)?;
+    let Json(req) = body?;
     // checked first: a refused password must not use the link
     auth::check_password(&req.password)?;
 
     // all or nothing: without commit(), the link still works.
     // The same link sent twice at once: the second request waits here, then finds no link
-    let mut tx = pool.begin().await.map_err(internal_error)?;
+    let mut tx = pool.begin().await?;
     let user_id = email_links::consume(&mut *tx, &req.token, Purpose::ResetPassword)
-        .await
-        .map_err(internal_error)?
+        .await?
         .ok_or_else(invalid_link)?;
 
     // after the link check, so a wrong token does not cost us this slow work
     let hash = tokio::task::spawn_blocking(move || password::hash_password(&req.password))
         .await
-        .map_err(internal_error)?
-        .map_err(internal_error)?;
+        .map_err(|e| internal_error("password hashing", e))?
+        .map_err(|e| internal_error("password hashing", e))?;
 
     // a verification link still waiting in an old email would log in: cancel it too.
     // Before the UPDATE: verify_email::verify also takes the link first, then the account
     sqlx::query("DELETE FROM email_links WHERE user_id = $1")
         .bind(user_id)
         .execute(&mut *tx)
-        .await
-        .map_err(internal_error)?;
+        .await?;
 
     // before the DELETEs below: this locks the account, so a login with the old password either
     // ends before them, or is refused (see the FOR SHARE in auth::login)
@@ -152,20 +144,17 @@ pub async fn reset(
     .bind(&hash)
     .bind(user_id)
     .execute(&mut *tx)
-    .await
-    .map_err(internal_error)?;
+    .await?;
     // the sessions before the API key: creating a key locks its session (see api_key::create)
     sqlx::query("DELETE FROM sessions WHERE user_id = $1")
         .bind(user_id)
         .execute(&mut *tx)
-        .await
-        .map_err(internal_error)?;
+        .await?;
     sqlx::query("DELETE FROM api_keys WHERE user_id = $1")
         .bind(user_id)
         .execute(&mut *tx)
-        .await
-        .map_err(internal_error)?;
-    tx.commit().await.map_err(internal_error)?;
+        .await?;
+    tx.commit().await?;
 
     tracing::info!(user_id, "password reset");
     Ok(StatusCode::NO_CONTENT)

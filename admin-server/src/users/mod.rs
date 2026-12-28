@@ -1,15 +1,17 @@
 //! user profiles
+pub mod avatars;
+
 use axum::{
     Json,
     extract::{Path, State, rejection::JsonRejection},
     http::StatusCode,
 };
-use axum_extra::extract::cookie::CookieJar;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
-use crate::auth::{ApiError, bad_body, error, field_error, valid_username};
-use crate::session;
+use crate::auth::valid_username;
+use crate::error::{ApiError, error, field_error};
+use crate::auth::session::CurrentUser;
 
 /// what every logged-in user can see: never the email
 #[derive(Serialize, sqlx::FromRow)]
@@ -32,30 +34,19 @@ fn valid_bio(bio: &str) -> bool {
     bio.chars().count() <= 200 && !bio.chars().any(|c| c.is_control() && c != '\n')
 }
 
-/// the details are for the logs only
-fn internal_error(e: sqlx::Error) -> ApiError {
-    tracing::error!(error = %e, "profile query failed");
-    error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
-}
-
 /// GET /api/users/{id}: the profile of any user, for logged-in users only
 pub async fn read(
     State(pool): State<PgPool>,
     Path(id): Path<i64>,
-    jar: CookieJar,
+    _: CurrentUser,
 ) -> Result<Json<Profile>, ApiError> {
-    if session::current_user(&pool, &jar).await.map_err(internal_error)?.is_none() {
-        return Err(error(StatusCode::UNAUTHORIZED, "not logged in"));
-    }
-
     let profile = sqlx::query_as::<_, Profile>(
         "SELECT id, username, bio, to_char(created_at, 'YYYY-MM-DD') AS member_since \
          FROM users WHERE id = $1",
     )
     .bind(id)
     .fetch_optional(&pool)
-    .await
-    .map_err(internal_error)?;
+    .await?;
 
     profile.map(Json).ok_or_else(|| error(StatusCode::NOT_FOUND, "user not found"))
 }
@@ -64,13 +55,10 @@ pub async fn read(
 /// The id comes from the session, never from the request: nobody can edit someone else
 pub async fn update_me(
     State(pool): State<PgPool>,
-    jar: CookieJar,
+    user: CurrentUser,
     body: Result<Json<ProfileRequest>, JsonRejection>,
 ) -> Result<Json<Profile>, ApiError> {
-    let Some((id, _)) = session::current_user(&pool, &jar).await.map_err(internal_error)? else {
-        return Err(error(StatusCode::UNAUTHORIZED, "not logged in"));
-    };
-    let Json(req) = body.map_err(bad_body)?;
+    let Json(req) = body?;
     let username = req.username.trim();
     let bio = req.bio.trim();
 
@@ -91,7 +79,7 @@ pub async fn update_me(
     )
     .bind(username)
     .bind(bio)
-    .bind(id)
+    .bind(user.id)
     .fetch_one(&pool)
     .await;
 
@@ -101,6 +89,6 @@ pub async fn update_me(
         Err(sqlx::Error::Database(e)) if e.is_unique_violation() => {
             Err(field_error(StatusCode::CONFLICT, "username", "username already taken"))
         }
-        Err(e) => Err(internal_error(e)),
+        Err(e) => Err(e.into()),
     }
 }

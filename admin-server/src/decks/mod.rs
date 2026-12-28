@@ -1,4 +1,6 @@
 //! public API: the decks of the user who owns the API key
+pub mod files;
+
 use axum::{
     Json,
     extract::{Path, State, rejection::JsonRejection},
@@ -7,8 +9,8 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
-use crate::api_key;
-use crate::auth::{ApiError, bad_body, error};
+use crate::auth::api_key;
+use crate::error::{ApiError, error};
 
 /// cards a deck can contain: same names as game-server/engine/cards.json
 const CARDS: [&str; 11] = [
@@ -34,19 +36,13 @@ pub struct DeckRequest {
     pub cards: Vec<String>,
 }
 
-/// the details are for the logs only
-pub fn internal_error(e: sqlx::Error) -> ApiError {
-    tracing::error!(error = %e, "deck query failed");
-    error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
-}
-
 /// the database refused to write a deck
 fn write_error(e: sqlx::Error) -> ApiError {
     match &e {
         sqlx::Error::Database(db) if db.is_unique_violation() => {
             error(StatusCode::CONFLICT, "you already have a deck with this name")
         }
-        _ => internal_error(e),
+        _ => e.into(),
     }
 }
 
@@ -79,12 +75,11 @@ pub fn check(deck: &DeckRequest) -> Result<(), String> {
 }
 
 /// every deck of this user (also used by the export)
-pub async fn find_all(pool: &PgPool, user_id: i64) -> Result<Vec<Deck>, ApiError> {
+pub async fn find_all(pool: &PgPool, user_id: i64) -> Result<Vec<Deck>, sqlx::Error> {
     sqlx::query_as::<_, Deck>("SELECT id, name, cards FROM decks WHERE user_id = $1 ORDER BY id")
         .bind(user_id)
         .fetch_all(pool)
         .await
-        .map_err(internal_error)
 }
 
 /// GET /api/decks: every deck of the user
@@ -110,8 +105,7 @@ pub async fn read(
     .bind(id)
     .bind(user_id)
     .fetch_optional(&pool)
-    .await
-    .map_err(internal_error)?;
+    .await?;
 
     deck.map(Json).ok_or_else(not_found)
 }
@@ -123,7 +117,7 @@ pub async fn create(
     body: Result<Json<DeckRequest>, JsonRejection>,
 ) -> Result<(StatusCode, Json<Deck>), ApiError> {
     let user_id = api_key::require_user(&pool, &headers).await?;
-    let Json(req) = body.map_err(bad_body)?;
+    let Json(req) = body?;
     check(&req).map_err(|message| error(StatusCode::BAD_REQUEST, &message))?;
 
     let deck = sqlx::query_as::<_, Deck>(
@@ -147,7 +141,7 @@ pub async fn update(
     body: Result<Json<DeckRequest>, JsonRejection>,
 ) -> Result<Json<Deck>, ApiError> {
     let user_id = api_key::require_user(&pool, &headers).await?;
-    let Json(req) = body.map_err(bad_body)?;
+    let Json(req) = body?;
     check(&req).map_err(|message| error(StatusCode::BAD_REQUEST, &message))?;
 
     let deck = sqlx::query_as::<_, Deck>(
@@ -177,8 +171,7 @@ pub async fn remove(
         .bind(id)
         .bind(user_id)
         .execute(&pool)
-        .await
-        .map_err(internal_error)?;
+        .await?;
 
     if result.rows_affected() == 0 {
         return Err(not_found());

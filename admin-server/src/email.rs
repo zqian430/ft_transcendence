@@ -81,7 +81,6 @@ fn required_env(name: &str) -> String {
 
 /// sends an email in the background: the request does not wait for the mail server, so
 /// its duration does not tell whether an email was sent. A failure is only logged
-#[allow(dead_code)] // no caller yet: remove this line with the first one (#316)
 pub fn send(to: String, subject: &'static str, body: String) {
     tokio::spawn(async move {
         // never log the body: it contains one-time links

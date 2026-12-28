@@ -15,6 +15,7 @@ mod online;
 mod password;
 mod session;
 mod users;
+mod verify_email;
 
 use axum::{
     Router,
@@ -82,6 +83,8 @@ async fn main() {
         .route("/health", get(health))
         .route("/api/auth/register", post(auth::register))
         .route("/api/auth/login", post(auth::login))
+        .route("/api/auth/verify-email", post(verify_email::verify))
+        .route("/api/auth/resend-verification", post(verify_email::resend))
         .route("/api/auth/me", get(auth::me))
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/auth/game-token", get(game_token::create))

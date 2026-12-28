@@ -10,7 +10,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::{password, session};
+use crate::{
+    email_links::{self, Purpose},
+    password, session, verify_email,
+};
 use std::sync::LazyLock;
 
 /// body of POST /api/auth/register
@@ -38,6 +41,11 @@ pub fn error(status: StatusCode, message: &str) -> ApiError {
 /// error caused by one field of a form: the page shows it under this field
 pub fn field_error(status: StatusCode, field: &str, message: &str) -> ApiError {
     (status, Json(json!({ "error": message, "field": field })))
+}
+
+/// error that the page must recognise: it checks the code, the message is for the player
+pub fn code_error(status: StatusCode, code: &str, message: &str) -> ApiError {
+    (status, Json(json!({ "error": message, "code": code })))
 }
 
 /// axum could not read the JSON body: answer in our {"error": ...} format
@@ -74,7 +82,8 @@ fn register_failed(e: sqlx::Error) -> ApiError {
     error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
 }
 
-/// POST /api/auth/register: creates the account and logs in (session cookie)
+/// POST /api/auth/register: creates the account and sends the link that verifies its
+/// email. No session: the player logs in once the email is verified
 pub async fn register(
     State(pool): State<PgPool>,
     body: Result<Json<RegisterRequest>, JsonRejection>,
@@ -104,7 +113,7 @@ pub async fn register(
         .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))?
         .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))?;
 
-    // all or nothing: without commit(), the database forgets the account and the session
+    // all or nothing: without commit(), the database forgets the account and its link
     let mut tx = pool.begin().await.map_err(register_failed)?;
 
     let result = sqlx::query_as::<_, (i64, String)>(
@@ -129,11 +138,14 @@ pub async fn register(
         Err(e) => return Err(register_failed(e)),
     };
 
-    let cookie = session::create(&mut *tx, id).await.map_err(register_failed)?;
+    let token =
+        email_links::create(&mut *tx, id, Purpose::VerifyEmail).await.map_err(register_failed)?;
     tx.commit().await.map_err(register_failed)?;
+    // after the commit: never a link to an account that does not exist
+    verify_email::send_link(email.to_string(), &username, &token);
     tracing::info!(user_id = id, "register success");
 
-    Ok((StatusCode::CREATED, [(SET_COOKIE, cookie)], Json(UserResponse { id, username })))
+    Ok((StatusCode::CREATED, Json(UserResponse { id, username })))
 }
 
 /// body of POST /api/auth/login
@@ -148,6 +160,14 @@ pub struct LoginRequest {
 static DUMMY_HASH: LazyLock<String> =
     LazyLock::new(|| password::hash_password("dummy-password").expect("cannot build dummy hash"));
 
+/// login could not use the database: the details are for the logs only
+fn login_failed(e: sqlx::Error) -> ApiError {
+    tracing::error!(error = %e, "login failed");
+    error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
+}
+
+/// POST /api/auth/login: refused until the email is verified, except for the accounts
+/// created before this rule
 pub async fn login(
     State(pool): State<PgPool>,
     body: Result<Json<LoginRequest>, JsonRejection>,
@@ -166,10 +186,7 @@ pub async fn login(
     .bind(req.email.trim())
     .fetch_optional(&pool)
     .await
-    .map_err(|e| {
-        tracing::error!(error = %e, "login query failed");
-        error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
-    })?;
+    .map_err(login_failed)?;
 
     // unknown email, or Google-only account (no password): check the dummy hash anyway
     let (user, stored_hash) = match row {
@@ -178,24 +195,48 @@ pub async fn login(
     };
 
     let password = req.password;
-    let ok = tokio::task::spawn_blocking(move || password::verify_password(&password, &stored_hash))
+    let hash = stored_hash.clone();
+    let ok = tokio::task::spawn_blocking(move || password::verify_password(&password, &hash))
         .await
         .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))?;
 
-    match user {
-        Some((id, username)) if ok => {
-            let cookie = session::create(&pool, id).await.map_err(|e| {
-                tracing::error!(error = %e, "cannot create session");
-                error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
-            })?;
-            tracing::info!(user_id = id, "login success");
-            Ok(([(SET_COOKIE, cookie)], Json(UserResponse { id, username })))
+    let Some((id, username)) = user.filter(|_| ok) else {
+        tracing::info!("login failed");
+        return Err(unauthorized());
+    };
+
+    // argon2 took a while: the password may have been removed since (Google login, which also
+    // deletes the sessions). FOR SHARE makes such a change wait until our session exists,
+    // so it deletes this session too
+    let mut tx = pool.begin().await.map_err(login_failed)?;
+    let allowed = sqlx::query_scalar::<_, bool>(
+        "SELECT email_verified_at IS NOT NULL OR NOT must_verify_email FROM users \
+         WHERE id = $1 AND password_hash = $2 FOR SHARE",
+    )
+    .bind(id)
+    .bind(&stored_hash)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(login_failed)?;
+
+    match allowed {
+        Some(true) => {}
+        // only said to someone who knows the password
+        Some(false) => {
+            tracing::info!(user_id = id, "login refused: email not verified");
+            return Err(code_error(
+                StatusCode::FORBIDDEN,
+                "email_not_verified",
+                "your email is not verified yet: open the link we sent you",
+            ));
         }
-        _ => {
-            tracing::info!("login failed");
-            Err(unauthorized())
-        }
+        None => return Err(unauthorized()),
     }
+
+    let cookie = session::create(&mut *tx, id).await.map_err(login_failed)?;
+    tx.commit().await.map_err(login_failed)?;
+    tracing::info!(user_id = id, "login success");
+    Ok(([(SET_COOKIE, cookie)], Json(UserResponse { id, username })))
 }
 
 /// GET /api/auth/me: who is logged in with this cookie? null if nobody:

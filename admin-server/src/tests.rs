@@ -123,6 +123,8 @@ async fn routes_refuse_a_visitor(pool: PgPool) {
             (Method::PUT, "/api/users/me/avatar"),
             (Method::GET, "/api/users/1"),
             (Method::GET, "/api/users/1/avatar"),
+            (Method::GET, "/api/users/1/stats"),
+            (Method::GET, "/api/leaderboard"),
             (Method::GET, "/api/friends"),
             (Method::POST, "/api/friends"),
             (Method::PUT, "/api/friends/1"),
@@ -512,6 +514,76 @@ async fn wrong_game_results_are_refused(pool: PgPool) {
     .await;
     assert_eq!(answer.status, StatusCode::CREATED);
     assert_eq!(saved_players(&pool).await, [(a, 1, 2), (b, 2, 3), (c, 3, 2)]);
+}
+
+/// saves games of alice against bob: (rank of alice, rank of bob)
+async fn play(app: &Router, a: i64, b: i64, results: &[(i32, i32)]) {
+    for (rank_a, rank_b) in results {
+        let game = json!({
+            "id": uuid::Uuid::from_u128(rand::random()),
+            "duration_seconds": 60,
+            "teams": [{ "rank": rank_a, "players": [a] }, { "rank": rank_b, "players": [b] }],
+        });
+        let answer = post(app, &Login::GameServer, "/internal/games", game).await;
+        assert_eq!(answer.status, StatusCode::CREATED);
+    }
+}
+
+#[sqlx::test]
+#[ignore = "needs PostgreSQL"]
+async fn stats_count_the_games_of_a_player(pool: PgPool) {
+    let app = app(pool.clone());
+    let (a, alice) = user(&pool, "alice").await;
+    let b = user(&pool, "bob").await.0;
+    let c = user(&pool, "carol").await.0;
+
+    // alice wins 4 times, loses 3 times, then the time is over: nobody wins. carol never plays
+    play(&app, a, b, &[(1, 2), (1, 2), (1, 2), (1, 2), (2, 1), (2, 1), (2, 1), (2, 2)]).await;
+
+    for (id, games, wins, losses, xp, level) in [
+        (a, 8, 4, 4, 500, 2), // exactly enough for level 2
+        (b, 8, 3, 5, 425, 1),
+        (c, 0, 0, 0, 0, 1),
+    ] {
+        let answer = get(&app, &alice, &format!("/api/users/{id}/stats")).await;
+        assert_eq!(answer.status, StatusCode::OK);
+        let expected = json!({ "games": games, "wins": wins, "losses": losses, "xp": xp, "level": level });
+        assert_eq!(answer.json(), expected);
+    }
+    let answer = get(&app, &alice, "/api/users/999/stats").await;
+    answer.is_error(StatusCode::NOT_FOUND, "user not found");
+}
+
+#[sqlx::test]
+#[ignore = "needs PostgreSQL"]
+async fn leaderboard_shows_the_best_players(pool: PgPool) {
+    let app = app(pool.clone());
+    let (_, visitor) = user(&pool, "visitor").await; // never plays
+    assert_eq!(get(&app, &visitor, "/api/leaderboard").await.json(), json!([]));
+
+    // 26 games: 26 winners, then 26 losers, all equal
+    let mut logins = Vec::new();
+    for n in 0..26 {
+        let (winner, _) = user(&pool, &format!("winner{n}")).await;
+        let (loser, login) = user(&pool, &format!("loser{n}")).await;
+        play(&app, winner, loser, &[(1, 2)]).await;
+        logins.push((loser, login));
+    }
+
+    let places = get(&app, &visitor, "/api/leaderboard").await.json();
+    let places = places.as_array().unwrap();
+    assert_eq!(places.len(), 50);
+    assert_eq!((&places[0]["position"], &places[0]["xp"]), (&json!(1), &json!(100)));
+    assert_eq!((&places[25]["position"], &places[25]["xp"]), (&json!(1), &json!(100)));
+    assert_eq!((&places[26]["position"], &places[26]["xp"]), (&json!(27), &json!(25)));
+
+    // the last player is below the 50 lines: only they see their own line
+    let (last, login) = &logins[25];
+    let places = get(&app, login, "/api/leaderboard").await.json();
+    let expected = json!({
+        "position": 27, "user_id": last, "username": "loser25", "games": 1, "wins": 0, "xp": 25, "level": 1,
+    });
+    assert_eq!((places.as_array().unwrap().len(), &places[50]), (51, &expected));
 }
 
 /// the details of a database error are for the logs, never for the visitor

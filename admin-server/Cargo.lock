@@ -28,6 +28,7 @@ dependencies = [
  "sqlx",
  "subtle",
  "tokio",
+ "tower",
  "tracing",
  "tracing-subscriber",
 ]

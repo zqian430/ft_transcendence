@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
 import { postJson, type ApiError } from '../api.ts'
 import ForgotPasswordForm from '../auth/ForgotPasswordForm.tsx'
@@ -32,8 +32,19 @@ function NewPassword({ token, onSessionChange }: ResetPasswordProps & { token: s
   const [error, setError] = useState<ApiError | null>(null)
   const [sending, setSending] = useState(false)
   const [done, setDone] = useState(false)
+  const [checking, setChecking] = useState(token !== '')
   // only used to ask for a new link
   const [email, setEmail] = useState('')
+
+  // says at once that a link is dead, before the player types a password.
+  // Another problem (server unavailable): the form is shown, it has its own errors
+  useEffect(() => {
+    if (!token) return
+    postJson('/api/auth/check-reset-link', { token }).then((newError) => {
+      if (newError?.code === 'invalid_link') setError(newError)
+      setChecking(false)
+    })
+  }, [token])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -41,7 +52,7 @@ function NewPassword({ token, onSessionChange }: ResetPasswordProps & { token: s
 
     setError(null)
     setSending(true)
-    // only now is the link used: opening the page does nothing
+    // only now is the link used: opening the page only checks it
     const newError = await postJson('/api/auth/reset-password', {
       token,
       password: form.get('password'),
@@ -54,6 +65,8 @@ function NewPassword({ token, onSessionChange }: ResetPasswordProps & { token: s
   }
 
   if (done) return <p role="status">Your password has been changed. You can now log in with it.</p>
+
+  if (checking) return <p role="status">Checking the link...</p>
 
   // no token in the URL, or the server refused it
   if (!token || error?.code === 'invalid_link') {

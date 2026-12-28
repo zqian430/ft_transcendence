@@ -79,6 +79,22 @@ pub async fn create(
     Ok(token)
 }
 
+/// is this link still usable? It is not used, so it keeps working
+pub async fn is_valid(
+    db: impl PgExecutor<'_>,
+    token: &str,
+    purpose: Purpose,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS (SELECT 1 FROM email_links \
+         WHERE token_hash = $1 AND purpose = $2 AND expires_at > now())",
+    )
+    .bind(session::hash(token))
+    .bind(purpose.name())
+    .fetch_one(db)
+    .await
+}
+
 /// uses a link: returns its user and deletes it, so it works only once.
 /// None if it is unknown, expired, already used or made for another purpose.
 /// db: a transaction, so a failure afterwards does not waste the link

@@ -70,6 +70,30 @@ fn send_link(address: String, token: &str) {
     email::send(address, "Choose a new password", body);
 }
 
+fn invalid_link() -> ApiError {
+    let message = "this link has expired or was already used";
+    code_error(StatusCode::BAD_REQUEST, "invalid_link", message)
+}
+
+/// body of POST /api/auth/check-reset-link
+#[derive(Deserialize)]
+pub struct CheckRequest {
+    token: String,
+}
+
+/// POST /api/auth/check-reset-link: the page asks when it opens, to say at once that a link
+/// is dead. It changes nothing; a POST only to keep the token out of the URL, so of the logs
+pub async fn check(
+    State(pool): State<PgPool>,
+    body: Result<Json<CheckRequest>, JsonRejection>,
+) -> Result<StatusCode, ApiError> {
+    let Json(req) = body.map_err(auth::bad_body)?;
+    let valid = email_links::is_valid(&pool, &req.token, Purpose::ResetPassword)
+        .await
+        .map_err(internal_error)?;
+    if valid { Ok(StatusCode::NO_CONTENT) } else { Err(invalid_link()) }
+}
+
 /// body of POST /api/auth/reset-password
 #[derive(Deserialize)]
 pub struct ResetRequest {
@@ -93,10 +117,7 @@ pub async fn reset(
     let user_id = email_links::consume(&mut *tx, &req.token, Purpose::ResetPassword)
         .await
         .map_err(internal_error)?
-        .ok_or_else(|| {
-            let message = "this link has expired or was already used";
-            code_error(StatusCode::BAD_REQUEST, "invalid_link", message)
-        })?;
+        .ok_or_else(invalid_link)?;
 
     // after the link check, so a wrong token does not cost us this slow work
     let hash = tokio::task::spawn_blocking(move || password::hash_password(&req.password))

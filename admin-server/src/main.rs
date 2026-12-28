@@ -87,6 +87,7 @@ async fn main() {
         .route("/api/auth/verify-email", post(verify_email::verify))
         .route("/api/auth/resend-verification", post(verify_email::resend))
         .route("/api/auth/forgot-password", post(reset_password::request))
+        .route("/api/auth/check-reset-link", post(reset_password::check))
         .route("/api/auth/reset-password", post(reset_password::reset))
         .route("/api/auth/me", get(auth::me))
         .route("/api/auth/logout", post(auth::logout))

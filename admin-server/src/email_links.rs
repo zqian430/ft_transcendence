@@ -1,5 +1,4 @@
 //! one-time links sent by email: a random token in the link, only its SHA-256 hash in the database
-#![allow(dead_code)] // no caller yet: remove this line with the first ones (#316, #317)
 use sqlx::{PgExecutor, PgPool};
 
 use crate::session;

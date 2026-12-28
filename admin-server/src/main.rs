@@ -13,6 +13,7 @@ mod messages;
 mod oauth;
 mod online;
 mod password;
+mod reset_password;
 mod session;
 mod users;
 mod verify_email;
@@ -85,6 +86,8 @@ async fn main() {
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/verify-email", post(verify_email::verify))
         .route("/api/auth/resend-verification", post(verify_email::resend))
+        .route("/api/auth/forgot-password", post(reset_password::request))
+        .route("/api/auth/reset-password", post(reset_password::reset))
         .route("/api/auth/me", get(auth::me))
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/auth/game-token", get(game_token::create))

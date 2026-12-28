@@ -1,6 +1,7 @@
 mod api_key;
 mod auth;
 mod avatars;
+mod config;
 mod db;
 mod deck_files;
 mod decks;
@@ -28,7 +29,9 @@ use axum::{
     routing::{get, post, put},
 };
 use sqlx::PgPool;
-use std::{env, sync::LazyLock, time::Duration};
+use std::{sync::LazyLock, time::Duration};
+
+use config::CONFIG;
 
 /// used by the docker healthcheck: healthy only if the database answers
 async fn health(State(pool): State<PgPool>) -> StatusCode {
@@ -80,20 +83,12 @@ fn app(pool: PgPool) -> Router {
 async fn main() {
     tracing_subscriber::fmt::init();
 
+    // read every setting now: a missing or broken one stops the server at startup
+    LazyLock::force(&CONFIG);
+    LazyLock::force(&email::TRANSPORT);
+
     let pool = db::connect().await;
     tracing::info!("connected to PostgreSQL");
-
-    // load the game token key now: a missing or broken key stops the server at startup
-    LazyLock::force(&game_token::SIGNING_KEY);
-    tracing::info!("game token signing key loaded");
-
-    // same for the internal secret shared with game-server
-    LazyLock::force(&internal::SECRET);
-    tracing::info!("internal api secret loaded");
-
-    // same for the email settings; the mail server itself may be down
-    LazyLock::force(&email::MAILER);
-    LazyLock::force(&email::SITE_URL);
 
     // background task: every hour, remove expired sessions, expired email links and old messages from the database
     let cleanup_pool = pool.clone();
@@ -116,9 +111,8 @@ async fn main() {
         }
     });
 
-    let port = env::var("ADMIN_SERVER_PORT").unwrap_or_else(|_| "5000".to_string());
 
-    let addr = format!("0.0.0.0:{}", port);
+    let addr = format!("0.0.0.0:{}", CONFIG.port);
     tracing::info!("admin-server listens on {addr}");
 
     let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();

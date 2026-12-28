@@ -7,8 +7,9 @@ use axum::{
 use axum_extra::extract::cookie::CookieJar;
 use serde::Deserialize;
 use sqlx::PgPool;
-use std::{env, fs, sync::LazyLock};
+use std::sync::LazyLock;
 
+use crate::config::{CONFIG, GoogleConfig};
 use crate::session;
 
 /// short-lived cookie that proves the callback comes from a login we started (CSRF)
@@ -24,33 +25,9 @@ fn login_error(code: &str) -> LoginError {
     (StatusCode::SEE_OTHER, [(LOCATION, format!("/?google_error={code}"))])
 }
 
-struct GoogleConfig {
-    client_id: String,
-    client_secret: String,
-    redirect_uri: String,
-}
-
-/// read once, at first use; None means Google login is not configured
-static GOOGLE: LazyLock<Option<GoogleConfig>> = LazyLock::new(|| {
-    let client_id = env::var("GOOGLE_CLIENT_ID").unwrap_or_default();
-    let redirect_uri = env::var("GOOGLE_REDIRECT_URI").unwrap_or_default();
-    let client_secret = env::var("GOOGLE_CLIENT_SECRET_FILE")
-        .ok()
-        .and_then(|path| fs::read_to_string(path).ok())
-        .unwrap_or_default()
-        .trim()
-        .to_string();
-
-    if client_id.is_empty() || client_secret.is_empty() || redirect_uri.is_empty() {
-        tracing::warn!("Google login disabled: client id, secret or redirect URI is missing");
-        return None;
-    }
-    Some(GoogleConfig { client_id, client_secret, redirect_uri })
-});
-
 /// GET /api/auth/google: send the browser to Google's login page
 pub async fn start() -> Result<impl IntoResponse, LoginError> {
-    let Some(google) = GOOGLE.as_ref() else {
+    let Some(google) = &CONFIG.google else {
         return Err(login_error("not_configured"));
     };
 
@@ -106,7 +83,7 @@ pub async fn callback(
     jar: CookieJar,
     Query(query): Query<CallbackQuery>,
 ) -> Result<impl IntoResponse, LoginError> {
-    let Some(google) = GOOGLE.as_ref() else {
+    let Some(google) = &CONFIG.google else {
         return Err(login_error("not_configured"));
     };
     if query.error.is_some() {
@@ -298,7 +275,7 @@ fn base_username(email: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{db, email_links::{self, Purpose}};
+    use crate::email_links::{self, Purpose};
 
     /// what an account still has: (password, sessions, API keys, verified, Google id)
     type Logins = (bool, i64, i64, bool, Option<String>);
@@ -341,12 +318,9 @@ mod tests {
         (id, GoogleUser { sub: format!("google-{name}"), email, email_verified: true })
     }
 
-    /// needs a PostgreSQL made for tests, and the POSTGRES_* variables of docker-compose.yml:
-    /// cargo test google_ -- --ignored
-    #[tokio::test]
+    #[sqlx::test]
     #[ignore = "needs PostgreSQL"]
-    async fn google_keeps_the_logins_of_verified_accounts_only() {
-        let pool = db::connect().await;
+    async fn google_keeps_the_logins_of_verified_accounts_only(pool: PgPool) {
         // (verified, must_verify_email): verified, unverified, created before the rule
         for (verified, must_verify) in [(true, true), (false, true), (false, false)] {
             let (id, google) = account(&pool, verified, must_verify).await;
@@ -360,10 +334,9 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[sqlx::test]
     #[ignore = "needs PostgreSQL"]
-    async fn google_replaced_by_another_google_account_removes_the_logins() {
-        let pool = db::connect().await;
+    async fn google_replaced_by_another_google_account_removes_the_logins(pool: PgPool) {
         let (id, mut google) = account(&pool, true, true).await;
         find_or_create_user(&pool, &google).await.unwrap();
         google.sub.push_str("-other");
@@ -371,10 +344,9 @@ mod tests {
         assert_eq!(state(&pool, id).await, (false, 0, 0, true, Some(google.sub)));
     }
 
-    #[tokio::test]
+    #[sqlx::test]
     #[ignore = "needs PostgreSQL"]
-    async fn google_creates_a_verified_account() {
-        let pool = db::connect().await;
+    async fn google_creates_a_verified_account(pool: PgPool) {
         let name = hex::encode(rand::random::<[u8; 7]>());
         let google = GoogleUser {
             sub: format!("google-{name}"),
@@ -386,10 +358,9 @@ mod tests {
     }
 
     /// the link is used while Google login runs: Google waits, then sees a verified account
-    #[tokio::test]
+    #[sqlx::test]
     #[ignore = "needs PostgreSQL"]
-    async fn google_waits_for_a_verification_in_progress() {
-        let pool = db::connect().await;
+    async fn google_waits_for_a_verification_in_progress(pool: PgPool) {
         let (id, google) = account(&pool, false, true).await;
         let token = email_links::create(&pool, id, Purpose::VerifyEmail).await.unwrap();
 
@@ -413,10 +384,9 @@ mod tests {
 
     /// an API key is created while Google login runs: Google waits, then deletes this key too
     /// (they must not wait for each other: PostgreSQL would cancel one of them)
-    #[tokio::test]
+    #[sqlx::test]
     #[ignore = "needs PostgreSQL"]
-    async fn google_waits_for_an_api_key_in_progress() {
-        let pool = db::connect().await;
+    async fn google_waits_for_an_api_key_in_progress(pool: PgPool) {
         let (id, google) = account(&pool, false, true).await;
         sqlx::query("DELETE FROM api_keys WHERE user_id = $1").bind(id).execute(&pool).await.unwrap();
 

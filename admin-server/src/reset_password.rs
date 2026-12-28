@@ -8,6 +8,7 @@ use serde::Deserialize;
 use sqlx::PgPool;
 
 use crate::auth;
+use crate::config::CONFIG;
 use crate::email_links::{self, Purpose};
 use crate::error::{ApiError, code_error, field_error, internal_error};
 use crate::{email, password};
@@ -69,7 +70,7 @@ fn send_link(address: String, token: &str) {
          {}/reset-password#token={token}\n\n\
          It works once, for 30 minutes.\n\
          If you did not ask for it, ignore this email: your password does not change.\n",
-        *email::SITE_URL
+        CONFIG.site_url
     );
     email::send(address, "Choose a new password", body);
 }

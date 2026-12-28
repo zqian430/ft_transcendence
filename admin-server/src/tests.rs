@@ -3,8 +3,6 @@
 //!
 //! docker run -d --rm --name test-db -e POSTGRES_PASSWORD=test -p 127.0.0.1:55432:5432 postgres:18
 //! DATABASE_URL=postgres://postgres:test@localhost:55432/postgres cargo test tests:: -- --ignored
-//! The variables of docker-compose.yml for the game token, the internal secret and the emails
-//! must be set too
 use axum::{
     Router,
     body::{Body, Bytes, to_bytes},
@@ -16,8 +14,9 @@ use tower::ServiceExt;
 
 use crate::{
     app,
+    config::CONFIG,
     email_links::{self, Purpose},
-    internal, session,
+    session,
 };
 
 /// what the server answered
@@ -416,7 +415,7 @@ async fn internal_routes_need_the_secret(pool: PgPool) {
     answer.is_error(StatusCode::UNAUTHORIZED, "invalid internal secret");
 
     let request = Request::get("/internal/ping")
-        .header(header::AUTHORIZATION, format!("Bearer {}", *internal::SECRET))
+        .header(header::AUTHORIZATION, format!("Bearer {}", CONFIG.internal_secret))
         .body(Body::empty())
         .unwrap();
     assert_eq!(app.oneshot(request).await.unwrap().status(), StatusCode::OK);

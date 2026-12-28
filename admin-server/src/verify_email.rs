@@ -10,6 +10,7 @@ use sqlx::PgPool;
 
 use crate::{
     auth::UserResponse,
+    config::CONFIG,
     email,
     email_links::{self, Purpose},
     error::{ApiError, code_error},
@@ -26,7 +27,7 @@ pub fn send_link(to: String, username: &str, token: &str) {
          To verify it and log in, open this link within 24 hours:\n\n\
          {}/verify-email#token={token}\n\n\
          If you did not create this account, do not open the link and ignore this email.\n",
-        *email::SITE_URL
+        CONFIG.site_url
     );
     email::send(to, "Verify your email", body);
 }

@@ -59,6 +59,11 @@ impl OtherPlayers {
         self.teammates.contains(name) || self.opponents.contains(name)
     }
 
+    /// which team a player belongs to, from their name
+    pub fn side_of_name(&self, name: &str) -> Side {
+        side_of(self, &Some(name.to_string()))
+    }
+
     pub fn is_ally(&self, unit: &Deployed) -> bool {
         unit.side == Side::Teammate
             || unit.owner.as_ref().is_some_and(|owner| self.allies.contains(owner))

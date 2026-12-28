@@ -50,6 +50,9 @@ use ui::in_game_screen::in_game_ui;
 use ui::glucide::{GlucideProduction, production_ui, receive_production, update_production};
 use ui::hand::{draw_hand, receive_hand};
 use ui::play_card::{cancel_selection, choose_card, play_card, show_chosen_card};
+use ui::leave_button::{
+    LeaveStep, leave_button_ui, receive_elimination, surrender_or_leave, update_leave_button,
+};
 use ui::remaining_time::{
     GameEnd, receive_remaining_time, remaining_time_ui, update_remaining_time,
 };
@@ -136,14 +139,16 @@ fn main() {
         .add_systems(OnEnter(AppState::SearchGame), search_ui)
         .add_systems(Update, update_search_time.run_if(in_state(AppState::SearchGame)))
         .add_observer(cancel_search)
-        .add_systems(OnEnter(AppState::ChooseElement), element_ui)
+        // clear_match again: messages of a match the player left can arrive after they left it
+        .add_systems(OnEnter(AppState::ChooseElement), (clear_match, element_ui))
         .add_observer(choose_element)
         // in_game
         .add_systems(
             OnEnter(AppState::InGame),
             (despawn_cam_background, despawn_cam, load_test_map, ortho_setup, in_game_ui).chain(),
         )
-        .add_systems(OnExit(AppState::InGame), despawn_in_game_ui)
+        // the match is over, or the player left it
+        .add_systems(OnExit(AppState::InGame), (despawn_in_game_ui, clear_match))
         // the page hides the friends panel during a match
         .add_systems(OnEnter(AppState::InGame), page::match_started)
         .add_systems(OnExit(AppState::InGame), page::match_ended)
@@ -165,7 +170,7 @@ fn main() {
         .add_systems(Update, receive_result.after(receive_map))
         .add_systems(
             OnEnter(AppState::Stats),
-            (clear_match, perspective_setup, result_ui).chain(),
+            (perspective_setup, result_ui),
         )
         .add_systems(OnExit(AppState::Stats), despawn_result_ui)
         .add_observer(back_to_lobby)
@@ -206,6 +211,18 @@ fn main() {
             )
                 .chain(),
         )
+        // surrender, then leave the game
+        .init_resource::<LeaveStep>()
+        .add_systems(OnEnter(AppState::InGame), leave_button_ui)
+        .add_systems(
+            Update,
+            (
+                receive_elimination.after(receive_units),
+                update_leave_button.run_if(in_state(AppState::InGame)),
+            )
+                .chain(),
+        )
+        .add_observer(surrender_or_leave)
         // errors sent by game-server
         .add_systems(Startup, server_errors_ui)
         .add_systems(Update, (receive_errors, remove_old_errors).chain())

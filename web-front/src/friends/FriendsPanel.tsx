@@ -175,6 +175,9 @@ function FriendsPanel({ user, friends, onSessionChange, onGamePage = false, inGa
         <a href={`/users/${user.id}`} target={linkTarget} className={smallButton}>
           My profile
         </a>
+        <a href="/stats" target={linkTarget} className={smallButton}>
+          Leaderboard
+        </a>
         <button type="button" onClick={logOut} className={smallButton}>
           Log out
         </button>

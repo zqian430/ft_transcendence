@@ -40,7 +40,7 @@ function AuthModal({ onClose, onLoggedIn, googleError }: AuthModalProps) {
             Your account is created. We sent a link to <strong className="break-all">{email}</strong>: open it to
             verify your email and log in.
           </p>
-          <ResendVerification email={email} />
+          <ResendVerification email={email} justSent />
           <Button onClick={() => setMode('login')}>Log in</Button>
         </div>
       </Modal>

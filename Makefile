@@ -1,5 +1,7 @@
 # Project name (optional, useful for prefixing container names)
 COMPOSE = docker compose
+# with the containers and volumes of "make dev" too
+COMPOSE_DEV = $(COMPOSE) -f docker-compose.yml -f docker-compose.dev.yml
 HOOKS = .githooks
 
 .PHONY: all hooks build up dev down restart logs clean fclean backup restore
@@ -16,18 +18,19 @@ hooks:
 # Force a rebuild and restart the containers
 build: secrets/google_client_secret.txt secrets/jwt_private.pem secrets/jwt_public.pem secrets/internal_api_secret.txt secrets/smtp_password.txt
 	@mkdir -p backups
-	$(COMPOSE) up --build -d
+	$(COMPOSE) up --build -d --remove-orphans
 
 # Start the containers in the background (detached)
 up: secrets/google_client_secret.txt secrets/jwt_private.pem secrets/jwt_public.pem secrets/internal_api_secret.txt secrets/smtp_password.txt
 	@mkdir -p backups
-	$(COMPOSE) up -d
+	$(COMPOSE) up -d --remove-orphans
 
-# Development: admin-server is rebuilt in a few seconds each time one of its files is saved
-# (docker-compose.dev.yml). "make build" goes back to the release version
+# Development: admin-server, game-server, game-front and web-front are built in debug, and
+# built again each time one of their files is saved (docker-compose.dev.yml).
+# "make build" goes back to the release version
 dev: secrets/google_client_secret.txt secrets/jwt_private.pem secrets/jwt_public.pem secrets/internal_api_secret.txt secrets/smtp_password.txt
-	@mkdir -p backups
-	$(COMPOSE) -f docker-compose.yml -f docker-compose.dev.yml up --build -d
+	@mkdir -p backups web-front/node_modules
+	$(COMPOSE_DEV) up --build -d
 
 # Optional Google login secret: empty file if missing, so compose can start
 secrets/google_client_secret.txt:
@@ -56,14 +59,14 @@ secrets/internal_api_secret.txt:
 
 # Stop and remove the containers and networks
 down:
-	$(COMPOSE) down
+	$(COMPOSE_DEV) down
 
 # Restart the entire stack
 restart: down up
 
 # Show live logs (Ctrl+C to exit)
 logs:
-	$(COMPOSE) logs -f
+	$(COMPOSE_DEV) logs -f
 
 # Save the database now (it is also saved automatically once a day)
 backup:
@@ -76,8 +79,8 @@ restore:
 
 # Remove stopped containers and unused networks
 clean:
-	$(COMPOSE) down --remove-orphans
+	$(COMPOSE_DEV) down --remove-orphans
 
 # Full cleanup: remove containers, networks AND volumes (WARNING: deletes the database!)
 fclean:
-	$(COMPOSE) down -v --remove-orphans
+	$(COMPOSE_DEV) down -v --remove-orphans

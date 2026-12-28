@@ -1,21 +1,110 @@
-# Development mode, added on top of docker-compose.yml by "make dev":
-# admin-server runs from the source files and is rebuilt (debug) each time one is saved.
-# The other services are the same as with "make build"
+# Development mode, added on top of docker-compose.yml by "make dev".
+# Only what changes is written here: the four parts of the project are built from the source
+# files, in debug, and only the part that changed is built again each time a file is saved.
+# The names of the images end with -dev: "make up" must not start them
 services:
   admin-server:
-    build:
-      target: dev
-    # its own name: "make up" must not start this image in place of the release one
-    image: ft_transcendence-admin-server-dev
+    build: !override
+      context: .
+      dockerfile: dev/Dockerfile
+      target: rust
+    image: ft_transcendence-rust-dev
+    working_dir: /usr/src/app
+    # migrations/ is not watched: saving one half-written would apply it to the database
+    command: watchexec --restart --watch src --watch Cargo.toml --watch Cargo.lock -- cargo run --locked
     volumes:
       - ./admin-server:/usr/src/app:ro
-      # compiled files, kept between two starts
       - admin_dev_target:/target
-      - admin_dev_registry:/usr/local/cargo/registry
+      - cargo_dev_registry:/usr/local/cargo/registry
     healthcheck:
       # the first start compiles every dependency, it takes minutes
-      start_period: 15m
+      start_period: 30m
+
+  game-server:
+    image: ft_transcendence-rust-dev
+    build: !reset null
+    pull_policy: never # built by admin-server above
+    working_dir: /usr/src/game-server
+    command: watchexec --restart --watch server --watch engine --watch protocol --watch Cargo.toml --watch Cargo.lock -- cargo run --locked --bin game-server
+    volumes:
+      - ./game-server:/usr/src/game-server:ro
+      - game_dev_target:/target
+      - cargo_dev_registry:/usr/local/cargo/registry
+    healthcheck:
+      start_period: 30m
+    networks:
+      - egress # to download the dependencies
+
+  # builds the game into the volume that nginx serves.
+  # Starts after game-server: compiling everything at once could fill the memory
+  game-front:
+    image: ft_transcendence-rust-dev
+    pull_policy: never
+    container_name: game-front-dev
+    working_dir: /usr/src/game-front
+    # --filehash false: a new build replaces the files of the previous one
+    command:
+      - watchexec
+      - --restart
+      - --watch=src
+      - --watch=assets
+      - --watch=index.html
+      - --watch=Cargo.toml
+      - --watch=Cargo.lock
+      - --watch=../game-server/protocol
+      - --
+      - trunk build --locked --filehash false --dist /tmp/dist && cp -r /tmp/dist/. /html/
+    volumes:
+      - ./game-front:/usr/src/game-front:ro
+      - ./game-server:/usr/src/game-server:ro # game-front uses its protocol
+      - game_front_dev_target:/target
+      - cargo_dev_registry:/usr/local/cargo/registry
+      - front_dev_html:/html
+    depends_on:
+      game-server:
+        condition: service_healthy
+    init: true
+    restart: unless-stopped
+    networks:
+      - egress
+
+  # builds the React pages into the same volume, in web/ like the release
+  web-front:
+    # same Node image as nginx/Dockerfile
+    image: node:26-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3
+    container_name: web-front-dev
+    working_dir: /src
+    command: sh -c "npm ci && npx vite build --watch --emptyOutDir --outDir /html/web"
+    volumes:
+      - ./web-front:/src:ro
+      - web_front_dev_modules:/src/node_modules
+      - front_dev_html:/html
+    init: true
+    restart: unless-stopped
+    networks:
+      - egress
+
+  nginx:
+    build: !override
+      context: .
+      dockerfile: dev/Dockerfile
+      target: nginx
+    image: ft_transcendence-nginx-dev
+    volumes:
+      - type: volume
+        source: front_dev_html
+        target: /usr/share/nginx/html
+        read_only: true
+        volume:
+          nocopy: true # never the pages of the nginx image
+    # does not wait for the game, whose first build is long: the rest can already be used
 
 volumes:
+  # compiled files and downloads, kept between two starts
   admin_dev_target:
-  admin_dev_registry:
+  game_dev_target:
+  game_front_dev_target:
+  cargo_dev_registry:
+  web_front_dev_modules:
+  # the pages built by game-front and web-front
+  front_dev_html:

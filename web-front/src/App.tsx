@@ -19,7 +19,7 @@ function App() {
     <BrowserRouter>
       <Header session={session} friends={friends} onSessionChange={refreshSession} />
       <Routes>
-        <Route path="/stats" element={<Stats />} />
+        <Route path="/stats" element={<Stats session={session} />} />
         <Route path="/status" element={<Status />} />
         <Route path="/verify-email" element={<VerifyEmail session={session} onLoggedIn={refreshSession} />} />
         <Route path="/reset-password" element={<ResetPassword onSessionChange={refreshSession} />} />

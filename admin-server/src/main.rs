@@ -5,6 +5,7 @@ mod decks;
 mod email;
 mod error;
 mod friends;
+mod games;
 mod internal;
 #[cfg(test)]
 mod tests;

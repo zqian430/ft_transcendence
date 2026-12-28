@@ -138,6 +138,8 @@ pub async fn register(
         Err(e) => return Err(register_failed(e)),
     };
 
+    // always allowed for a new account, but it counts for the next ones
+    email_links::count_email(&mut *tx, id, Purpose::VerifyEmail).await.map_err(register_failed)?;
     let token =
         email_links::create(&mut *tx, id, Purpose::VerifyEmail).await.map_err(register_failed)?;
     tx.commit().await.map_err(register_failed)?;

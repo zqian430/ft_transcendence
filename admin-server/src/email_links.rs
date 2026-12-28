@@ -29,6 +29,31 @@ impl Purpose {
     }
 }
 
+/// may this account receive one more email of this kind? At most one per minute and 5 per hour.
+/// If yes, the email is counted. Never tell the visitor about a refusal: it would reveal that
+/// the account exists. One statement, so simultaneous requests cannot both pass
+pub async fn count_email(
+    db: impl PgExecutor<'_>,
+    user_id: i64,
+    purpose: Purpose,
+) -> Result<bool, sqlx::Error> {
+    // the WHERE decides: when it is false, nothing is written and 0 row is affected
+    let result = sqlx::query(
+        "INSERT INTO email_limits AS l (user_id, purpose) VALUES ($1, $2) \
+         ON CONFLICT (user_id, purpose) DO UPDATE SET \
+         sent = CASE WHEN l.hour_start <= now() - interval '1 hour' THEN 1 ELSE l.sent + 1 END, \
+         hour_start = CASE WHEN l.hour_start <= now() - interval '1 hour' THEN now() ELSE l.hour_start END, \
+         last_sent_at = now() \
+         WHERE l.last_sent_at <= now() - interval '1 minute' \
+         AND (l.sent < 5 OR l.hour_start <= now() - interval '1 hour')",
+    )
+    .bind(user_id)
+    .bind(purpose.name())
+    .execute(db)
+    .await?;
+    Ok(result.rows_affected() == 1)
+}
+
 /// creates a link for this user and returns its token; the previous link of the same purpose
 /// stops working. db: the pool, or a transaction (the account and its link created together)
 pub async fn create(

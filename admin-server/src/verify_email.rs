@@ -100,7 +100,7 @@ pub async fn resend(
     Ok(StatusCode::ACCEPTED)
 }
 
-/// does nothing if the account does not exist or is already verified
+/// does nothing if the account does not exist, is already verified or received too many emails
 async fn send_new_link(pool: &PgPool, email: &str) -> Result<(), sqlx::Error> {
     let account = sqlx::query_as::<_, (i64, String, String)>(
         "SELECT id, username, email FROM users \
@@ -111,6 +111,11 @@ async fn send_new_link(pool: &PgPool, email: &str) -> Result<(), sqlx::Error> {
     .await?;
 
     if let Some((id, username, email)) = account {
+        // too many emails: the last link sent keeps working
+        if !email_links::count_email(pool, id, Purpose::VerifyEmail).await? {
+            tracing::info!(user_id = id, "verification email not sent: too many");
+            return Ok(());
+        }
         let token = email_links::create(pool, id, Purpose::VerifyEmail).await?;
         send_link(email, &username, &token);
     }

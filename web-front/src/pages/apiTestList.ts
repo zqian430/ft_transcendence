@@ -123,7 +123,7 @@ export const groups: { title: string; tests: ApiTest[] }[] = [
     tests: [
       {
         title: '12. new email for the test account',
-        expected: '202, and a new email in Mailpit if the account is not verified yet',
+        expected: '202, and a new email in Mailpit if the account is not verified yet (at most 1 per minute, 5 per hour)',
         run: async (account) => [await postJson('/api/auth/resend-verification', { email: account.email })],
         ok: (results) => results[0].status === 202,
       },

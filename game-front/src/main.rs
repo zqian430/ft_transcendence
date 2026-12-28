@@ -42,6 +42,7 @@ use ui::lobby_screen::{ChosenFormat, choose_format, show_chosen_format};
 use ui::lobby_screen::lobby_ui;
 
 use ui::element_screen::{choose_element, element_ui};
+use ui::elimination::{announce_eliminations, elimination_ui, remove_old_announcements};
 use ui::search_screen::{cancel_search, search_ui, update_search_time};
 use ui::result_screen::{back_to_lobby, despawn_result_ui, result_ui};
 
@@ -223,6 +224,12 @@ fn main() {
                 .chain(),
         )
         .add_observer(surrender_or_leave)
+        // announcement of the eliminated players
+        .add_systems(OnEnter(AppState::InGame), elimination_ui)
+        .add_systems(
+            Update,
+            (announce_eliminations.after(receive_units), remove_old_announcements).chain(),
+        )
         // errors sent by game-server
         .add_systems(Startup, server_errors_ui)
         .add_systems(Update, (receive_errors, remove_old_errors).chain())

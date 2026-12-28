@@ -7,6 +7,7 @@ pub mod result_screen;
 pub mod screen;
 pub mod search_screen;
 pub mod element_screen;
+pub mod elimination;
 pub mod hand;
 pub mod play_card;
 pub mod glucide;

@@ -91,7 +91,7 @@ export const groups: { title: string; tests: ApiTest[] }[] = [
         ok: (results) => results[0].status === 403 && results[0].body.includes('"email_not_verified"'),
       },
       {
-        title: '8. login (first open the link of the email, in Mailpit: https://localhost:8025)',
+        title: '8. login (first open the link of the email, in Mailpit: https://localhost:8025. It logs in too)',
         expected: '200 {id, username} + session cookie (see the browser DevTools)',
         run: async (account) => [await postJson('/api/auth/login', account)],
         ok: (results) => results[0].status === 200,
@@ -137,7 +137,7 @@ export const groups: { title: string; tests: ApiTest[] }[] = [
       },
       {
         title: '14. unknown link',
-        expected: '400 {"error": ..., "code": "invalid_link"}',
+        expected: '400 {"error": ..., "code": "invalid_link"} (a valid link: 200 {id, username} + session cookie)',
         run: async () => [await postJson('/api/auth/verify-email', { token: 'unknown' })],
         ok: (results) => results[0].status === 400 && results[0].body.includes('"invalid_link"'),
       },

@@ -51,6 +51,7 @@ enum Login {
     Nobody,
     Cookie(String),
     ApiKey(String),
+    GameServer,
 }
 use Login::Nobody;
 
@@ -60,6 +61,9 @@ async fn send(app: &Router, login: &Login, method: Method, path: &str, kind: &st
         Login::Nobody => request,
         Login::Cookie(cookie) => request.header(header::COOKIE, cookie),
         Login::ApiKey(key) => request.header("X-API-Key", key),
+        Login::GameServer => {
+            request.header(header::AUTHORIZATION, format!("Bearer {}", CONFIG.internal_secret))
+        }
     };
     let response = app.clone().oneshot(request.body(body).unwrap()).await.unwrap();
     let (parts, body) = response.into_parts();
@@ -413,14 +417,101 @@ async fn decks(pool: PgPool) {
 async fn internal_routes_need_the_secret(pool: PgPool) {
     let app = app(pool);
     assert_eq!(get(&app, &Nobody, "/health").await.status, StatusCode::OK);
-    let answer = get(&app, &Nobody, "/internal/ping").await;
-    answer.is_error(StatusCode::UNAUTHORIZED, "invalid internal secret");
+    let secret = "invalid internal secret";
+    get(&app, &Nobody, "/internal/ping").await.is_error(StatusCode::UNAUTHORIZED, secret);
+    let answer = post(&app, &Nobody, "/internal/games", json!({})).await;
+    answer.is_error(StatusCode::UNAUTHORIZED, secret);
+    assert_eq!(get(&app, &Login::GameServer, "/internal/ping").await.status, StatusCode::OK);
+}
 
-    let request = Request::get("/internal/ping")
-        .header(header::AUTHORIZATION, format!("Bearer {}", CONFIG.internal_secret))
-        .body(Body::empty())
-        .unwrap();
-    assert_eq!(app.oneshot(request).await.unwrap().status(), StatusCode::OK);
+/// (user_id, team, rank) of every saved player
+async fn saved_players(pool: &PgPool) -> Vec<(i64, i32, i32)> {
+    sqlx::query_as("SELECT user_id, team, rank FROM game_players ORDER BY team, user_id")
+        .fetch_all(pool)
+        .await
+        .unwrap()
+}
+
+const GAME: &str = "0b9f7e0c-3c55-4c0e-9f43-5b6d1a2c7e11";
+
+#[sqlx::test]
+#[ignore = "needs PostgreSQL"]
+async fn a_game_is_saved_once(pool: PgPool) {
+    let app = app(pool.clone());
+    let mut ids = Vec::new();
+    for name in ["alice", "bob", "carol", "dave"] {
+        ids.push(user(&pool, name).await.0);
+    }
+    let game = json!({ "id": GAME, "duration_seconds": 754, "teams": [
+        { "rank": 2, "players": [ids[0], ids[1]] },
+        { "rank": 1, "players": [ids[2], ids[3]] },
+    ] });
+
+    // game-server sends it again, even at the same time, if it did not get our answer
+    let send = || post(&app, &Login::GameServer, "/internal/games", game.clone());
+    let (first, second) = tokio::join!(send(), send());
+    let mut statuses = [first.status, second.status];
+    statuses.sort();
+    assert_eq!(statuses, [StatusCode::OK, StatusCode::CREATED]);
+    assert_eq!(send().await.status, StatusCode::OK);
+
+    let games = sqlx::query_as::<_, (String, i32, i32, i32)>(
+        "SELECT id::text, nb_teams, team_size, duration_seconds FROM games",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(games, [(GAME.to_string(), 2, 2, 754)]);
+    let expected = [(ids[0], 1, 2), (ids[1], 1, 2), (ids[2], 2, 1), (ids[3], 2, 1)];
+    assert_eq!(saved_players(&pool).await, expected);
+}
+
+#[sqlx::test]
+#[ignore = "needs PostgreSQL"]
+async fn wrong_game_results_are_refused(pool: PgPool) {
+    let app = app(pool.clone());
+    let a = user(&pool, "alice").await.0;
+    let b = user(&pool, "bob").await.0;
+    let c = user(&pool, "carol").await.0;
+    // teams: (rank, players)
+    let game = |duration: i32, teams: &[(i32, &[i64])]| {
+        let teams: Vec<Value> =
+            teams.iter().map(|(rank, players)| json!({ "rank": rank, "players": players })).collect();
+        json!({ "id": GAME, "duration_seconds": duration, "teams": teams })
+    };
+
+    for (body, message) in [
+        (game(-1, &[(1, &[a]), (2, &[b])]), "duration_seconds"),
+        (game(60, &[]), "teams"),
+        (game(60, &[(1, &[a])]), "teams"),
+        (game(60, &[(1, &[]), (2, &[])]), "players: every team"),
+        (game(60, &[(1, &[a, b]), (2, &[c])]), "players: every team"),
+        (game(60, &[(1, &[a]), (2, &[a])]), "players: the same account"),
+        (game(60, &[(1, &[a]), (1, &[b])]), "rank"),
+        (game(60, &[(0, &[a]), (2, &[b])]), "rank"),
+        (game(60, &[(1, &[a]), (3, &[b])]), "rank"),
+        (game(60, &[(1, &[a]), (2, &[999])]), "players: unknown account"),
+    ] {
+        let answer = post(&app, &Login::GameServer, "/internal/games", body).await;
+        assert_eq!(answer.status, StatusCode::BAD_REQUEST);
+        let error = answer.json()["error"].as_str().unwrap().to_string();
+        assert!(error.starts_with(message), "{error}");
+    }
+    let body = json!({ "id": "42", "duration_seconds": 60, "teams": [] });
+    let answer = post(&app, &Login::GameServer, "/internal/games", body).await;
+    answer.is_error(StatusCode::UNPROCESSABLE_ENTITY, "missing or invalid field");
+
+    // nothing was saved, not even the game with an unknown account: the same id still works.
+    // Time over with two teams left: both lost with rank 2
+    let answer = post(
+        &app,
+        &Login::GameServer,
+        "/internal/games",
+        game(1200, &[(2, &[a]), (3, &[b]), (2, &[c])]),
+    )
+    .await;
+    assert_eq!(answer.status, StatusCode::CREATED);
+    assert_eq!(saved_players(&pool).await, [(a, 1, 2), (b, 2, 3), (c, 3, 2)]);
 }
 
 /// the details of a database error are for the logs, never for the visitor

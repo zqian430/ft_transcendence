@@ -14,7 +14,7 @@ rand = "0.10.4"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 sha2 = "0.11.2"
-sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "derive", "macros", "migrate"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "derive", "macros", "migrate", "uuid"] }
 tokio = { version = "1.54.1", features = ["full"] }
 tracing = "0.1.44"
 tracing-subscriber = "0.3.23"
@@ -22,6 +22,7 @@ reqwest = { version = "0.13.5", default-features = false, features = ["rustls", 
 subtle = "2.6.1"
 csv = "1.4.0"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
+uuid = { version = "1.29.3", features = ["serde"] }
 
 [dev-dependencies]
 tower = { version = "0.5.3", features = ["util"] }

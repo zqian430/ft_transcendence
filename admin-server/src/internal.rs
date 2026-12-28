@@ -5,13 +5,14 @@ use axum::{
     http::{StatusCode, header::AUTHORIZATION},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
 use sqlx::PgPool;
 use subtle::ConstantTimeEq;
 
 use crate::config::CONFIG;
 use crate::error::error;
+use crate::games;
 
 /// middleware: lets a request through only if it carries "Authorization: Bearer <secret>"
 pub async fn require_secret(request: Request, next: Next) -> Response {
@@ -39,5 +40,6 @@ async fn ping() -> StatusCode {
 pub fn router() -> Router<PgPool> {
     Router::new()
         .route("/internal/ping", get(ping))
+        .route("/internal/games", post(games::create))
         .route_layer(middleware::from_fn(require_secret))
 }

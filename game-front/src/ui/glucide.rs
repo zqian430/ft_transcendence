@@ -6,59 +6,69 @@ use game_protocol::ServerMsg;
 use crate::network::FromServer;
 use crate::ui::in_game_screen::InGameUi;
 
-/// how fast the player's glucide is produced: glucide gained per second.
+/// the player's glucide, as last sent by game-server
 /// (the server calls this resource "carbs", the game calls it glucide)
 #[derive(Resource, Default)]
-pub struct GlucideProduction(f32);
+pub struct Glucide {
+    /// what the player can spend now
+    stock: f32,
+    /// glucide gained per second
+    per_sec: f32,
+}
 
-/// marker on the text node that shows the glucide production rate
+/// marker on the text that shows the glucide stock and its production
 #[derive(Component)]
-pub struct ProductionText;
+pub struct GlucideText;
 
-/// where the production HUD sits on screen
-const PRODUCTION_TOP: Val = Val::Px(12.0);
-const PRODUCTION_LEFT: Val = Val::Px(16.0);
-const PRODUCTION_FONT: f32 = 24.0;
+/// where the glucide HUD sits on screen
+const GLUCIDE_TOP: Val = Val::Px(12.0);
+const GLUCIDE_LEFT: Val = Val::Px(16.0);
+const GLUCIDE_FONT: f32 = 24.0;
 
-/// keeps the local glucide production rate up to date from server messages
-pub fn receive_production(
+/// keeps the local glucide stock and production up to date from server messages
+pub fn receive_glucide(
     mut messages: MessageReader<FromServer>,
-    mut production: ResMut<GlucideProduction>,
+    mut glucide: ResMut<Glucide>,
 ) {
     for FromServer(message) in messages.read() {
-        if let ServerMsg::Game(
-            GameEvent::Snapshot { carbs_per_sec, .. } | GameEvent::CarbsProduction { carbs_per_sec },
-        ) = message
-        {
-            production.0 = *carbs_per_sec;
+        match message {
+            ServerMsg::Game(GameEvent::Snapshot { carbs, carbs_per_sec, .. }) => {
+                glucide.stock = *carbs;
+                glucide.per_sec = *carbs_per_sec;
+            }
+            ServerMsg::Game(GameEvent::CarbsChanged { carbs }) => glucide.stock = *carbs,
+            ServerMsg::Game(GameEvent::CarbsProduction { carbs_per_sec }) => {
+                glucide.per_sec = *carbs_per_sec;
+            }
+            _ => {}
         }
     }
 }
 
-/// spawns the glucide production HUD once the in-game screen exists
-pub fn production_ui(mut commands: Commands) {
+/// spawns the glucide HUD once the in-game screen exists
+pub fn glucide_ui(mut commands: Commands) {
     commands.spawn((
         InGameUi,
-        ProductionText,
+        GlucideText,
         Pickable::IGNORE,
         Node {
             position_type: PositionType::Absolute,
-            top: PRODUCTION_TOP,
-            left: PRODUCTION_LEFT,
+            top: GLUCIDE_TOP,
+            left: GLUCIDE_LEFT,
             ..default()
         },
         Text::new(""),
-        TextFont::from_font_size(PRODUCTION_FONT),
+        TextFont::from_font_size(GLUCIDE_FONT),
         TextColor(Color::WHITE),
     ));
 }
 
-/// the value can arrive before the screen exists: compare it with the shown text
-pub fn update_production(
-    production: Res<GlucideProduction>,
-    mut text: Query<&mut Text, With<ProductionText>>,
+/// the values can arrive before the screen exists: compare them with the shown text
+pub fn update_glucide(
+    glucide: Res<Glucide>,
+    mut text: Query<&mut Text, With<GlucideText>>,
 ) {
-    let shown = format!("Glucide: +{:.1} / s", production.0);
+    let shown = format!("Glucide: {:.1} (+{:.1} / s)", glucide.stock, glucide.per_sec);
     if let Ok(mut text) = text.single_mut()
         && text.0 != shown
     {

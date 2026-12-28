@@ -5,6 +5,13 @@ export type ApiError = { message: string; field?: string; code?: string }
 const unavailable = 'server unavailable, please try again'
 const jsonHeaders = { 'Content-Type': 'application/json' }
 
+// what the server answers. Any failure throws an error: the caller writes a .catch()
+export async function getJson(path: string) {
+  const response = await fetch(path)
+  if (!response.ok) throw new Error(`${path}: ${response.status}`)
+  return response.json()
+}
+
 // POST creates something, PUT replaces something that exists
 export function postJson(path: string, body: unknown) {
   return send(path, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) })

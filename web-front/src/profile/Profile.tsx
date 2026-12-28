@@ -1,8 +1,15 @@
 import { useEffect, useState } from 'react'
 import FriendButton from '../friends/FriendButton.tsx'
 import type { Friend } from '../friends/useFriends.ts'
+import AchievementList from '../games/AchievementList.tsx'
+import GameHistory from '../games/GameHistory.tsx'
+import StatsSummary from '../games/StatsSummary.tsx'
+import { usePlayerGames } from '../games/usePlayerGames.ts'
 import Button from '../ui/Button.tsx'
+import Card from '../ui/Card.tsx'
+import Modal from '../ui/Modal.tsx'
 import AvatarPicker from './AvatarPicker.tsx'
+import LevelAvatar, { XP_PER_LEVEL } from './LevelAvatar.tsx'
 import { tellProfileChanged } from './profileChanged.ts'
 import ProfileForm from './ProfileForm.tsx'
 
@@ -20,6 +27,7 @@ type ProfileProps = {
 
 function Profile({ id, own, friends }: ProfileProps) {
   const [user, setUser] = useState<User | null>(null)
+  const playerGames = usePlayerGames(id)
   const [message, setMessage] = useState('Loading...')
   const [editing, setEditing] = useState(false)
   // changes after each new picture: another URL, so the browser loads the image again
@@ -41,53 +49,76 @@ function Profile({ id, own, friends }: ProfileProps) {
     load()
   }, [])
 
-  if (!user) return <p>{message}</p>
+  if (!user) return <Card>{message}</Card>
 
-  if (editing) {
-    return (
-      <ProfileForm
-        user={user}
-        onCancel={() => setEditing(false)}
-        onSaved={async () => {
-          // shows what the server has saved, not what was typed
-          await load()
-          setEditing(false)
-          tellProfileChanged()
-        }}
-      />
-    )
-  }
+  const avatarUrl = `/api/users/${user.id}/avatar?v=${avatarVersion}`
+  const stats = playerGames && playerGames !== 'error' ? playerGames.stats : null
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-4">
-        {/* alt="": the name is written next to it, a screen reader must not say it twice */}
-        <img
-          src={`/api/users/${user.id}/avatar?v=${avatarVersion}`}
-          alt=""
-          className="size-16 shrink-0 rounded-full"
-        />
-        <div>
-          <h1 className="text-xl font-semibold">{user.username}</h1>
-          <p className="text-sm text-slate-500">Member since {user.member_since}</p>
-          {own && (
+    <>
+      <Card>
+        <div className="flex flex-col items-center gap-x-6 gap-y-4 text-center @xl:flex-row @xl:text-left">
+          <LevelAvatar src={avatarUrl} stats={stats} />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-2xl font-bold break-words">{user.username}</h1>
+            {stats && (
+              <p className="text-sm font-medium text-orange-700">
+                Level {stats.level} · {stats.xp % XP_PER_LEVEL} / {XP_PER_LEVEL} XP
+              </p>
+            )}
+            <p className="text-sm text-slate-500">Member since {user.member_since}</p>
+            {/* pre-line keeps the line breaks, break-words cuts a very long word */}
+            <p className="mt-2 break-words whitespace-pre-line">{user.bio || 'No bio yet.'}</p>
+          </div>
+          <div className="shrink-0">
+            {own ? (
+              <Button variant="accent" onClick={() => setEditing(true)}>
+                Edit my profile
+              </Button>
+            ) : (
+              <FriendButton user={user} friends={friends} />
+            )}
+          </div>
+        </div>
+      </Card>
+
+      {!playerGames && <Card>Loading...</Card>}
+      {playerGames === 'error' && <Card>The games cannot be shown for now.</Card>}
+      {playerGames && playerGames !== 'error' && (
+        <>
+          <StatsSummary stats={playerGames.stats} />
+          {/* side by side when there is room, the history takes two thirds */}
+          <div className="grid items-start gap-4 @3xl:grid-cols-[2fr_1fr]">
+            <GameHistory games={playerGames.games} own={own} />
+            <AchievementList achievements={playerGames.achievements} />
+          </div>
+        </>
+      )}
+
+      {editing && (
+        <Modal title="Edit my profile" onClose={() => setEditing(false)}>
+          <div className="mb-4 flex items-center gap-4">
+            <img src={avatarUrl} alt="" className="size-16 shrink-0 rounded-full" />
             <AvatarPicker
               onSaved={() => {
                 setAvatarVersion(avatarVersion + 1)
                 tellProfileChanged()
               }}
             />
-          )}
-        </div>
-      </div>
-      {/* pre-line keeps the line breaks, break-words cuts a very long word */}
-      <p className="break-words whitespace-pre-line">{user.bio || 'No bio yet.'}</p>
-      {own ? (
-        <Button onClick={() => setEditing(true)}>Edit my profile</Button>
-      ) : (
-        <FriendButton user={user} friends={friends} />
+          </div>
+          <ProfileForm
+            user={user}
+            onCancel={() => setEditing(false)}
+            onSaved={async () => {
+              // shows what the server has saved, not what was typed
+              await load()
+              setEditing(false)
+              tellProfileChanged()
+            }}
+          />
+        </Modal>
       )}
-    </div>
+    </>
   )
 }
 

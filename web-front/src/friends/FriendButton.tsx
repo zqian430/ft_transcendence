@@ -39,12 +39,12 @@ function FriendButton({ user, friends }: FriendButtonProps) {
   return (
     <div className="flex flex-col gap-2">
       {!status && (
-        <Button onClick={add} disabled={sending}>
+        <Button variant="accent" onClick={add} disabled={sending}>
           Add friend
         </Button>
       )}
       {status === 'received' && (
-        <Button onClick={accept} disabled={sending}>
+        <Button variant="accent" onClick={accept} disabled={sending}>
           Accept friend request
         </Button>
       )}

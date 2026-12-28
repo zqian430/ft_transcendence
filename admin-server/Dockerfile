@@ -1,15 +1,34 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
-# ==============================================================================
-# STEP 1: Build
-# ==============================================================================
-# Works for any Cargo layout (single crate or workspace, any depth of members):
-# the whole context is copied and built, then the binary BIN_NAME is shipped.
-FROM rust:1-alpine@sha256:8d0e82abfdf9a38071e07cabc5afba4ddbe077631a80e4e742a760c38beadc33 AS builder
+FROM rust:1-alpine@sha256:8d0e82abfdf9a38071e07cabc5afba4ddbe077631a80e4e742a760c38beadc33 AS toolchain
 
 # musl-dev and openssl-dev are required to compile SQL/HTTPS clients in Rust
 RUN apk add --no-cache musl-dev pkgconfig openssl-dev
 
 WORKDIR /usr/src/app
+
+# ==============================================================================
+# DEV ONLY: used by "make dev" (docker-compose.dev.yml), never by "make build"
+# ==============================================================================
+FROM toolchain AS dev
+
+RUN apk add --no-cache curl mold watchexec
+
+# mold: a faster linker, a rebuild takes 2 to 5 seconds instead of 9
+ENV RUSTFLAGS="-C link-arg=-fuse-ld=mold"
+
+# the sources are mounted read-only: the compiled files go elsewhere
+ENV CARGO_TARGET_DIR=/target
+
+# at each saved file: stop the server, build (debug), start it again.
+# migrations/ is not watched: saving one half-written would apply it to the database
+CMD ["watchexec", "--restart", "--watch", "src", "--watch", "Cargo.toml", "--watch", "Cargo.lock", "--", "cargo", "run", "--locked"]
+
+# ==============================================================================
+# STEP 1: Build
+# ==============================================================================
+# Works for any Cargo layout (single crate or workspace, any depth of members):
+# the whole context is copied and built, then the binary BIN_NAME is shipped.
+FROM toolchain AS builder
 
 # Name of the binary to ship (the 'name' of the package in Cargo.toml).
 ARG BIN_NAME="admin-server"

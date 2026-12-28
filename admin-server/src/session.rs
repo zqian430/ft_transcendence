@@ -15,7 +15,7 @@ pub fn hash(token: &str) -> Vec<u8> {
 }
 
 /// creates a session for this user and returns the Set-Cookie header value.
-/// db: the pool, or a transaction (register creates the account and the session together)
+/// db: the pool, or a transaction (login checks the account and creates the session together)
 pub async fn create(db: impl PgExecutor<'_>, user_id: i64) -> Result<String, sqlx::Error> {
     // 32 random bytes = 64 hex characters, impossible to guess
     let token = hex::encode(rand::random::<[u8; 32]>());

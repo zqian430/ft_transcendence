@@ -179,7 +179,7 @@ fn db_error(e: sqlx::Error) -> LoginError {
     login_error("failed")
 }
 
-/// known Google account -> its user; verified email already registered -> link it;
+/// known Google account -> its user; email already registered -> link it;
 /// otherwise -> create a new account without password
 async fn find_or_create_user(pool: &PgPool, google: &GoogleUser) -> Result<i64, LoginError> {
     // 1. this Google account already logged in before
@@ -197,18 +197,43 @@ async fn find_or_create_user(pool: &PgPool, google: &GoogleUser) -> Result<i64, 
         return Err(login_error("email_not_verified"));
     }
 
-    // 2. email already registered with a password: link the Google account to it.
-    //    register never checks emails, so a stranger may have created that account:
-    //    remove every old way in (password, sessions, API key)
-    let existing = sqlx::query_scalar::<_, i64>("SELECT id FROM users WHERE lower(email) = lower($1)")
-        .bind(&google.email)
-        .fetch_optional(pool)
+    // 2. email already registered: link the Google account to it.
+    //    FOR UPDATE: nobody can change this account (email link, login) until the commit,
+    //    so what we read here is still true when we write
+    let mut tx = pool.begin().await.map_err(db_error)?;
+    let existing = sqlx::query_as::<_, (i64, Option<String>, bool)>(
+        "SELECT id, google_sub, email_verified_at IS NOT NULL FROM users \
+         WHERE lower(email) = lower($1) FOR UPDATE",
+    )
+    .bind(&google.email)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(db_error)?;
+    if let Some((id, old_sub, verified)) = existing {
+        // the same Google login, done twice at the same time: the other one has linked it
+        if old_sub.as_ref() == Some(&google.sub) {
+            return Ok(id);
+        }
+        sqlx::query(
+            "UPDATE users SET google_sub = $1, \
+             email_verified_at = coalesce(email_verified_at, now()) WHERE id = $2",
+        )
+        .bind(&google.sub)
+        .bind(id)
+        .execute(&mut *tx)
         .await
         .map_err(db_error)?;
-    if let Some(id) = existing {
-        let mut tx = pool.begin().await.map_err(db_error)?;
-        sqlx::query("UPDATE users SET google_sub = $1, password_hash = NULL WHERE id = $2")
-            .bind(&google.sub)
+
+        // the player had proven with a link that the email is theirs: they keep everything
+        if verified && old_sub.is_none() {
+            tx.commit().await.map_err(db_error)?;
+            tracing::info!(user_id = id, "Google account linked to verified user");
+            return Ok(id);
+        }
+
+        // otherwise a stranger may have created that account (or the email belonged to another
+        // Google account before): remove every old way in (password, sessions, API key)
+        sqlx::query("UPDATE users SET password_hash = NULL WHERE id = $1")
             .bind(id)
             .execute(&mut *tx)
             .await
@@ -224,9 +249,11 @@ async fn find_or_create_user(pool: &PgPool, google: &GoogleUser) -> Result<i64, 
             .await
             .map_err(db_error)?;
         tx.commit().await.map_err(db_error)?;
-        tracing::info!(user_id = id, "Google account linked to existing user");
+        tracing::info!(user_id = id, "Google account linked to unverified user, old logins removed");
         return Ok(id);
     }
+    // nothing to write: gives the connection back to the pool
+    drop(tx);
 
     // 3. new user: username from the email, with a number added if it is taken
     let base = base_username(&google.email);
@@ -237,7 +264,8 @@ async fn find_or_create_user(pool: &PgPool, google: &GoogleUser) -> Result<i64, 
             format!("{base}{:04}", rand::random::<u16>() % 10000)
         };
         let inserted = sqlx::query_scalar::<_, i64>(
-            "INSERT INTO users (username, email, google_sub) VALUES ($1, $2, $3) RETURNING id",
+            "INSERT INTO users (username, email, google_sub, email_verified_at) \
+             VALUES ($1, $2, $3, now()) RETURNING id",
         )
         .bind(&username)
         .bind(&google.email)
@@ -266,4 +294,121 @@ fn base_username(email: &str) -> String {
         .take(15)
         .collect();
     if name.len() < 3 { format!("player{name}") } else { name }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{db, email_links::{self, Purpose}};
+
+    /// what an account still has: (password, sessions, API keys, verified, Google id)
+    type Logins = (bool, i64, i64, bool, Option<String>);
+
+    async fn state(pool: &PgPool, id: i64) -> Logins {
+        sqlx::query_as(
+            "SELECT password_hash IS NOT NULL, \
+             (SELECT count(*) FROM sessions WHERE user_id = users.id), \
+             (SELECT count(*) FROM api_keys WHERE user_id = users.id), \
+             email_verified_at IS NOT NULL, google_sub FROM users WHERE id = $1",
+        )
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+    }
+
+    /// an account with a password, a session and an API key, and its future Google user
+    async fn account(pool: &PgPool, verified: bool, must_verify: bool) -> (i64, GoogleUser) {
+        let name = hex::encode(rand::random::<[u8; 8]>());
+        let id = sqlx::query_scalar::<_, i64>(
+            "INSERT INTO users (username, email, password_hash, email_verified_at, must_verify_email) \
+             VALUES ($1, $1 || '@example.com', 'hash', CASE WHEN $2 THEN now() END, $3) RETURNING id",
+        )
+        .bind(&name)
+        .bind(verified)
+        .bind(must_verify)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        session::create(pool, id).await.unwrap();
+        sqlx::query("INSERT INTO api_keys (user_id, key_hash) VALUES ($1, $2)")
+            .bind(id)
+            .bind(session::hash(&name))
+            .execute(pool)
+            .await
+            .unwrap();
+        // in upper case: emails are compared without it
+        let email = format!("{}@EXAMPLE.com", name.to_uppercase());
+        (id, GoogleUser { sub: format!("google-{name}"), email, email_verified: true })
+    }
+
+    /// needs a PostgreSQL made for tests, and the POSTGRES_* variables of docker-compose.yml:
+    /// cargo test google_ -- --ignored
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn google_keeps_the_logins_of_verified_accounts_only() {
+        let pool = db::connect().await;
+        // (verified, must_verify_email): verified, unverified, created before the rule
+        for (verified, must_verify) in [(true, true), (false, true), (false, false)] {
+            let (id, google) = account(&pool, verified, must_verify).await;
+            let kept = i64::from(verified);
+            let expected = (verified, kept, kept, true, Some(google.sub.clone()));
+            // the second login finds the Google account and changes nothing
+            for _ in 0..2 {
+                assert_eq!(find_or_create_user(&pool, &google).await.unwrap(), id);
+                assert_eq!(state(&pool, id).await, expected);
+            }
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn google_replaced_by_another_google_account_removes_the_logins() {
+        let pool = db::connect().await;
+        let (id, mut google) = account(&pool, true, true).await;
+        find_or_create_user(&pool, &google).await.unwrap();
+        google.sub.push_str("-other");
+        assert_eq!(find_or_create_user(&pool, &google).await.unwrap(), id);
+        assert_eq!(state(&pool, id).await, (false, 0, 0, true, Some(google.sub)));
+    }
+
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn google_creates_a_verified_account() {
+        let pool = db::connect().await;
+        let name = hex::encode(rand::random::<[u8; 7]>());
+        let google = GoogleUser {
+            sub: format!("google-{name}"),
+            email: format!("{name}@example.com"),
+            email_verified: true,
+        };
+        let id = find_or_create_user(&pool, &google).await.unwrap();
+        assert_eq!(state(&pool, id).await, (false, 0, 0, true, Some(google.sub)));
+    }
+
+    /// the link is used while Google login runs: Google waits, then sees a verified account
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn google_waits_for_a_verification_in_progress() {
+        let pool = db::connect().await;
+        let (id, google) = account(&pool, false, true).await;
+        let token = email_links::create(&pool, id, Purpose::VerifyEmail).await.unwrap();
+
+        let mut tx = pool.begin().await.unwrap();
+        email_links::consume(&mut *tx, &token, Purpose::VerifyEmail).await.unwrap();
+        sqlx::query("UPDATE users SET email_verified_at = now() WHERE id = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        let sub = google.sub.clone();
+        let other = pool.clone();
+        let login = tokio::spawn(async move { find_or_create_user(&other, &google).await.unwrap() });
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        assert!(!login.is_finished());
+        tx.commit().await.unwrap();
+
+        assert_eq!(login.await.unwrap(), id);
+        assert_eq!(state(&pool, id).await, (true, 1, 1, true, Some(sub)));
+    }
 }

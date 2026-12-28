@@ -5,6 +5,7 @@ mod db;
 mod deck_files;
 mod decks;
 mod email;
+mod email_links;
 mod friends;
 mod game_token;
 mod internal;
@@ -14,6 +15,7 @@ mod online;
 mod password;
 mod session;
 mod users;
+mod verify_email;
 
 use axum::{
     Router,
@@ -54,7 +56,7 @@ async fn main() {
     LazyLock::force(&email::MAILER);
     LazyLock::force(&email::SITE_URL);
 
-    // background task: every hour, remove expired sessions and old messages from the database
+    // background task: every hour, remove expired sessions, expired email links and old messages from the database
     let cleanup_pool = pool.clone();
     tokio::spawn(async move {
         let mut timer = tokio::time::interval(Duration::from_secs(60 * 60));
@@ -63,6 +65,10 @@ async fn main() {
             match session::delete_expired(&cleanup_pool).await {
                 Ok(count) => tracing::info!("session cleanup: {count} expired sessions deleted"),
                 Err(e) => tracing::warn!(error = %e, "session cleanup failed"),
+            }
+            match email_links::delete_expired(&cleanup_pool).await {
+                Ok(count) => tracing::info!("email link cleanup: {count} expired links deleted"),
+                Err(e) => tracing::warn!(error = %e, "email link cleanup failed"),
             }
             match messages::delete_old(&cleanup_pool).await {
                 Ok(count) => tracing::info!("message cleanup: {count} old messages deleted"),
@@ -77,6 +83,8 @@ async fn main() {
         .route("/health", get(health))
         .route("/api/auth/register", post(auth::register))
         .route("/api/auth/login", post(auth::login))
+        .route("/api/auth/verify-email", post(verify_email::verify))
+        .route("/api/auth/resend-verification", post(verify_email::resend))
         .route("/api/auth/me", get(auth::me))
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/auth/game-token", get(game_token::create))

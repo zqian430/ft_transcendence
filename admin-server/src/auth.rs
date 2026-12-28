@@ -67,13 +67,21 @@ pub fn valid_username(name: &str) -> bool {
 }
 
 /// basic check only: something@something.something
-fn valid_email(email: &str) -> bool {
+pub fn valid_email(email: &str) -> bool {
     match email.split_once('@') {
         Some((local, domain)) => {
             email.len() <= 254 && !local.is_empty() && domain.contains('.') && !domain.contains('@')
         }
         None => false,
     }
+}
+
+/// same rule for register and for a password reset
+pub fn check_password(password: &str) -> Result<(), ApiError> {
+    if (8..=128).contains(&password.chars().count()) {
+        return Ok(());
+    }
+    Err(field_error(StatusCode::BAD_REQUEST, "password", "password: 8-128 characters"))
 }
 
 /// register could not write to the database: the details are for the logs only
@@ -102,9 +110,7 @@ pub async fn register(
     if !valid_email(email) {
         return Err(field_error(StatusCode::BAD_REQUEST, "email", "invalid email"));
     }
-    if !(8..=128).contains(&req.password.chars().count()) {
-        return Err(field_error(StatusCode::BAD_REQUEST, "password", "password: 8-128 characters"));
-    }
+    check_password(&req.password)?;
 
     // argon2 is slow on purpose: run it outside the async threads
     let password = req.password.clone();
@@ -207,9 +213,9 @@ pub async fn login(
         return Err(unauthorized());
     };
 
-    // argon2 took a while: the password may have been removed since (Google login, which also
-    // deletes the sessions). FOR SHARE makes such a change wait until our session exists,
-    // so it deletes this session too
+    // argon2 took a while: the password may have been removed or changed since (Google login or
+    // password reset, which also delete the sessions). FOR SHARE makes such a change wait
+    // until our session exists, so it deletes this session too
     let mut tx = pool.begin().await.map_err(login_failed)?;
     let allowed = sqlx::query_scalar::<_, bool>(
         "SELECT email_verified_at IS NOT NULL OR NOT must_verify_email FROM users \

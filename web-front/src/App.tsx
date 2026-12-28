@@ -3,6 +3,7 @@ import Header from './Header.tsx'
 import ApiTests from './pages/ApiTests.tsx'
 import NotFound from './pages/NotFound.tsx'
 import ProfilePage from './pages/ProfilePage.tsx'
+import ResetPassword from './pages/ResetPassword.tsx'
 import Stats from './pages/Stats.tsx'
 import Status from './pages/Status.tsx'
 import VerifyEmail from './pages/VerifyEmail.tsx'
@@ -21,6 +22,7 @@ function App() {
         <Route path="/stats" element={<Stats />} />
         <Route path="/status" element={<Status />} />
         <Route path="/verify-email" element={<VerifyEmail session={session} onLoggedIn={refreshSession} />} />
+        <Route path="/reset-password" element={<ResetPassword onSessionChange={refreshSession} />} />
         <Route path="/users/:id" element={<ProfilePage session={session} friends={friends} />} />
         {/* only with npm run dev: these tests create accounts */}
         {import.meta.env.DEV && <Route path="/api-tests" element={<ApiTests />} />}

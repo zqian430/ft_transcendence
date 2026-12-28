@@ -33,6 +33,23 @@ pub async fn create(db: impl PgExecutor<'_>, user_id: i64) -> Result<String, sql
     ))
 }
 
+/// like current_user, but nobody can delete the session before the end of the transaction
+pub async fn lock_current(
+    db: impl PgExecutor<'_>,
+    jar: &CookieJar,
+) -> Result<Option<i64>, sqlx::Error> {
+    let Some(cookie) = jar.get(COOKIE_NAME) else {
+        return Ok(None);
+    };
+
+    sqlx::query_scalar::<_, i64>(
+        "SELECT user_id FROM sessions WHERE token_hash = $1 AND expires_at > now() FOR SHARE",
+    )
+    .bind(hash(cookie.value()))
+    .fetch_optional(db)
+    .await
+}
+
 /// returns (id, username) if the request has a valid, not expired session cookie
 pub async fn current_user(pool: &PgPool, jar: &CookieJar) -> Result<Option<(i64, String)>, sqlx::Error> {
     let Some(cookie) = jar.get(COOKIE_NAME) else {

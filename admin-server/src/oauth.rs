@@ -198,12 +198,12 @@ async fn find_or_create_user(pool: &PgPool, google: &GoogleUser) -> Result<i64, 
     }
 
     // 2. email already registered: link the Google account to it.
-    //    FOR UPDATE: nobody can change this account (email link, login) until the commit,
+    //    FOR NO KEY UPDATE: nobody can change this account (email link, login) until the commit,
     //    so what we read here is still true when we write
     let mut tx = pool.begin().await.map_err(db_error)?;
     let existing = sqlx::query_as::<_, (i64, Option<String>, bool)>(
         "SELECT id, google_sub, email_verified_at IS NOT NULL FROM users \
-         WHERE lower(email) = lower($1) FOR UPDATE",
+         WHERE lower(email) = lower($1) FOR NO KEY UPDATE",
     )
     .bind(&google.email)
     .fetch_optional(&mut *tx)
@@ -214,6 +214,30 @@ async fn find_or_create_user(pool: &PgPool, google: &GoogleUser) -> Result<i64, 
         if old_sub.as_ref() == Some(&google.sub) {
             return Ok(id);
         }
+        // the player had proven with a link that the email is theirs: they keep everything.
+        // Otherwise a stranger may have created that account (or the email belonged to another
+        // Google account before): remove every old way in (password, sessions, API key)
+        let keep_logins = verified && old_sub.is_none();
+        if !keep_logins {
+            sqlx::query("UPDATE users SET password_hash = NULL WHERE id = $1")
+                .bind(id)
+                .execute(&mut *tx)
+                .await
+                .map_err(db_error)?;
+            sqlx::query("DELETE FROM sessions WHERE user_id = $1")
+                .bind(id)
+                .execute(&mut *tx)
+                .await
+                .map_err(db_error)?;
+            sqlx::query("DELETE FROM api_keys WHERE user_id = $1")
+                .bind(id)
+                .execute(&mut *tx)
+                .await
+                .map_err(db_error)?;
+        }
+
+        // after the DELETEs: google_sub is unique, so changing it blocks the creation of an
+        // API key. If we then waited for this key's session, both would wait for ever
         sqlx::query(
             "UPDATE users SET google_sub = $1, \
              email_verified_at = coalesce(email_verified_at, now()) WHERE id = $2",
@@ -223,33 +247,8 @@ async fn find_or_create_user(pool: &PgPool, google: &GoogleUser) -> Result<i64, 
         .execute(&mut *tx)
         .await
         .map_err(db_error)?;
-
-        // the player had proven with a link that the email is theirs: they keep everything
-        if verified && old_sub.is_none() {
-            tx.commit().await.map_err(db_error)?;
-            tracing::info!(user_id = id, "Google account linked to verified user");
-            return Ok(id);
-        }
-
-        // otherwise a stranger may have created that account (or the email belonged to another
-        // Google account before): remove every old way in (password, sessions, API key)
-        sqlx::query("UPDATE users SET password_hash = NULL WHERE id = $1")
-            .bind(id)
-            .execute(&mut *tx)
-            .await
-            .map_err(db_error)?;
-        sqlx::query("DELETE FROM sessions WHERE user_id = $1")
-            .bind(id)
-            .execute(&mut *tx)
-            .await
-            .map_err(db_error)?;
-        sqlx::query("DELETE FROM api_keys WHERE user_id = $1")
-            .bind(id)
-            .execute(&mut *tx)
-            .await
-            .map_err(db_error)?;
         tx.commit().await.map_err(db_error)?;
-        tracing::info!(user_id = id, "Google account linked to unverified user, old logins removed");
+        tracing::info!(user_id = id, keep_logins, "Google account linked to existing user");
         return Ok(id);
     }
     // nothing to write: gives the connection back to the pool
@@ -410,5 +409,38 @@ mod tests {
 
         assert_eq!(login.await.unwrap(), id);
         assert_eq!(state(&pool, id).await, (true, 1, 1, true, Some(sub)));
+    }
+
+    /// an API key is created while Google login runs: Google waits, then deletes this key too
+    /// (they must not wait for each other: PostgreSQL would cancel one of them)
+    #[tokio::test]
+    #[ignore = "needs PostgreSQL"]
+    async fn google_waits_for_an_api_key_in_progress() {
+        let pool = db::connect().await;
+        let (id, google) = account(&pool, false, true).await;
+        sqlx::query("DELETE FROM api_keys WHERE user_id = $1").bind(id).execute(&pool).await.unwrap();
+
+        // the two steps of api_key::create, with Google login between them
+        let mut tx = pool.begin().await.unwrap();
+        sqlx::query("SELECT 1 FROM sessions WHERE user_id = $1 FOR SHARE")
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        let sub = google.sub.clone();
+        let other = pool.clone();
+        let login = tokio::spawn(async move { find_or_create_user(&other, &google).await.unwrap() });
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        assert!(!login.is_finished());
+        sqlx::query("INSERT INTO api_keys (user_id, key_hash) VALUES ($1, $2)")
+            .bind(id)
+            .bind(session::hash(&sub))
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+
+        assert_eq!(login.await.unwrap(), id);
+        assert_eq!(state(&pool, id).await, (false, 0, 0, true, Some(sub)));
     }
 }

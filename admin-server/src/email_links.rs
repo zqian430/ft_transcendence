@@ -1,5 +1,4 @@
 //! one-time links sent by email: a random token in the link, only its SHA-256 hash in the database
-#![allow(dead_code)] // no caller yet: remove this line with the first ones (#316, #317)
 use sqlx::{PgExecutor, PgPool};
 
 use crate::session;
@@ -20,7 +19,7 @@ impl Purpose {
         }
     }
 
-    /// a password link gives access to the account: it expires quickly
+    /// a password link can take over any account: it expires quickly
     fn minutes(self) -> i32 {
         match self {
             Purpose::VerifyEmail => 24 * 60,
@@ -78,6 +77,22 @@ pub async fn create(
     .await?;
 
     Ok(token)
+}
+
+/// is this link still usable? It is not used, so it keeps working
+pub async fn is_valid(
+    db: impl PgExecutor<'_>,
+    token: &str,
+    purpose: Purpose,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS (SELECT 1 FROM email_links \
+         WHERE token_hash = $1 AND purpose = $2 AND expires_at > now())",
+    )
+    .bind(session::hash(token))
+    .bind(purpose.name())
+    .fetch_one(db)
+    .await
 }
 
 /// uses a link: returns its user and deletes it, so it works only once.

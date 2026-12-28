@@ -35,7 +35,7 @@ function ApiTests() {
       <h1>API tests</h1>
       <p>Test account: {account.username}, {account.email}, {account.password}</p>
       <p>
-        Login and register share the nginx limit (10 per minute, burst 5): if a test gets 429,
+        Login, register and new verification email share the nginx limit (10 per minute, burst 5): if a test gets 429,
         wait a few seconds and run it again.
       </p>
 

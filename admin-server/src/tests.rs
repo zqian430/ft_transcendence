@@ -124,6 +124,7 @@ async fn routes_refuse_a_visitor(pool: PgPool) {
             (Method::GET, "/api/users/1"),
             (Method::GET, "/api/users/1/avatar"),
             (Method::GET, "/api/users/1/stats"),
+            (Method::GET, "/api/users/1/games"),
             (Method::GET, "/api/leaderboard"),
             (Method::GET, "/api/friends"),
             (Method::POST, "/api/friends"),
@@ -584,6 +585,51 @@ async fn leaderboard_shows_the_best_players(pool: PgPool) {
         "position": 27, "user_id": last, "username": "loser25", "games": 1, "wins": 0, "xp": 25, "level": 1,
     });
     assert_eq!((places.as_array().unwrap().len(), &places[50]), (51, &expected));
+}
+
+#[sqlx::test]
+#[ignore = "needs PostgreSQL"]
+async fn history_shows_the_past_games(pool: PgPool) {
+    let app = app(pool.clone());
+    let (a, alice) = user(&pool, "alice").await;
+    let b = user(&pool, "bob").await.0;
+    let c = user(&pool, "carol").await.0;
+    let d = user(&pool, "dave").await.0;
+
+    // alice and bob lose against carol and dave
+    let game = json!({ "id": GAME, "duration_seconds": 754, "teams": [
+        { "rank": 2, "players": [a, b] },
+        { "rank": 1, "players": [c, d] },
+    ] });
+    assert_eq!(post(&app, &Login::GameServer, "/internal/games", game).await.status, StatusCode::CREATED);
+    sqlx::query("UPDATE games SET ended_at = '2026-12-01 20:30:00+00'").execute(&pool).await.unwrap();
+
+    let answer = get(&app, &alice, &format!("/api/users/{a}/games")).await;
+    assert_eq!(answer.status, StatusCode::OK);
+    let expected = json!([{
+        "id": GAME, "ended_at": "2026-12-01T20:30:00Z", "duration_seconds": 754, "nb_teams": 2, "rank": 2,
+        "teammates": [{ "id": b, "username": "bob", "rank": 2 }],
+        "opponents": [
+            { "id": c, "username": "carol", "rank": 1 },
+            { "id": d, "username": "dave", "rank": 1 },
+        ],
+    }]);
+    assert_eq!(answer.json(), expected);
+
+    // the most recent first, each game with its own players, and 50 games at most
+    play(&app, a, d, &[(1, 2)]).await;
+    let games = get(&app, &alice, &format!("/api/users/{a}/games")).await.json();
+    assert_eq!((&games[0]["rank"], &games[1]["rank"]), (&json!(1), &json!(2)));
+    assert_eq!(games[0]["teammates"], json!([]));
+    assert_eq!(games[0]["opponents"], json!([{ "id": d, "username": "dave", "rank": 2 }]));
+    play(&app, a, d, &[(1, 2); 50]).await;
+    let games = get(&app, &alice, &format!("/api/users/{a}/games")).await.json();
+    assert_eq!(games.as_array().unwrap().len(), 50);
+
+    // bob only has the first one
+    let games = get(&app, &alice, &format!("/api/users/{b}/games")).await.json();
+    assert_eq!((games.as_array().unwrap().len(), &games[0]["id"]), (1, &json!(GAME)));
+    assert_eq!(get(&app, &alice, "/api/users/999/games").await.json(), json!([]));
 }
 
 /// the details of a database error are for the logs, never for the visitor

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::error::{ApiError, error};
-use crate::session;
+use crate::auth::session;
 
 /// POST /api/auth/api-key: gives a new key to the logged-in user, the old one stops working
 pub async fn create(State(pool): State<PgPool>, jar: CookieJar) -> Result<Json<Value>, ApiError> {

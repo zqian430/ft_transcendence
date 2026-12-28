@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use std::collections::HashSet;
 
-use crate::api_key;
+use crate::auth::api_key;
 use crate::decks::{self, DeckRequest};
 use crate::error::{ApiError, error, internal_error};
 

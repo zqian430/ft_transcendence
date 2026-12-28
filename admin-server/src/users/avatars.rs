@@ -14,7 +14,7 @@ use sqlx::PgPool;
 use std::io::Cursor;
 
 use crate::error::{ApiError, error, internal_error};
-use crate::session::CurrentUser;
+use crate::auth::session::CurrentUser;
 
 /// biggest file we accept, 1 MB: same limit as nginx
 const MAX_SIZE: usize = 1024 * 1024;

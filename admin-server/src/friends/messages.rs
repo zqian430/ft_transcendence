@@ -13,8 +13,8 @@ use sqlx::PgPool;
 
 use crate::error::{ApiError, error, field_error};
 use crate::friends::ring_both;
-use crate::online;
-use crate::session::CurrentUser;
+use crate::friends::online;
+use crate::auth::session::CurrentUser;
 
 /// in characters (same limit in the database)
 const MAX_LENGTH: usize = 500;

@@ -9,12 +9,14 @@ use serde::Deserialize;
 use sqlx::PgPool;
 
 use crate::{
-    auth::UserResponse,
+    auth::{
+        UserResponse,
+        email_links::{self, Purpose},
+        session,
+    },
     config::CONFIG,
     email,
-    email_links::{self, Purpose},
     error::{ApiError, code_error},
-    session,
 };
 
 /// sends the link to its player. The token is after the "#": browsers never send that part

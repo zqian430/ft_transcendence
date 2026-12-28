@@ -1,4 +1,7 @@
 //! friends and friend requests, stored in the friendships table
+pub mod messages;
+pub mod online;
+
 use axum::{
     Json,
     extract::{Path, State, rejection::JsonRejection},
@@ -8,8 +11,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
 use crate::error::{ApiError, error, field_error};
-use crate::online;
-use crate::session::CurrentUser;
+use crate::auth::session::CurrentUser;
 
 /// body of POST /api/friends
 #[derive(Deserialize)]

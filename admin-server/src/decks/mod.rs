@@ -1,4 +1,6 @@
 //! public API: the decks of the user who owns the API key
+pub mod files;
+
 use axum::{
     Json,
     extract::{Path, State, rejection::JsonRejection},
@@ -7,7 +9,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
-use crate::api_key;
+use crate::auth::api_key;
 use crate::error::{ApiError, error};
 
 /// cards a deck can contain: same names as game-server/engine/cards.json

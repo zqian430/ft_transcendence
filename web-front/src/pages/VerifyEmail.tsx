@@ -13,7 +13,7 @@ type VerifyEmailProps = {
   onLoggedIn: () => void
 }
 
-// the page /verify-email#token=..., opened from the email (admin-server/src/verify_email.rs)
+// the page /verify-email#token=..., opened from the email (admin-server/src/auth/verify_email.rs)
 function VerifyEmail({ session, onLoggedIn }: VerifyEmailProps) {
   const token = new URLSearchParams(useLocation().hash.slice(1)).get('token') ?? ''
 

@@ -7,11 +7,11 @@ use axum::{
 use serde::Deserialize;
 use sqlx::PgPool;
 
-use crate::auth;
+use crate::auth::{self, password};
 use crate::config::CONFIG;
-use crate::email_links::{self, Purpose};
+use crate::auth::email_links::{self, Purpose};
 use crate::error::{ApiError, code_error, field_error, internal_error};
-use crate::{email, password};
+use crate::email;
 
 /// body of POST /api/auth/forgot-password
 #[derive(Deserialize)]

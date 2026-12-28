@@ -14,9 +14,11 @@ use tower::ServiceExt;
 
 use crate::{
     app,
+    auth::{
+        email_links::{self, Purpose},
+        session,
+    },
     config::CONFIG,
-    email_links::{self, Purpose},
-    session,
 };
 
 /// what the server answered

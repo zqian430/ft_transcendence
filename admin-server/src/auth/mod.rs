@@ -1,4 +1,13 @@
 //! account routes: register and login
+pub mod api_key;
+pub mod email_links;
+pub mod game_token;
+pub mod oauth;
+pub mod password;
+pub mod reset_password;
+pub mod session;
+pub mod verify_email;
+
 use axum::{
     Json,
     extract::{State, rejection::JsonRejection},
@@ -10,10 +19,9 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
 use crate::{
-    email_links::{self, Purpose},
     error::{ApiError, code_error, error, field_error, internal_error},
-    password, session, verify_email,
 };
+use email_links::Purpose;
 use std::sync::LazyLock;
 
 /// body of POST /api/auth/register

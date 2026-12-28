@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::config::CONFIG;
 use crate::error::{ApiError, internal_error};
-use crate::session::CurrentUser;
+use crate::auth::session::CurrentUser;
 
 /// how long a game token is valid: just enough to open the game WebSocket
 const LIFETIME_SECS: u64 = 60;

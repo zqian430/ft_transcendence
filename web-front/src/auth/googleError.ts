@@ -1,5 +1,5 @@
 // after a failed Google sign-in, admin-server sends the browser back to /?google_error=<code>
-// (admin-server/src/oauth.rs)
+// (admin-server/src/auth/oauth.rs)
 function googleErrorText(code: string | null): string {
   switch (code) {
     case null:

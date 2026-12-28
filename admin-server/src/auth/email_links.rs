@@ -1,7 +1,7 @@
 //! one-time links sent by email: a random token in the link, only its SHA-256 hash in the database
 use sqlx::{PgExecutor, PgPool};
 
-use crate::session;
+use crate::auth::session;
 
 /// what a link allows: a link made for one purpose is refused for the other
 #[derive(Clone, Copy)]

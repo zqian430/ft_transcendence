@@ -10,7 +10,7 @@ use sqlx::PgPool;
 use std::sync::LazyLock;
 
 use crate::config::{CONFIG, GoogleConfig};
-use crate::session;
+use crate::auth::session;
 
 /// short-lived cookie that proves the callback comes from a login we started (CSRF)
 const STATE_COOKIE: &str = "oauth_state";
@@ -275,7 +275,7 @@ fn base_username(email: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::email_links::{self, Purpose};
+    use crate::auth::email_links::{self, Purpose};
 
     /// what an account still has: (password, sessions, API keys, verified, Google id)
     type Logins = (bool, i64, i64, bool, Option<String>);

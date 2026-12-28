@@ -1,4 +1,6 @@
 //! user profiles
+pub mod avatars;
+
 use axum::{
     Json,
     extract::{Path, State, rejection::JsonRejection},
@@ -9,7 +11,7 @@ use sqlx::PgPool;
 
 use crate::auth::valid_username;
 use crate::error::{ApiError, error, field_error};
-use crate::session::CurrentUser;
+use crate::auth::session::CurrentUser;
 
 /// what every logged-in user can see: never the email
 #[derive(Serialize, sqlx::FromRow)]

@@ -18,7 +18,7 @@ use std::{
 use tokio::sync::watch;
 
 use crate::friends;
-use crate::session::{self, CurrentUser};
+use crate::auth::session::{self, CurrentUser};
 
 /// how often we check that the browser is still there
 const PING_EVERY: Duration = Duration::from_secs(30);

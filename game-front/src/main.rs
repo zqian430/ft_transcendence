@@ -59,6 +59,9 @@ use ui::remaining_time::{
     GameEnd, receive_remaining_time, remaining_time_ui, update_remaining_time,
 };
 use ui::server_errors::{receive_errors, remove_old_errors, server_errors_ui};
+use ui::spectator::{
+    drop_hand_and_selection, is_spectator, show_spectator_notice, spectator_ui,
+};
 
 use selection::Selection;
 use units::deployed::{OtherPlayers, Units, move_units, receive_units};
@@ -242,6 +245,20 @@ fn main() {
             Update,
             (announce_eliminations.after(receive_units), remove_old_announcements).chain(),
         )
+        // an eliminated player only watches the game
+        .add_systems(OnEnter(AppState::InGame), spectator_ui)
+        .add_systems(
+            Update,
+            (
+                drop_hand_and_selection
+                    .after(receive_hand)
+                    .before(draw_hand)
+                    .before(select_unit)
+                    .run_if(is_spectator),
+                show_spectator_notice.run_if(in_state(AppState::InGame)),
+            )
+                .after(receive_elimination),
+        )
         // errors sent by game-server
         .add_systems(Startup, server_errors_ui)
         .add_systems(Update, (receive_errors, remove_old_errors).chain())
@@ -251,8 +268,8 @@ fn main() {
             Update,
             // select_unit is first: the click that plays a card must not select a unit too
             (
-                select_unit,
-                play_card,
+                select_unit.run_if(not(is_spectator)),
+                play_card.run_if(not(is_spectator)),
                 cancel_selection,
                 show_chosen_card,
                 show_selected_units,

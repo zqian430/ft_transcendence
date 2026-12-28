@@ -14,3 +14,4 @@ pub mod players;
 pub mod glucide;
 pub mod remaining_time;
 pub mod server_errors;
+pub mod spectator;

@@ -20,7 +20,7 @@ function App() {
       <Routes>
         <Route path="/stats" element={<Stats />} />
         <Route path="/status" element={<Status />} />
-        <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route path="/verify-email" element={<VerifyEmail session={session} onLoggedIn={refreshSession} />} />
         <Route path="/users/:id" element={<ProfilePage session={session} friends={friends} />} />
         {/* only with npm run dev: these tests create accounts */}
         {import.meta.env.DEV && <Route path="/api-tests" element={<ApiTests />} />}

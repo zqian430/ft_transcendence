@@ -51,6 +51,7 @@ use ui::in_game_screen::in_game_ui;
 use ui::glucide::{Glucide, glucide_ui, receive_glucide, update_glucide};
 use ui::hand::{draw_hand, receive_hand};
 use ui::play_card::{cancel_selection, choose_card, play_card, show_chosen_card};
+use ui::players::{Players, players_ui, receive_players, update_players};
 use ui::leave_button::{
     LeaveStep, leave_button_ui, receive_elimination, surrender_or_leave, update_leave_button,
 };
@@ -107,6 +108,7 @@ fn main() {
         .init_resource::<TargetRingModel>()
         .init_resource::<GameEnd>()
         .init_resource::<Glucide>()
+        .init_resource::<Players>()
 
         .init_resource::<MatchResult>()
         .add_message::<MapClick>()
@@ -209,6 +211,16 @@ fn main() {
             (
                 receive_glucide,
                 update_glucide.run_if(in_state(AppState::InGame)),
+            )
+                .chain(),
+        )
+        // list of the other players
+        .add_systems(OnEnter(AppState::InGame), players_ui)
+        .add_systems(
+            Update,
+            (
+                receive_players,
+                update_players.run_if(in_state(AppState::InGame)),
             )
                 .chain(),
         )

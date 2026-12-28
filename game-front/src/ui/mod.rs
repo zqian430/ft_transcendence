@@ -10,6 +10,7 @@ pub mod element_screen;
 pub mod elimination;
 pub mod hand;
 pub mod play_card;
+pub mod players;
 pub mod glucide;
 pub mod remaining_time;
 pub mod server_errors;

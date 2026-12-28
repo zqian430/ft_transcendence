@@ -17,9 +17,8 @@ use std::{
 };
 use tokio::sync::watch;
 
-use crate::error::ApiError;
 use crate::friends;
-use crate::session;
+use crate::session::{self, CurrentUser};
 
 /// how often we check that the browser is still there
 const PING_EVERY: Duration = Duration::from_secs(30);
@@ -75,11 +74,10 @@ pub async fn connect(
     State(pool): State<PgPool>,
     jar: CookieJar,
     ws: WebSocketUpgrade,
-) -> Result<Response, ApiError> {
-    let me = friends::require_user(&pool, &jar).await?;
-
+    user: CurrentUser,
+) -> Response {
     // the page never sends us anything: refuse big messages
-    Ok(ws.max_message_size(1024).on_upgrade(move |socket| serve(socket, pool, jar, me)))
+    ws.max_message_size(1024).on_upgrade(move |socket| serve(socket, pool, jar, user.id))
 }
 
 /// the life of one connection, from its opening to its end

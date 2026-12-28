@@ -211,7 +211,7 @@ pub async fn me(
     jar: CookieJar,
 ) -> Result<Json<Option<UserResponse>>, ApiError> {
     let user = session::current_user(&pool, &jar).await?;
-    Ok(Json(user.map(|(id, username)| UserResponse { id, username })))
+    Ok(Json(user.map(|user| UserResponse { id: user.id, username: user.username })))
 }
 
 /// POST /api/auth/logout: deletes the session and the cookie

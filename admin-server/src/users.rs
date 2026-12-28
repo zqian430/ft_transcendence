@@ -4,13 +4,12 @@ use axum::{
     extract::{Path, State, rejection::JsonRejection},
     http::StatusCode,
 };
-use axum_extra::extract::cookie::CookieJar;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
 use crate::auth::valid_username;
 use crate::error::{ApiError, error, field_error};
-use crate::session;
+use crate::session::CurrentUser;
 
 /// what every logged-in user can see: never the email
 #[derive(Serialize, sqlx::FromRow)]
@@ -37,12 +36,8 @@ fn valid_bio(bio: &str) -> bool {
 pub async fn read(
     State(pool): State<PgPool>,
     Path(id): Path<i64>,
-    jar: CookieJar,
+    _: CurrentUser,
 ) -> Result<Json<Profile>, ApiError> {
-    if session::current_user(&pool, &jar).await?.is_none() {
-        return Err(error(StatusCode::UNAUTHORIZED, "not logged in"));
-    }
-
     let profile = sqlx::query_as::<_, Profile>(
         "SELECT id, username, bio, to_char(created_at, 'YYYY-MM-DD') AS member_since \
          FROM users WHERE id = $1",
@@ -58,12 +53,9 @@ pub async fn read(
 /// The id comes from the session, never from the request: nobody can edit someone else
 pub async fn update_me(
     State(pool): State<PgPool>,
-    jar: CookieJar,
+    user: CurrentUser,
     body: Result<Json<ProfileRequest>, JsonRejection>,
 ) -> Result<Json<Profile>, ApiError> {
-    let Some((id, _)) = session::current_user(&pool, &jar).await? else {
-        return Err(error(StatusCode::UNAUTHORIZED, "not logged in"));
-    };
     let Json(req) = body?;
     let username = req.username.trim();
     let bio = req.bio.trim();
@@ -85,7 +77,7 @@ pub async fn update_me(
     )
     .bind(username)
     .bind(bio)
-    .bind(id)
+    .bind(user.id)
     .fetch_one(&pool)
     .await;
 

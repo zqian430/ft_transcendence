@@ -8,13 +8,13 @@ use axum::{
     },
     http::StatusCode,
 };
-use axum_extra::extract::cookie::CookieJar;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
 use crate::error::{ApiError, error, field_error};
-use crate::friends::{require_user, ring_both};
+use crate::friends::ring_both;
 use crate::online;
+use crate::session::CurrentUser;
 
 /// in characters (same limit in the database)
 const MAX_LENGTH: usize = 500;
@@ -86,9 +86,8 @@ pub async fn list(
     State(pool): State<PgPool>,
     Path(other): Path<i64>,
     query: Result<Query<PageQuery>, QueryRejection>,
-    jar: CookieJar,
+    CurrentUser { id: me, .. }: CurrentUser,
 ) -> Result<Json<Vec<Message>>, ApiError> {
-    let me = require_user(&pool, &jar).await?;
     let Query(page) = query
         .map_err(|_| error(StatusCode::BAD_REQUEST, "after and before must be message ids"))?;
     let conversation = conversation(&pool, me, other).await?;
@@ -130,10 +129,9 @@ pub async fn list(
 pub async fn create(
     State(pool): State<PgPool>,
     Path(other): Path<i64>,
-    jar: CookieJar,
+    CurrentUser { id: me, .. }: CurrentUser,
     body: Result<Json<MessageRequest>, JsonRejection>,
 ) -> Result<StatusCode, ApiError> {
-    let me = require_user(&pool, &jar).await?;
     let Json(req) = body?;
     let text = req.text.trim();
 
@@ -187,10 +185,9 @@ pub async fn create(
 pub async fn mark_read(
     State(pool): State<PgPool>,
     Path(other): Path<i64>,
-    jar: CookieJar,
+    CurrentUser { id: me, .. }: CurrentUser,
     body: Result<Json<ReadRequest>, JsonRejection>,
 ) -> Result<StatusCode, ApiError> {
-    let me = require_user(&pool, &jar).await?;
     let Json(req) = body?;
     let conversation = conversation(&pool, me, other).await?;
 

@@ -1,14 +1,12 @@
 //! Game tokens: short-lived JWTs that tell game-server who the player is
-use axum::{Json, extract::State, http::StatusCode};
-use axum_extra::extract::cookie::CookieJar;
+use axum::Json;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode, get_current_timestamp};
 use serde::Serialize;
 use serde_json::{Value, json};
-use sqlx::PgPool;
 use std::{env, fs, sync::LazyLock};
 
-use crate::error::{ApiError, error, internal_error};
-use crate::session;
+use crate::error::{ApiError, internal_error};
+use crate::session::CurrentUser;
 
 /// Ed25519 private key that signs game tokens; loaded at startup (see main.rs)
 pub static SIGNING_KEY: LazyLock<EncodingKey> = LazyLock::new(|| {
@@ -30,17 +28,10 @@ struct Claims {
 }
 
 /// GET /api/auth/game-token: a logged-in user gets a token to open the game WebSocket
-pub async fn create(
-    State(pool): State<PgPool>,
-    jar: CookieJar,
-) -> Result<Json<Value>, ApiError> {
-    let Some((id, username)) = session::current_user(&pool, &jar).await? else {
-        return Err(error(StatusCode::UNAUTHORIZED, "not logged in"));
-    };
-
+pub async fn create(user: CurrentUser) -> Result<Json<Value>, ApiError> {
     let claims = Claims {
-        sub: id.to_string(),
-        name: username,
+        sub: user.id.to_string(),
+        name: user.username,
         exp: get_current_timestamp() + LIFETIME_SECS,
     };
     let token = encode(&Header::new(Algorithm::EdDSA), &claims, &SIGNING_KEY)

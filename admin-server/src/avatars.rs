@@ -8,14 +8,13 @@ use axum::{
     },
     response::{IntoResponse, Response},
 };
-use axum_extra::extract::cookie::CookieJar;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, imageops::FilterType};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use std::io::Cursor;
 
 use crate::error::{ApiError, error, internal_error};
-use crate::session;
+use crate::session::CurrentUser;
 
 /// biggest file we accept, 1 MB: same limit as nginx
 const MAX_SIZE: usize = 1024 * 1024;
@@ -69,12 +68,9 @@ fn reencode(file: &[u8]) -> Result<Vec<u8>, &'static str> {
 /// It replaces the old avatar
 pub async fn update_me(
     State(pool): State<PgPool>,
-    jar: CookieJar,
+    user: CurrentUser,
     body: Result<Bytes, BytesRejection>,
 ) -> Result<StatusCode, ApiError> {
-    let Some((user_id, _)) = session::current_user(&pool, &jar).await? else {
-        return Err(error(StatusCode::UNAUTHORIZED, "not logged in"));
-    };
     let too_big = || error(StatusCode::PAYLOAD_TOO_LARGE, "avatar: 1 MB maximum");
 
     // axum stops reading a body at 2 MB, so a huge file never fills the memory
@@ -96,7 +92,7 @@ pub async fn update_me(
         "INSERT INTO avatars (user_id, image) VALUES ($1, $2) \
          ON CONFLICT (user_id) DO UPDATE SET image = EXCLUDED.image",
     )
-    .bind(user_id)
+    .bind(user.id)
     .bind(image)
     .execute(&pool)
     .await?;
@@ -109,13 +105,9 @@ pub async fn update_me(
 pub async fn read(
     State(pool): State<PgPool>,
     Path(id): Path<i64>,
-    jar: CookieJar,
+    _: CurrentUser,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
-    if session::current_user(&pool, &jar).await?.is_none() {
-        return Err(error(StatusCode::UNAUTHORIZED, "not logged in"));
-    }
-
     // LEFT JOIN keeps a user without avatar: no row = unknown user, NULL image = no avatar
     let row = sqlx::query_scalar::<_, Option<Vec<u8>>>(
         "SELECT avatars.image FROM users \

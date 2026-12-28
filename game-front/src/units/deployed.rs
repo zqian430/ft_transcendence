@@ -55,6 +55,10 @@ pub struct OtherPlayers {
 }
 
 impl OtherPlayers {
+    pub fn contains(&self, name: &String) -> bool {
+        self.teammates.contains(name) || self.opponents.contains(name)
+    }
+
     pub fn is_ally(&self, unit: &Deployed) -> bool {
         unit.side == Side::Teammate
             || unit.owner.as_ref().is_some_and(|owner| self.allies.contains(owner))

@@ -1,5 +1,6 @@
 //! results of the finished games, sent by game-server through the internal channel (internal.rs).
 //! Statistics and history are computed from these rows when someone reads them, never stored
+pub mod achievements;
 pub mod history;
 pub mod stats;
 

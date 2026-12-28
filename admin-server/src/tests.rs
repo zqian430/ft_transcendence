@@ -125,6 +125,7 @@ async fn routes_refuse_a_visitor(pool: PgPool) {
             (Method::GET, "/api/users/1/avatar"),
             (Method::GET, "/api/users/1/stats"),
             (Method::GET, "/api/users/1/games"),
+            (Method::GET, "/api/users/1/achievements"),
             (Method::GET, "/api/leaderboard"),
             (Method::GET, "/api/friends"),
             (Method::POST, "/api/friends"),
@@ -630,6 +631,49 @@ async fn history_shows_the_past_games(pool: PgPool) {
     let games = get(&app, &alice, &format!("/api/users/{b}/games")).await.json();
     assert_eq!((games.as_array().unwrap().len(), &games[0]["id"]), (1, &json!(GAME)));
     assert_eq!(get(&app, &alice, "/api/users/999/games").await.json(), json!([]));
+}
+
+/// (name, progress, goal) of every achievement of a player
+async fn achievements(app: &Router, login: &Login, id: i64) -> Value {
+    let answer = get(app, login, &format!("/api/users/{id}/achievements")).await;
+    assert_eq!(answer.status, StatusCode::OK);
+    let list = answer.json();
+    list.as_array().unwrap().iter().map(|a| json!([a["name"], a["progress"], a["goal"]])).collect()
+}
+
+#[sqlx::test]
+#[ignore = "needs PostgreSQL"]
+async fn achievements_follow_the_games(pool: PgPool) {
+    let app = app(pool.clone());
+    let (a, alice) = user(&pool, "alice").await;
+    let b = user(&pool, "bob").await.0;
+    let c = user(&pool, "carol").await.0;
+    let d = user(&pool, "dave").await.0;
+    let expected = |progress: [i64; 6]| {
+        json!([
+            ["First game", progress[0], 1],
+            ["Regular", progress[1], 10],
+            ["Veteran", progress[2], 50],
+            ["First win", progress[3], 1],
+            ["Champion", progress[4], 10],
+            ["Team player", progress[5], 1],
+        ])
+    };
+    assert_eq!(achievements(&app, &alice, a).await, expected([0; 6]));
+
+    // alice wins 11 times alone: the progress stops at the goal, and it is not a team win
+    play(&app, a, b, &[(1, 2); 11]).await;
+    assert_eq!(achievements(&app, &alice, a).await, expected([1, 10, 11, 1, 10, 0]));
+    assert_eq!(achievements(&app, &alice, b).await, expected([1, 10, 11, 0, 0, 0]));
+
+    // a game in teams: only the winners unlock "Team player"
+    let game = json!({ "id": GAME, "duration_seconds": 60, "teams": [
+        { "rank": 1, "players": [a, b] },
+        { "rank": 2, "players": [c, d] },
+    ] });
+    assert_eq!(post(&app, &Login::GameServer, "/internal/games", game).await.status, StatusCode::CREATED);
+    assert_eq!(achievements(&app, &alice, a).await, expected([1, 10, 12, 1, 10, 1]));
+    assert_eq!(achievements(&app, &alice, c).await, expected([1, 1, 1, 0, 0, 0]));
 }
 
 /// the details of a database error are for the logs, never for the visitor

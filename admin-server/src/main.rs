@@ -61,6 +61,7 @@ fn app(pool: PgPool) -> Router {
         .route("/api/users/{id}/avatar", get(users::avatars::read))
         .route("/api/users/{id}/stats", get(games::stats::read))
         .route("/api/users/{id}/games", get(games::history::list))
+        .route("/api/users/{id}/achievements", get(games::achievements::list))
         .route("/api/leaderboard", get(games::stats::leaderboard))
         .route("/api/friends", get(friends::list).post(friends::create))
         .route("/api/friends/{id}", put(friends::accept).delete(friends::remove))

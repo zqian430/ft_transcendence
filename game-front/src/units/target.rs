@@ -6,7 +6,7 @@ use bevy::prelude::*;
 use game_protocol::EntityId;
 
 use crate::selection::Selection;
-use crate::units::deployed::Units;
+use crate::units::deployed::{Deployed, OtherPlayers, Units};
 
 /// the ring sits just above the ground so it does not fight the unit for depth
 const RING_HEIGHT: f32 = 0.1;
@@ -48,7 +48,6 @@ impl FromWorld for TargetRingModel {
     fn from_world(world: &mut World) -> Self {
         let mut meshes = world.resource_mut::<Assets<Mesh>>();
         let mesh = meshes.add(Torus::new(RING_INNER, RING_OUTER));
-        drop(meshes);
 
         let mut materials = world.resource_mut::<Assets<StandardMaterial>>();
         let material = materials.add(StandardMaterial {
@@ -56,7 +55,6 @@ impl FromWorld for TargetRingModel {
             unlit: true,
             ..default()
         });
-        drop(materials);
 
         TargetRingModel {
             mesh,
@@ -65,25 +63,28 @@ impl FromWorld for TargetRingModel {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 /// draws one red ring on each enemy the selected units attack
 pub fn show_targets(
     mut commands: Commands,
     mut targets: ResMut<Targets>,
     selection: Res<Selection>,
     units: Res<Units>,
+    deployed: Query<&Deployed>,
+    players: Res<OtherPlayers>,
     rings: Query<(Entity, &ChildOf), With<TargetRing>>,
     model: Res<TargetRingModel>,
 ) {
-    // forget the units that died (only when something actually changed)
-    let missing = targets
-        .0
-        .keys()
-        .any(|id| !units.entities.contains_key(id));
-    if missing {
-        targets
-            .0
-            .retain(|id, _| units.entities.contains_key(id));
-    }
+    // drop an entry when its unit is gone, its enemy left sight, or the enemy
+    // is now an ally; keeps rings from persisting on stale or friendly targets
+    targets.0.retain(|unit, enemy| {
+        units.entities.contains_key(unit)
+            && units
+                .entities
+                .get(enemy)
+                .and_then(|e| deployed.get(*e).ok())
+                .is_some_and(|d| !players.is_ally(d))
+    });
 
     // the drawn targets of the selected units; nothing wanted otherwise
     let wanted = match &*selection {
@@ -114,4 +115,9 @@ pub fn show_targets(
             ));
         }
     }
+}
+
+/// a new match starts with no target
+pub fn clear_targets(mut targets: ResMut<Targets>) {
+    targets.0.clear();
 }

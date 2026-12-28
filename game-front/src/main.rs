@@ -73,7 +73,7 @@ use units::deployed::{OtherPlayers, Units, move_units, receive_units};
 use units::labels::{spawn_labels, update_labels};
 use units::models::UnitModels;
 use units::select::{SelectionRingModel, select_unit, show_selected_units};
-use units::target::{TargetRingModel, Targets, show_targets};
+use units::target::{TargetRingModel, Targets, clear_targets, show_targets};
 
 use camera::persp_cam::despawn_cam;
 use camera::persp_cam::despawn_cam_background;
@@ -159,7 +159,7 @@ fn main() {
             (despawn_cam_background, despawn_cam, load_test_map, ortho_setup, in_game_ui).chain(),
         )
         // the match is over, or the player left it
-        .add_systems(OnExit(AppState::InGame), (despawn_in_game_ui, clear_match))
+        .add_systems(OnExit(AppState::InGame), (despawn_in_game_ui, clear_match, clear_targets))
         // the page hides the friends panel during a match
         .add_systems(OnEnter(AppState::InGame), page::match_started)
         .add_systems(OnExit(AppState::InGame), page::match_ended)

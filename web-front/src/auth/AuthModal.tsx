@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import ForgotPasswordForm from './ForgotPasswordForm.tsx'
 import GoogleButton from './GoogleButton.tsx'
 import LoginForm from './LoginForm.tsx'
 import Button from '../ui/Button.tsx'
@@ -23,10 +24,10 @@ export type AuthFormProps = {
 }
 
 // the login popup: one window, the login form or the register form inside,
-// or "check your inbox" after a registration.
+// "check your inbox" after a registration, or "forgot password".
 // the pages remove it when it closes, so the password does not stay in the form
 function AuthModal({ onClose, onLoggedIn, googleError }: AuthModalProps) {
-  const [mode, setMode] = useState<'login' | 'register' | 'checkInbox'>('login')
+  const [mode, setMode] = useState<'login' | 'register' | 'checkInbox' | 'forgotPassword'>('login')
   // kept here, so it is not lost when the player goes from one form to the other
   const [email, setEmail] = useState('')
   const login = mode === 'login'
@@ -47,12 +48,25 @@ function AuthModal({ onClose, onLoggedIn, googleError }: AuthModalProps) {
     )
   }
 
+  if (mode === 'forgotPassword') {
+    return (
+      <Modal onClose={onClose} title="Forgot password">
+        <ForgotPasswordForm email={email} onEmailChange={setEmail} />
+        <p className="mt-4 text-center text-sm">
+          <button type="button" onClick={() => setMode('login')} className="font-medium underline">
+            Back to log in
+          </button>
+        </p>
+      </Modal>
+    )
+  }
+
   return (
     <Modal onClose={onClose} title={login ? 'Log in' : 'Create an account'}>
       {/* cannot be closed: says why */}
       {!onClose && <p className="mb-4 text-sm text-slate-500">You need an account to play.</p>}
       {login ? (
-        <LoginForm {...formProps} onLoggedIn={onLoggedIn} />
+        <LoginForm {...formProps} onLoggedIn={onLoggedIn} onForgotPassword={() => setMode('forgotPassword')} />
       ) : (
         <RegisterForm {...formProps} onRegistered={() => setMode('checkInbox')} />
       )}

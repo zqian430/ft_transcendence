@@ -14,17 +14,22 @@ hooks:
 	@chmod +x $(HOOKS)/* 2>/dev/null || true
 
 # Force a rebuild and restart the containers
-build: secrets/google_client_secret.txt secrets/jwt_private.pem secrets/jwt_public.pem secrets/internal_api_secret.txt
+build: secrets/google_client_secret.txt secrets/jwt_private.pem secrets/jwt_public.pem secrets/internal_api_secret.txt secrets/smtp_password.txt
 	@mkdir -p backups
 	$(COMPOSE) up --build -d
 
 # Start the containers in the background (detached)
-up: secrets/google_client_secret.txt secrets/jwt_private.pem secrets/jwt_public.pem secrets/internal_api_secret.txt
+up: secrets/google_client_secret.txt secrets/jwt_private.pem secrets/jwt_public.pem secrets/internal_api_secret.txt secrets/smtp_password.txt
 	@mkdir -p backups
 	$(COMPOSE) up -d
 
 # Optional Google login secret: empty file if missing, so compose can start
 secrets/google_client_secret.txt:
+	@mkdir -p secrets
+	@touch $@
+
+# Optional SMTP password: empty file if missing (emails then go to Mailpit)
+secrets/smtp_password.txt:
 	@mkdir -p secrets
 	@touch $@
 

@@ -4,6 +4,7 @@ mod avatars;
 mod db;
 mod deck_files;
 mod decks;
+mod email;
 mod friends;
 mod game_token;
 mod internal;
@@ -48,6 +49,10 @@ async fn main() {
     // same for the internal secret shared with game-server
     LazyLock::force(&internal::SECRET);
     tracing::info!("internal api secret loaded");
+
+    // same for the email settings; the mail server itself may be down
+    LazyLock::force(&email::MAILER);
+    LazyLock::force(&email::SITE_URL);
 
     // background task: every hour, remove expired sessions and old messages from the database
     let cleanup_pool = pool.clone();

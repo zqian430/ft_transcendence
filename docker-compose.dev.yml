@@ -1,0 +1,21 @@
+# Development mode, added on top of docker-compose.yml by "make dev":
+# admin-server runs from the source files and is rebuilt (debug) each time one is saved.
+# The other services are the same as with "make build"
+services:
+  admin-server:
+    build:
+      target: dev
+    # its own name: "make up" must not start this image in place of the release one
+    image: ft_transcendence-admin-server-dev
+    volumes:
+      - ./admin-server:/usr/src/app:ro
+      # compiled files, kept between two starts
+      - admin_dev_target:/target
+      - admin_dev_registry:/usr/local/cargo/registry
+    healthcheck:
+      # the first start compiles every dependency, it takes minutes
+      start_period: 15m
+
+volumes:
+  admin_dev_target:
+  admin_dev_registry:

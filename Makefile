@@ -2,7 +2,7 @@
 COMPOSE = docker compose
 HOOKS = .githooks
 
-.PHONY: all hooks build up down restart logs clean fclean backup restore
+.PHONY: all hooks build up dev down restart logs clean fclean backup restore
 
 # Default behavior when running just "make"
 all: hooks build
@@ -22,6 +22,12 @@ build: secrets/google_client_secret.txt secrets/jwt_private.pem secrets/jwt_publ
 up: secrets/google_client_secret.txt secrets/jwt_private.pem secrets/jwt_public.pem secrets/internal_api_secret.txt secrets/smtp_password.txt
 	@mkdir -p backups
 	$(COMPOSE) up -d
+
+# Development: admin-server is rebuilt in a few seconds each time one of its files is saved
+# (docker-compose.dev.yml). "make build" goes back to the release version
+dev: secrets/google_client_secret.txt secrets/jwt_private.pem secrets/jwt_public.pem secrets/internal_api_secret.txt secrets/smtp_password.txt
+	@mkdir -p backups
+	$(COMPOSE) -f docker-compose.yml -f docker-compose.dev.yml up --build -d
 
 # Optional Google login secret: empty file if missing, so compose can start
 secrets/google_client_secret.txt:

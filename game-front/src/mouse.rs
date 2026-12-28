@@ -4,6 +4,7 @@ use hexx::{Hex, HexLayout};
 
 use crate::camera::ortho_cam::OrthoCam;
 use crate::parse_map::CurrentMap;
+use crate::ui::chat::ChatPanel;
 use crate::ui::hand::HandCard;
 
 // the map cell under the mouse, None when the mouse is not on the map
@@ -18,14 +19,14 @@ pub fn update_hovered_cell(
     window: Single<&Window>,
     camera: Single<(&Camera, &GlobalTransform), With<OrthoCam>>,
     map: Res<CurrentMap>,
-    cards: Query<&Hovered, With<HandCard>>,
+    in_front: Query<&Hovered, Or<(With<HandCard>, With<ChatPanel>)>>,
     mut hovered: ResMut<HoveredCell>,
 ) {
     let (camera, camera_transform) = *camera;
-    // a card is in front of the map: a click on it is not a click on the cell behind
-    let on_card = cards.iter().any(|card| card.get());
+    // a card or the chat is in front of the map: a click on it is not a click on the cell behind
+    let on_ui = in_front.iter().any(|hovered| hovered.get());
     let cell = cell_under_mouse(&window, camera, camera_transform)
-        .filter(|cell| !on_card && map.cells.contains_key(cell));
+        .filter(|cell| !on_ui && map.cells.contains_key(cell));
 
     // only when it changes, not on every frame
     if cell != hovered.0 {

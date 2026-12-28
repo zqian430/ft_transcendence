@@ -1,5 +1,6 @@
 use bevy::asset::AssetMetaCheck;
 use bevy::prelude::*;
+use bevy::text::EditableTextSystems;
 
 mod camera;
 mod game_state;
@@ -36,6 +37,10 @@ use ui::intro_screen::intro_ui;
 use ui::intro_screen::spawn_rect_transition;
 use ui::intro_screen::tick_rect_transition;
 
+use ui::chat::{
+    Chat, chat_ui, close_chat_field, is_mouse_on_chat, is_typing, receive_chat, update_chat,
+    write_message,
+};
 use ui::lobby_screen::despawn_lobby_ui;
 use ui::lobby_screen::join_queue;
 use ui::lobby_screen::{ChosenFormat, choose_format, show_chosen_format};
@@ -165,8 +170,12 @@ fn main() {
         .add_systems(
             Update,
             (
-                keyboard_input_in_game.run_if(in_state(AppState::InGame)),
-                (update_hovered_cell, mouse_move_input_game, log_map_click)
+                keyboard_input_in_game.run_if(in_state(AppState::InGame).and_then(not(is_typing))),
+                (
+                    update_hovered_cell,
+                    mouse_move_input_game.run_if(not(is_mouse_on_chat)),
+                    log_map_click,
+                )
                     .chain()
                     .run_if(in_state(AppState::InGame)),
                 zoom_scroll.run_if(in_state(AppState::InGame)),
@@ -259,6 +268,25 @@ fn main() {
             )
                 .after(receive_elimination),
         )
+        // chat
+        .init_resource::<Chat>()
+        .add_systems(OnEnter(AppState::InGame), chat_ui)
+        .add_systems(
+            Update,
+            (
+                receive_chat,
+                (close_chat_field.after(receive_elimination), update_chat)
+                    .run_if(in_state(AppState::InGame)),
+            )
+                .chain(),
+        )
+        .add_systems(
+            PostUpdate,
+            // after the last letters are written in the field
+            write_message
+                .after(EditableTextSystems)
+                .run_if(in_state(AppState::InGame).and_then(not(is_spectator))),
+        )
         // errors sent by game-server
         .add_systems(Startup, server_errors_ui)
         .add_systems(Update, (receive_errors, remove_old_errors).chain())
@@ -270,7 +298,7 @@ fn main() {
             (
                 select_unit.run_if(not(is_spectator)),
                 play_card.run_if(not(is_spectator)),
-                cancel_selection,
+                cancel_selection.run_if(not(is_typing)),
                 show_chosen_card,
                 show_selected_units,
                 show_targets,

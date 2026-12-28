@@ -10,6 +10,7 @@ use crate::mouse::HoveredCell;
 use crate::network::FromServer;
 use crate::parse_map::{CurrentHand, CurrentMap};
 use crate::selection::Selection;
+use crate::ui::chat::Chat;
 use crate::units::deployed::{Deployed, OtherPlayers, Units};
 use crate::units::labels::UnitLabel;
 
@@ -69,6 +70,7 @@ pub fn clear_match(
     commands.insert_resource(CurrentHand::default());
     commands.insert_resource(Units::default());
     commands.insert_resource(OtherPlayers::default());
+    commands.insert_resource(Chat::default());
     commands.insert_resource(Selection::default());
     commands.insert_resource(HoveredCell::default());
 }

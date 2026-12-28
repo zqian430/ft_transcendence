@@ -2,6 +2,8 @@ import { useParams } from 'react-router'
 import type { Session } from '../auth/useSession.ts'
 import type { Friend } from '../friends/useFriends.ts'
 import Profile from '../profile/Profile.tsx'
+import Card from '../ui/Card.tsx'
+import PageCover from '../ui/PageCover.tsx'
 
 type ProfilePageProps = {
   session: Session
@@ -13,17 +15,18 @@ function ProfilePage({ session, friends }: ProfilePageProps) {
   const { id = '' } = useParams()
 
   return (
-    <main className="mx-auto max-w-md p-4">
-      {session.status === 'loading' && <p>Loading...</p>}
-      {session.status === 'error' && <p>Server unavailable</p>}
-      {session.status === 'loggedOut' && <p>Log in to see this profile.</p>}
-      {session.status === 'loggedIn' && (
-        // key: another id is another profile, so React starts again from zero
-        <Profile key={id} id={id} own={String(session.user.id) === id} friends={friends} />
-      )}
-      <a href="/" className="mt-6 block text-sm underline">
-        Back to the game
-      </a>
+    <main className="min-h-dvh bg-slate-100">
+      <PageCover />
+      {/* @container: the content adapts to its own width, smaller when the friends panel is open */}
+      <div className="@container relative mx-auto -mt-16 flex max-w-5xl flex-col gap-4 px-4 pb-8">
+        {session.status === 'loading' && <Card>Loading...</Card>}
+        {session.status === 'error' && <Card>Server unavailable</Card>}
+        {session.status === 'loggedOut' && <Card>Log in to see this profile.</Card>}
+        {session.status === 'loggedIn' && (
+          // key: another id is another profile, so React starts again from zero
+          <Profile key={id} id={id} own={String(session.user.id) === id} friends={friends} />
+        )}
+      </div>
     </main>
   )
 }

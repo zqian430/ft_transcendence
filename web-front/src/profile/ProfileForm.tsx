@@ -1,21 +1,25 @@
 import { useId, useState, type FormEvent } from 'react'
-import { putJson, type ApiError } from '../api.ts'
+import { putFile, putJson, type ApiError } from '../api.ts'
 import Button from '../ui/Button.tsx'
 import ErrorText from '../ui/ErrorText.tsx'
 import TextField from '../ui/TextField.tsx'
+import AvatarPicker from './AvatarPicker.tsx'
 import type { User } from './Profile.tsx'
 
 type ProfileFormProps = {
   // the values shown when the form opens
   user: User
+  avatarUrl: string
   // the server has saved the changes
   onSaved: () => void
   onCancel: () => void
 }
 
-function ProfileForm({ user, onSaved, onCancel }: ProfileFormProps) {
+function ProfileForm({ user, avatarUrl, onSaved, onCancel }: ProfileFormProps) {
   const [error, setError] = useState<ApiError | null>(null)
   const [sending, setSending] = useState(false)
+  // the new picture, sent only with Save. null: it does not change
+  const [picture, setPicture] = useState<Blob | null>(null)
   const bioId = useId()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -26,10 +30,12 @@ function ProfileForm({ user, onSaved, onCancel }: ProfileFormProps) {
     // the old error is about the previous try
     setError(null)
     setSending(true)
-    const newError = await putJson('/api/users/me', {
+    let newError = await putJson('/api/users/me', {
       username: form.get('username'),
       bio: form.get('bio'),
     })
+    // after the name, which can be refused (already taken): then the picture is not saved either
+    if (!newError && picture) newError = await putFile('/api/users/me/avatar', picture)
     setSending(false)
 
     if (newError) setError(newError)
@@ -38,6 +44,7 @@ function ProfileForm({ user, onSaved, onCancel }: ProfileFormProps) {
 
   return (
     <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+      <AvatarPicker currentUrl={avatarUrl} onPick={setPicture} />
       {/* same rules as admin-server: the browser checks them before sending */}
       <TextField
         label="Username"

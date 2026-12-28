@@ -27,8 +27,8 @@ pub struct RegisterRequest {
 /// what we send back: never the hash, never the email
 #[derive(Serialize)]
 pub struct UserResponse {
-    id: i64,
-    username: String,
+    pub id: i64,
+    pub username: String,
 }
 
 /// every error is: status code + {"error": "..."}, sometimes with a "field"

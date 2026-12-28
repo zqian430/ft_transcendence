@@ -2,15 +2,17 @@
 use axum::{
     Json,
     extract::{State, rejection::JsonRejection},
-    http::StatusCode,
+    http::{StatusCode, header::SET_COOKIE},
+    response::IntoResponse,
 };
 use serde::Deserialize;
 use sqlx::PgPool;
 
 use crate::{
-    auth::{ApiError, bad_body, code_error, error},
+    auth::{ApiError, UserResponse, bad_body, code_error, error},
     email,
     email_links::{self, Purpose},
+    session,
 };
 
 /// sends the link to its player. The token is after the "#": browsers never send that part
@@ -20,9 +22,9 @@ pub fn send_link(to: String, username: &str, token: &str) {
     let body = format!(
         "Hello,\n\n\
          The account \"{username}\" was created with this email address.\n\
-         To verify it, open this link within 24 hours, then click the button on the page:\n\n\
+         To verify it and log in, open this link within 24 hours:\n\n\
          {}/verify-email#token={token}\n\n\
-         If you did not create this account, ignore this email.\n",
+         If you did not create this account, do not open the link and ignore this email.\n",
         *email::SITE_URL
     );
     email::send(to, "Verify your email", body);
@@ -39,16 +41,18 @@ fn verify_failed(e: sqlx::Error) -> ApiError {
     error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
 }
 
-/// POST /api/auth/verify-email: uses the link. It does not log in
+/// POST /api/auth/verify-email: uses the link and logs in (session cookie), like login.
+/// The page sends it when it opens. A POST: a mail program that only reads the URL of the
+/// link does not use it
 pub async fn verify(
     State(pool): State<PgPool>,
     body: Result<Json<VerifyRequest>, JsonRejection>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<impl IntoResponse, ApiError> {
     let Json(req) = body.map_err(bad_body)?;
 
-    // all or nothing: if the update fails, the link still works
+    // all or nothing: if the update or the session fails, the link still works
     let mut tx = pool.begin().await.map_err(verify_failed)?;
-    let Some(user_id) = email_links::consume(&mut *tx, &req.token, Purpose::VerifyEmail)
+    let Some(id) = email_links::consume(&mut *tx, &req.token, Purpose::VerifyEmail)
         .await
         .map_err(verify_failed)?
     else {
@@ -59,17 +63,19 @@ pub async fn verify(
         ));
     };
     // coalesce: keeps the first date if Google has verified the account in the meantime
-    sqlx::query(
-        "UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1",
+    let username = sqlx::query_scalar::<_, String>(
+        "UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) \
+         WHERE id = $1 RETURNING username",
     )
-    .bind(user_id)
-    .execute(&mut *tx)
+    .bind(id)
+    .fetch_one(&mut *tx)
     .await
     .map_err(verify_failed)?;
+    let cookie = session::create(&mut *tx, id).await.map_err(verify_failed)?;
     tx.commit().await.map_err(verify_failed)?;
 
-    tracing::info!(user_id, "email verified");
-    Ok(StatusCode::NO_CONTENT)
+    tracing::info!(user_id = id, "email verified, logged in");
+    Ok(([(SET_COOKIE, cookie)], Json(UserResponse { id, username })))
 }
 
 /// body of POST /api/auth/resend-verification

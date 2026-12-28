@@ -4,8 +4,9 @@ import Button from '../ui/Button.tsx'
 import ErrorText from '../ui/ErrorText.tsx'
 import TextField from '../ui/TextField.tsx'
 import type { AuthFormProps } from './AuthModal.tsx'
+import ResendVerification from './ResendVerification.tsx'
 
-function LoginForm({ email, onEmailChange, onLoggedIn }: AuthFormProps) {
+function LoginForm({ email, onEmailChange, onLoggedIn }: AuthFormProps & { onLoggedIn: () => void }) {
   const [error, setError] = useState<ApiError | null>(null)
   const [sending, setSending] = useState(false)
 
@@ -50,6 +51,7 @@ function LoginForm({ email, onEmailChange, onLoggedIn }: AuthFormProps) {
       />
       {/* never under a field: the server does not say if the email or the password is wrong */}
       {error && <ErrorText>{error.message}</ErrorText>}
+      {error?.code === 'email_not_verified' && <ResendVerification key={email} email={email} />}
       <Button type="submit" disabled={sending}>
         {sending ? 'Logging in...' : 'Log in'}
       </Button>

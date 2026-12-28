@@ -5,7 +5,7 @@ import ErrorText from '../ui/ErrorText.tsx'
 import TextField from '../ui/TextField.tsx'
 import type { AuthFormProps } from './AuthModal.tsx'
 
-function RegisterForm({ email, onEmailChange, onLoggedIn }: AuthFormProps) {
+function RegisterForm({ email, onEmailChange, onRegistered }: AuthFormProps & { onRegistered: () => void }) {
   const [error, setError] = useState<ApiError | null>(null)
   const [sending, setSending] = useState(false)
 
@@ -19,7 +19,7 @@ function RegisterForm({ email, onEmailChange, onLoggedIn }: AuthFormProps) {
     // the old error is about the previous try
     setError(null)
     setSending(true)
-    // creates the account and logs in
+    // creates the account and sends the verification email: the player is not logged in
     const newError = await postJson('/api/auth/register', {
       username: form.get('username'),
       email,
@@ -27,7 +27,7 @@ function RegisterForm({ email, onEmailChange, onLoggedIn }: AuthFormProps) {
     })
     setSending(false)
 
-    if (!newError) return onLoggedIn()
+    if (!newError) return onRegistered()
     setError(newError)
     // puts the cursor in the field to correct
     if (newError.field) formElement.querySelector<HTMLInputElement>(`[name="${newError.field}"]`)?.focus()

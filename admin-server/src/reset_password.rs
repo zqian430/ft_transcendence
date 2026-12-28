@@ -47,14 +47,24 @@ pub async fn request(
     // Sent to the address of the account, not to the typed one
     if let Some((user_id, address)) = account {
         tokio::spawn(async move {
-            match email_links::create(&pool, user_id, Purpose::ResetPassword).await {
-                Ok(token) => send_link(address, &token),
-                Err(e) => tracing::error!(error = %e, "cannot create the reset link"),
+            if let Err(e) = send_new_link(&pool, user_id, address).await {
+                tracing::error!(error = %e, "cannot create the reset link");
             }
         });
     }
 
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// does nothing if the account received too many emails: the last link sent keeps working
+async fn send_new_link(pool: &PgPool, user_id: i64, address: String) -> Result<(), sqlx::Error> {
+    if !email_links::count_email(pool, user_id, Purpose::ResetPassword).await? {
+        tracing::info!(user_id, "reset email not sent: too many");
+        return Ok(());
+    }
+    let token = email_links::create(pool, user_id, Purpose::ResetPassword).await?;
+    send_link(address, &token);
+    Ok(())
 }
 
 fn send_link(address: String, token: &str) {

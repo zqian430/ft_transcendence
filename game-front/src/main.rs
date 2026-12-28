@@ -47,7 +47,7 @@ use ui::result_screen::{back_to_lobby, despawn_result_ui, result_ui};
 
 use ui::in_game_screen::despawn_in_game_ui;
 use ui::in_game_screen::in_game_ui;
-use ui::glucide::{GlucideProduction, production_ui, receive_production, update_production};
+use ui::glucide::{Glucide, glucide_ui, receive_glucide, update_glucide};
 use ui::hand::{draw_hand, receive_hand};
 use ui::play_card::{cancel_selection, choose_card, play_card, show_chosen_card};
 use ui::leave_button::{
@@ -105,7 +105,7 @@ fn main() {
         .init_resource::<Targets>()
         .init_resource::<TargetRingModel>()
         .init_resource::<GameEnd>()
-        .init_resource::<GlucideProduction>()
+        .init_resource::<Glucide>()
 
         .init_resource::<MatchResult>()
         .add_message::<MapClick>()
@@ -201,13 +201,13 @@ fn main() {
             )
                 .chain(),
         )
-        // glucide production
-        .add_systems(OnEnter(AppState::InGame), production_ui)
+        // glucide stock and production
+        .add_systems(OnEnter(AppState::InGame), glucide_ui)
         .add_systems(
             Update,
             (
-                receive_production,
-                update_production.run_if(in_state(AppState::InGame)),
+                receive_glucide,
+                update_glucide.run_if(in_state(AppState::InGame)),
             )
                 .chain(),
         )

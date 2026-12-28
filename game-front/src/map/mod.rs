@@ -1,4 +1,5 @@
 pub mod buildings;
+pub mod fog;
 pub mod hex;
 pub mod moutain;
 pub mod plain_decoration;

@@ -75,6 +75,7 @@ use units::models::UnitModels;
 use units::select::{SelectionRingModel, select_unit, show_selected_units};
 use units::target::{TargetRingModel, Targets, clear_targets, show_targets};
 use units::hover::HoverPlugin;
+use map::fog::FogPlugin;
 use map::resource_owners::ResourceOwnersPlugin;
 
 use camera::persp_cam::despawn_cam;
@@ -106,7 +107,7 @@ fn main() {
         .init_state::<AppState>()
         .add_plugins(LoadingScreenPlugin)
         .add_plugins(NetworkPlugin)
-        .add_plugins((HoverPlugin, ResourceOwnersPlugin))
+        .add_plugins((HoverPlugin, ResourceOwnersPlugin, FogPlugin))
         .init_resource::<HoveredCell>()
         .init_resource::<CurrentMap>()
         .init_resource::<CurrentHand>()

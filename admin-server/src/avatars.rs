@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use std::io::Cursor;
 
-use crate::auth::{ApiError, error};
+use crate::error::{ApiError, error, internal_error};
 use crate::session;
 
 /// biggest file we accept, 1 MB: same limit as nginx
@@ -29,12 +29,6 @@ const SIDE: u32 = 256;
 
 /// shown for a user who has no avatar; the file is copied into the program at compile time
 const DEFAULT_AVATAR: &[u8] = include_bytes!("default_avatar.png");
-
-/// the details are for the logs only
-fn internal_error(e: sqlx::Error) -> ApiError {
-    tracing::error!(error = %e, "avatar query failed");
-    error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
-}
 
 /// reads the pixels of the picture and writes them into a new 256x256 PNG.
 /// Nothing else of the received file is kept: no hidden code, no GPS position.
@@ -78,7 +72,7 @@ pub async fn update_me(
     jar: CookieJar,
     body: Result<Bytes, BytesRejection>,
 ) -> Result<StatusCode, ApiError> {
-    let Some((user_id, _)) = session::current_user(&pool, &jar).await.map_err(internal_error)? else {
+    let Some((user_id, _)) = session::current_user(&pool, &jar).await? else {
         return Err(error(StatusCode::UNAUTHORIZED, "not logged in"));
     };
     let too_big = || error(StatusCode::PAYLOAD_TOO_LARGE, "avatar: 1 MB maximum");
@@ -95,7 +89,7 @@ pub async fn update_me(
     // pure calculation, a few milliseconds: run it outside the async threads
     let image = tokio::task::spawn_blocking(move || reencode(&file))
         .await
-        .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))?
+        .map_err(|e| internal_error("avatar conversion", e))?
         .map_err(|message| error(StatusCode::BAD_REQUEST, message))?;
 
     sqlx::query(
@@ -105,8 +99,7 @@ pub async fn update_me(
     .bind(user_id)
     .bind(image)
     .execute(&pool)
-    .await
-    .map_err(internal_error)?;
+    .await?;
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -119,7 +112,7 @@ pub async fn read(
     jar: CookieJar,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
-    if session::current_user(&pool, &jar).await.map_err(internal_error)?.is_none() {
+    if session::current_user(&pool, &jar).await?.is_none() {
         return Err(error(StatusCode::UNAUTHORIZED, "not logged in"));
     }
 
@@ -130,8 +123,7 @@ pub async fn read(
     )
     .bind(id)
     .fetch_optional(&pool)
-    .await
-    .map_err(internal_error)?;
+    .await?;
 
     let Some(image) = row else {
         return Err(error(StatusCode::NOT_FOUND, "user not found"));

@@ -9,9 +9,10 @@ use serde::Deserialize;
 use sqlx::PgPool;
 
 use crate::{
-    auth::{ApiError, UserResponse, bad_body, code_error, error},
+    auth::UserResponse,
     email,
     email_links::{self, Purpose},
+    error::{ApiError, code_error},
     session,
 };
 
@@ -36,11 +37,6 @@ pub struct VerifyRequest {
     token: String,
 }
 
-fn verify_failed(e: sqlx::Error) -> ApiError {
-    tracing::error!(error = %e, "email verification failed");
-    error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
-}
-
 /// POST /api/auth/verify-email: uses the link and logs in (session cookie), like login.
 /// The page sends it when it opens. A POST: a mail program that only reads the URL of the
 /// link does not use it
@@ -48,13 +44,12 @@ pub async fn verify(
     State(pool): State<PgPool>,
     body: Result<Json<VerifyRequest>, JsonRejection>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let Json(req) = body.map_err(bad_body)?;
+    let Json(req) = body?;
 
     // all or nothing: if the update or the session fails, the link still works
-    let mut tx = pool.begin().await.map_err(verify_failed)?;
+    let mut tx = pool.begin().await?;
     let Some(id) = email_links::consume(&mut *tx, &req.token, Purpose::VerifyEmail)
-        .await
-        .map_err(verify_failed)?
+        .await?
     else {
         return Err(code_error(
             StatusCode::BAD_REQUEST,
@@ -69,10 +64,9 @@ pub async fn verify(
     )
     .bind(id)
     .fetch_one(&mut *tx)
-    .await
-    .map_err(verify_failed)?;
-    let cookie = session::create(&mut *tx, id).await.map_err(verify_failed)?;
-    tx.commit().await.map_err(verify_failed)?;
+    .await?;
+    let cookie = session::create(&mut *tx, id).await?;
+    tx.commit().await?;
 
     tracing::info!(user_id = id, "email verified, logged in");
     Ok(([(SET_COOKIE, cookie)], Json(UserResponse { id, username })))
@@ -91,7 +85,7 @@ pub async fn resend(
     State(pool): State<PgPool>,
     body: Result<Json<ResendRequest>, JsonRejection>,
 ) -> Result<StatusCode, ApiError> {
-    let Json(req) = body.map_err(bad_body)?;
+    let Json(req) = body?;
     tokio::spawn(async move {
         if let Err(e) = send_new_link(&pool, req.email.trim()).await {
             tracing::error!(error = %e, "cannot create a new verification link");

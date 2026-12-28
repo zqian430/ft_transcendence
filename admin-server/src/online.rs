@@ -17,7 +17,7 @@ use std::{
 };
 use tokio::sync::watch;
 
-use crate::auth::ApiError;
+use crate::error::ApiError;
 use crate::friends;
 use crate::session;
 

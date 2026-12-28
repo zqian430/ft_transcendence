@@ -6,6 +6,7 @@ mod deck_files;
 mod decks;
 mod email;
 mod email_links;
+mod error;
 mod friends;
 mod game_token;
 mod internal;

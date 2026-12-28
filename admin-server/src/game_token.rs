@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use std::{env, fs, sync::LazyLock};
 
-use crate::auth::{ApiError, error};
+use crate::error::{ApiError, error, internal_error};
 use crate::session;
 
 /// Ed25519 private key that signs game tokens; loaded at startup (see main.rs)
@@ -34,13 +34,8 @@ pub async fn create(
     State(pool): State<PgPool>,
     jar: CookieJar,
 ) -> Result<Json<Value>, ApiError> {
-    let (id, username) = match session::current_user(&pool, &jar).await {
-        Ok(Some(user)) => user,
-        Ok(None) => return Err(error(StatusCode::UNAUTHORIZED, "not logged in")),
-        Err(e) => {
-            tracing::error!(error = %e, "session lookup failed");
-            return Err(error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"));
-        }
+    let Some((id, username)) = session::current_user(&pool, &jar).await? else {
+        return Err(error(StatusCode::UNAUTHORIZED, "not logged in"));
     };
 
     let claims = Claims {
@@ -48,10 +43,8 @@ pub async fn create(
         name: username,
         exp: get_current_timestamp() + LIFETIME_SECS,
     };
-    let token = encode(&Header::new(Algorithm::EdDSA), &claims, &SIGNING_KEY).map_err(|e| {
-        tracing::error!(error = %e, "game token signing failed");
-        error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
-    })?;
+    let token = encode(&Header::new(Algorithm::EdDSA), &claims, &SIGNING_KEY)
+        .map_err(|e| internal_error("game token signing", e))?;
 
     Ok(Json(json!({ "token": token })))
 }

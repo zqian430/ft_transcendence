@@ -11,7 +11,7 @@ use sqlx::PgPool;
 use std::{env, fs, sync::LazyLock};
 use subtle::ConstantTimeEq;
 
-use crate::auth::error;
+use crate::error::error;
 
 /// secret shared with game-server; loaded at startup (see main.rs)
 pub static SECRET: LazyLock<String> = LazyLock::new(|| {

@@ -7,11 +7,11 @@ use axum::{
 };
 use axum_extra::extract::cookie::CookieJar;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::{
     email_links::{self, Purpose},
+    error::{ApiError, code_error, error, field_error, internal_error},
     password, session, verify_email,
 };
 use std::sync::LazyLock;
@@ -29,35 +29,6 @@ pub struct RegisterRequest {
 pub struct UserResponse {
     pub id: i64,
     pub username: String,
-}
-
-/// every error is: status code + {"error": "..."}, sometimes with a "field"
-pub type ApiError = (StatusCode, Json<Value>);
-
-pub fn error(status: StatusCode, message: &str) -> ApiError {
-    (status, Json(json!({ "error": message })))
-}
-
-/// error caused by one field of a form: the page shows it under this field
-pub fn field_error(status: StatusCode, field: &str, message: &str) -> ApiError {
-    (status, Json(json!({ "error": message, "field": field })))
-}
-
-/// error that the page must recognise: it checks the code, the message is for the player
-pub fn code_error(status: StatusCode, code: &str, message: &str) -> ApiError {
-    (status, Json(json!({ "error": message, "code": code })))
-}
-
-/// axum could not read the JSON body: answer in our {"error": ...} format
-pub fn bad_body(rejection: JsonRejection) -> ApiError {
-    tracing::info!(error = %rejection, "bad request body");
-    let message = match &rejection {
-        JsonRejection::MissingJsonContentType(_) => "Content-Type must be application/json",
-        JsonRejection::JsonSyntaxError(_) => "malformed JSON",
-        JsonRejection::JsonDataError(_) => "missing or invalid field",
-        _ => "invalid request body",
-    };
-    error(rejection.status(), message)
 }
 
 /// 3-20 characters: letters, digits, _ or -
@@ -84,19 +55,13 @@ pub fn check_password(password: &str) -> Result<(), ApiError> {
     Err(field_error(StatusCode::BAD_REQUEST, "password", "password: 8-128 characters"))
 }
 
-/// register could not write to the database: the details are for the logs only
-fn register_failed(e: sqlx::Error) -> ApiError {
-    tracing::error!(error = %e, "register failed");
-    error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
-}
-
 /// POST /api/auth/register: creates the account and sends the link that verifies its
 /// email. No session: the player logs in once the email is verified
 pub async fn register(
     State(pool): State<PgPool>,
     body: Result<Json<RegisterRequest>, JsonRejection>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let Json(req) = body.map_err(bad_body)?;
+    let Json(req) = body?;
     let username = req.username.trim();
     let email = req.email.trim();
 
@@ -116,11 +81,11 @@ pub async fn register(
     let password = req.password.clone();
     let hash = tokio::task::spawn_blocking(move || password::hash_password(&password))
         .await
-        .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))?
-        .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))?;
+        .map_err(|e| internal_error("password hashing", e))?
+        .map_err(|e| internal_error("password hashing", e))?;
 
     // all or nothing: without commit(), the database forgets the account and its link
-    let mut tx = pool.begin().await.map_err(register_failed)?;
+    let mut tx = pool.begin().await?;
 
     let result = sqlx::query_as::<_, (i64, String)>(
         "INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3) RETURNING id, username",
@@ -141,14 +106,14 @@ pub async fn register(
             };
             return Err(field_error(StatusCode::CONFLICT, field, message));
         }
-        Err(e) => return Err(register_failed(e)),
+        Err(e) => return Err(e.into()),
     };
 
     // always allowed for a new account, but it counts for the next ones
-    email_links::count_email(&mut *tx, id, Purpose::VerifyEmail).await.map_err(register_failed)?;
+    email_links::count_email(&mut *tx, id, Purpose::VerifyEmail).await?;
     let token =
-        email_links::create(&mut *tx, id, Purpose::VerifyEmail).await.map_err(register_failed)?;
-    tx.commit().await.map_err(register_failed)?;
+        email_links::create(&mut *tx, id, Purpose::VerifyEmail).await?;
+    tx.commit().await?;
     // after the commit: never a link to an account that does not exist
     verify_email::send_link(email.to_string(), &username, &token);
     tracing::info!(user_id = id, "register success");
@@ -168,19 +133,13 @@ pub struct LoginRequest {
 static DUMMY_HASH: LazyLock<String> =
     LazyLock::new(|| password::hash_password("dummy-password").expect("cannot build dummy hash"));
 
-/// login could not use the database: the details are for the logs only
-fn login_failed(e: sqlx::Error) -> ApiError {
-    tracing::error!(error = %e, "login failed");
-    error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
-}
-
 /// POST /api/auth/login: refused until the email is verified, except for the accounts
 /// created before this rule
 pub async fn login(
     State(pool): State<PgPool>,
     body: Result<Json<LoginRequest>, JsonRejection>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let Json(req) = body.map_err(bad_body)?;
+    let Json(req) = body?;
     let unauthorized = || error(StatusCode::UNAUTHORIZED, "invalid email or password");
 
     // same limit as register: a huge password would make argon2 very slow
@@ -193,8 +152,7 @@ pub async fn login(
     )
     .bind(req.email.trim())
     .fetch_optional(&pool)
-    .await
-    .map_err(login_failed)?;
+    .await?;
 
     // unknown email, or Google-only account (no password): check the dummy hash anyway
     let (user, stored_hash) = match row {
@@ -206,7 +164,7 @@ pub async fn login(
     let hash = stored_hash.clone();
     let ok = tokio::task::spawn_blocking(move || password::verify_password(&password, &hash))
         .await
-        .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))?;
+        .map_err(|e| internal_error("password check", e))?;
 
     let Some((id, username)) = user.filter(|_| ok) else {
         tracing::info!("login failed");
@@ -216,7 +174,7 @@ pub async fn login(
     // argon2 took a while: the password may have been removed or changed since (Google login or
     // password reset, which also delete the sessions). FOR SHARE makes such a change wait
     // until our session exists, so it deletes this session too
-    let mut tx = pool.begin().await.map_err(login_failed)?;
+    let mut tx = pool.begin().await?;
     let allowed = sqlx::query_scalar::<_, bool>(
         "SELECT email_verified_at IS NOT NULL OR NOT must_verify_email FROM users \
          WHERE id = $1 AND password_hash = $2 FOR SHARE",
@@ -224,8 +182,7 @@ pub async fn login(
     .bind(id)
     .bind(&stored_hash)
     .fetch_optional(&mut *tx)
-    .await
-    .map_err(login_failed)?;
+    .await?;
 
     match allowed {
         Some(true) => {}
@@ -241,8 +198,8 @@ pub async fn login(
         None => return Err(unauthorized()),
     }
 
-    let cookie = session::create(&mut *tx, id).await.map_err(login_failed)?;
-    tx.commit().await.map_err(login_failed)?;
+    let cookie = session::create(&mut *tx, id).await?;
+    tx.commit().await?;
     tracing::info!(user_id = id, "login success");
     Ok(([(SET_COOKIE, cookie)], Json(UserResponse { id, username })))
 }
@@ -253,14 +210,8 @@ pub async fn me(
     State(pool): State<PgPool>,
     jar: CookieJar,
 ) -> Result<Json<Option<UserResponse>>, ApiError> {
-    match session::current_user(&pool, &jar).await {
-        Ok(Some((id, username))) => Ok(Json(Some(UserResponse { id, username }))),
-        Ok(None) => Ok(Json(None)),
-        Err(e) => {
-            tracing::error!(error = %e, "session lookup failed");
-            Err(error(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))
-        }
-    }
+    let user = session::current_user(&pool, &jar).await?;
+    Ok(Json(user.map(|(id, username)| UserResponse { id, username })))
 }
 
 /// POST /api/auth/logout: deletes the session and the cookie
@@ -268,9 +219,6 @@ pub async fn logout(
     State(pool): State<PgPool>,
     jar: CookieJar,
 ) -> Result<impl IntoResponse, ApiError> {
-    session::delete(&pool, &jar).await.map_err(|e| {
-        tracing::error!(error = %e, "logout failed");
-        error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
-    })?;
+    session::delete(&pool, &jar).await?;
     Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, session::clear_cookie())]))
 }

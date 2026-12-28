@@ -8,7 +8,7 @@ use axum_extra::extract::cookie::CookieJar;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
-use crate::auth::{ApiError, bad_body, error, field_error};
+use crate::error::{ApiError, error, field_error};
 use crate::online;
 use crate::session;
 
@@ -29,15 +29,9 @@ pub struct Friend {
     unread: i64, // messages from this friend that we have not read
 }
 
-/// the details are for the logs only
-fn internal_error(e: sqlx::Error) -> ApiError {
-    tracing::error!(error = %e, "friends query failed");
-    error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
-}
-
 /// id of the logged-in user, or a 401 error
 pub async fn require_user(pool: &PgPool, jar: &CookieJar) -> Result<i64, ApiError> {
-    match session::current_user(pool, jar).await.map_err(internal_error)? {
+    match session::current_user(pool, jar).await? {
         Some((id, _)) => Ok(id),
         None => Err(error(StatusCode::UNAUTHORIZED, "not logged in")),
     }
@@ -70,8 +64,7 @@ async fn accept_request(pool: &PgPool, me: i64, other: i64) -> Result<bool, ApiE
     .bind(other)
     .bind(me)
     .execute(pool)
-    .await
-    .map_err(internal_error)?;
+    .await?;
 
     Ok(result.rows_affected() == 1)
 }
@@ -98,8 +91,7 @@ pub async fn list(
     )
     .bind(me)
     .fetch_all(&pool)
-    .await
-    .map_err(internal_error)?;
+    .await?;
 
     // only friends can know who is online, not someone with a request waiting
     for friend in &mut friends {
@@ -117,13 +109,12 @@ pub async fn create(
     body: Result<Json<FriendRequest>, JsonRejection>,
 ) -> Result<StatusCode, ApiError> {
     let me = require_user(&pool, &jar).await?;
-    let Json(req) = body.map_err(bad_body)?;
+    let Json(req) = body?;
 
     let other = sqlx::query_scalar::<_, i64>("SELECT id FROM users WHERE lower(username) = lower($1)")
         .bind(req.username.trim())
         .fetch_optional(&pool)
-        .await
-        .map_err(internal_error)?;
+        .await?;
 
     let Some(other) = other else {
         return Err(field_error(StatusCode::NOT_FOUND, "username", "user not found"));
@@ -155,7 +146,7 @@ pub async fn create(
             "username",
             "already your friend, or request already sent",
         )),
-        Err(e) => Err(internal_error(e)),
+        Err(e) => Err(e.into()),
     }
 }
 
@@ -192,8 +183,7 @@ pub async fn remove(
     .bind(me)
     .bind(other)
     .execute(&pool)
-    .await
-    .map_err(internal_error)?;
+    .await?;
 
     if result.rows_affected() == 1 {
         ring_both(me, other);

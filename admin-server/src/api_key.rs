@@ -8,21 +8,15 @@ use axum_extra::extract::cookie::CookieJar;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::auth::{ApiError, error};
+use crate::error::{ApiError, error};
 use crate::session;
-
-/// the details are for the logs only
-fn internal_error(e: sqlx::Error) -> ApiError {
-    tracing::error!(error = %e, "api key query failed");
-    error(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
-}
 
 /// POST /api/auth/api-key: gives a new key to the logged-in user, the old one stops working
 pub async fn create(State(pool): State<PgPool>, jar: CookieJar) -> Result<Json<Value>, ApiError> {
     // whoever removes the logins of an account waits for our commit to delete this session,
     // then deletes the key too
-    let mut tx = pool.begin().await.map_err(internal_error)?;
-    let Some(user_id) = session::lock_current(&mut *tx, &jar).await.map_err(internal_error)? else {
+    let mut tx = pool.begin().await?;
+    let Some(user_id) = session::lock_current(&mut *tx, &jar).await? else {
         return Err(error(StatusCode::UNAUTHORIZED, "not logged in"));
     };
 
@@ -36,9 +30,8 @@ pub async fn create(State(pool): State<PgPool>, jar: CookieJar) -> Result<Json<V
     .bind(user_id)
     .bind(session::hash(&key))
     .execute(&mut *tx)
-    .await
-    .map_err(internal_error)?;
-    tx.commit().await.map_err(internal_error)?;
+    .await?;
+    tx.commit().await?;
 
     // the only time the key is shown: the database keeps only its hash
     Ok(Json(json!({ "api_key": key })))
@@ -54,8 +47,7 @@ pub async fn require_user(pool: &PgPool, headers: &HeaderMap) -> Result<i64, Api
     let user_id = sqlx::query_scalar::<_, i64>("SELECT user_id FROM api_keys WHERE key_hash = $1")
         .bind(session::hash(key))
         .fetch_optional(pool)
-        .await
-        .map_err(internal_error)?;
+        .await?;
 
     user_id.ok_or_else(|| error(StatusCode::UNAUTHORIZED, "missing or invalid API key"))
 }

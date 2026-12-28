@@ -19,7 +19,10 @@ fn internal_error(e: sqlx::Error) -> ApiError {
 
 /// POST /api/auth/api-key: gives a new key to the logged-in user, the old one stops working
 pub async fn create(State(pool): State<PgPool>, jar: CookieJar) -> Result<Json<Value>, ApiError> {
-    let Some((user_id, _)) = session::current_user(&pool, &jar).await.map_err(internal_error)? else {
+    // whoever removes the logins of an account waits for our commit to delete this session,
+    // then deletes the key too
+    let mut tx = pool.begin().await.map_err(internal_error)?;
+    let Some(user_id) = session::lock_current(&mut *tx, &jar).await.map_err(internal_error)? else {
         return Err(error(StatusCode::UNAUTHORIZED, "not logged in"));
     };
 
@@ -32,9 +35,10 @@ pub async fn create(State(pool): State<PgPool>, jar: CookieJar) -> Result<Json<V
     )
     .bind(user_id)
     .bind(session::hash(&key))
-    .execute(&pool)
+    .execute(&mut *tx)
     .await
     .map_err(internal_error)?;
+    tx.commit().await.map_err(internal_error)?;
 
     // the only time the key is shown: the database keeps only its hash
     Ok(Json(json!({ "api_key": key })))

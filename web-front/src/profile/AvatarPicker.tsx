@@ -1,18 +1,20 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { putFile } from '../api.ts'
 import ErrorText from '../ui/ErrorText.tsx'
 import { shrinkImage } from './shrinkImage.ts'
 
 type AvatarPickerProps = {
-  // the server has saved the new picture
-  onSaved: () => void
+  // the picture the player has now
+  currentUrl: string
+  // a new picture is chosen, ready to be sent: nothing is saved here
+  onPick: (picture: Blob) => void
 }
 
-// a button that opens the file window of the browser, then sends the chosen picture
-function AvatarPicker({ onSaved }: AvatarPickerProps) {
+// shows the picture, and a button that opens the file window of the browser to choose another one
+function AvatarPicker({ currentUrl, onPick }: AvatarPickerProps) {
   const input = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
-  const [sending, setSending] = useState(false)
+  // address of the chosen picture, which is only in the memory of the browser. '': nothing chosen
+  const [preview, setPreview] = useState('')
 
   async function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -21,31 +23,32 @@ function AvatarPicker({ onSaved }: AvatarPickerProps) {
     if (!file) return
 
     setError('')
-    setSending(true)
     try {
-      const newError = await putFile('/api/users/me/avatar', await shrinkImage(file))
-      if (newError) setError(newError.message)
-      else onSaved()
+      const picture = await shrinkImage(file)
+      setPreview(URL.createObjectURL(picture))
+      onPick(picture)
     } catch {
-      // from shrinkImage: putFile never throws
       setError('This file is not a picture.')
     }
-    setSending(false)
   }
 
   return (
-    <div>
-      {/* the browser's own file field cannot be styled: hidden, our button clicks on it */}
-      <input ref={input} type="file" accept="image/png,image/jpeg" hidden onChange={handleChange} />
-      <button
-        type="button"
-        disabled={sending}
-        onClick={() => input.current?.click()}
-        className="text-sm underline disabled:opacity-50"
-      >
-        {sending ? 'Sending...' : 'Change my picture'}
-      </button>
-      {error && <ErrorText>{error}</ErrorText>}
+    <div className="flex items-center gap-4">
+      <img
+        src={preview || currentUrl}
+        alt=""
+        // once the picture is on the screen, its address is useless: this frees the memory
+        onLoad={() => URL.revokeObjectURL(preview)}
+        className="size-16 shrink-0 rounded-full"
+      />
+      <div>
+        {/* the browser's own file field cannot be styled: hidden, our button clicks on it */}
+        <input ref={input} type="file" accept="image/png,image/jpeg" hidden onChange={handleChange} />
+        <button type="button" onClick={() => input.current?.click()} className="text-sm underline">
+          Change my picture
+        </button>
+        {error && <ErrorText>{error}</ErrorText>}
+      </div>
     </div>
   )
 }

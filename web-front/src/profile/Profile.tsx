@@ -8,7 +8,6 @@ import { usePlayerGames } from '../games/usePlayerGames.ts'
 import Button from '../ui/Button.tsx'
 import Card from '../ui/Card.tsx'
 import Modal from '../ui/Modal.tsx'
-import AvatarPicker from './AvatarPicker.tsx'
 import LevelAvatar, { XP_PER_LEVEL } from './LevelAvatar.tsx'
 import { tellProfileChanged } from './profileChanged.ts'
 import ProfileForm from './ProfileForm.tsx'
@@ -30,7 +29,7 @@ function Profile({ id, own, friends }: ProfileProps) {
   const playerGames = usePlayerGames(id)
   const [message, setMessage] = useState('Loading...')
   const [editing, setEditing] = useState(false)
-  // changes after each new picture: another URL, so the browser loads the image again
+  // changes after each save: another URL, so the browser loads the image again
   const [avatarVersion, setAvatarVersion] = useState(0)
 
   async function load() {
@@ -97,21 +96,14 @@ function Profile({ id, own, friends }: ProfileProps) {
 
       {editing && (
         <Modal title="Edit my profile" onClose={() => setEditing(false)}>
-          <div className="mb-4 flex items-center gap-4">
-            <img src={avatarUrl} alt="" className="size-16 shrink-0 rounded-full" />
-            <AvatarPicker
-              onSaved={() => {
-                setAvatarVersion(avatarVersion + 1)
-                tellProfileChanged()
-              }}
-            />
-          </div>
           <ProfileForm
             user={user}
+            avatarUrl={avatarUrl}
             onCancel={() => setEditing(false)}
             onSaved={async () => {
               // shows what the server has saved, not what was typed
               await load()
+              setAvatarVersion(avatarVersion + 1)
               setEditing(false)
               tellProfileChanged()
             }}

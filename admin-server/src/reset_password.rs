@@ -104,7 +104,15 @@ pub async fn reset(
         .map_err(internal_error)?
         .map_err(internal_error)?;
 
-    // before the DELETEs: this locks the account, so a login with the old password either
+    // a verification link still waiting in an old email would log in: cancel it too.
+    // Before the UPDATE: verify_email::verify also takes the link first, then the account
+    sqlx::query("DELETE FROM email_links WHERE user_id = $1")
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(internal_error)?;
+
+    // before the DELETEs below: this locks the account, so a login with the old password either
     // ends before them, or is refused (see the FOR SHARE in auth::login)
     sqlx::query(
         "UPDATE users SET password_hash = $1, \

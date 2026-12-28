@@ -19,7 +19,7 @@ impl Purpose {
         }
     }
 
-    /// a password link gives access to the account: it expires quickly
+    /// a password link can take over any account: it expires quickly
     fn minutes(self) -> i32 {
         match self {
             Purpose::VerifyEmail => 24 * 60,

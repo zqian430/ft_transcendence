@@ -98,6 +98,7 @@ impl Player {
     pub fn carbs_changed_event(&self) -> GameEvent {
         GameEvent::CarbsChanged {
             carbs: self.convert_carbs_for_client(),
+            max_carbs: self.max_carbs(),
         }
     }
 }

@@ -1,6 +1,7 @@
 //! the connection to game-server: one WebSocket, JSON messages (game-server/protocol)
 
 mod login;
+mod reconnection;
 mod socket;
 
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -10,11 +11,15 @@ use game_protocol::{ClientMsg, ServerMsg};
 use web_sys::WebSocket;
 
 use crate::game_state::AppState;
+use reconnection::{Next, Reconnection};
 
 /// game-server closes with this code when the account is already connected
 const ALREADY_CONNECTED: u16 = 4001;
 
 const CANNOT_REACH: &str = "Cannot reach the game server. Press a key to try again.";
+const RECONNECTING: &str = "Connection lost. Reconnecting...";
+const OTHER_TAB: &str =
+    "This account is already playing in another tab. Close it, then reload this page.";
 
 /// a message from game-server
 #[derive(Message)]
@@ -45,6 +50,7 @@ pub struct Network {
     receiver: Receiver<NetEvent>,
     socket: Option<WebSocket>,
     connecting: bool,
+    reconnection: Reconnection,
     // the player has just logged in: the game does not have the keyboard back yet
     needs_focus: bool,
 }
@@ -57,6 +63,7 @@ impl Default for Network {
             receiver,
             socket: None,
             connecting: false,
+            reconnection: Reconnection::default(),
             needs_focus: false,
         }
     }
@@ -75,6 +82,20 @@ impl Network {
     pub fn is_connected(&self) -> bool {
         self.socket.is_some()
     }
+
+    /// the connection closed or could not open: returns what the player reads.
+    /// `first`: the game was not connected before, the player tries again with a key
+    fn connection_failed(&mut self, close_code: Option<u16>, first: bool) -> &'static str {
+        self.socket = None;
+        self.connecting = false;
+        if first && close_code != Some(ALREADY_CONNECTED) {
+            CANNOT_REACH
+        } else if self.reconnection.retry(close_code) {
+            RECONNECTING
+        } else {
+            OTHER_TAB
+        }
+    }
 }
 
 fn start_connection(mut network: NonSendMut<Network>, mut status: ResMut<ConnectionStatus>) {
@@ -92,7 +113,7 @@ impl Plugin for NetworkPlugin {
             .add_message::<ToServer>()
             .add_systems(Startup, wait_for_login)
             .add_systems(OnEnter(AppState::Connection), start_connection)
-            .add_systems(PreUpdate, (read_network, log_messages).chain())
+            .add_systems(PreUpdate, (read_network, reconnect, log_messages).chain())
             .add_systems(PostUpdate, send_messages);
     }
 }
@@ -116,13 +137,16 @@ fn read_network(
         match event {
             NetEvent::LoggedIn => {
                 network.needs_focus = true;
-                if in_connection && !network.connecting {
+                // in the intro, the next screen connects
+                let started = *state.get() != AppState::Intro;
+                if started && !network.connecting && !network.is_connected() {
                     status.0 = "Connecting...";
                     network.connect();
                 }
             }
             NetEvent::LoggedOut => {
                 network.connecting = false;
+                network.reconnection.stop();
                 status.0 = "Log in to play";
                 login::open_login();
             }
@@ -130,39 +154,57 @@ fn read_network(
                 Ok(socket) => network.socket = Some(socket),
                 Err(e) => {
                     warn!("cannot open the WebSocket: {e:?}");
-                    network.connecting = false;
-                    status.0 = CANNOT_REACH;
+                    status.0 = network.connection_failed(None, in_connection);
                 }
             },
             NetEvent::Opened => {
                 network.connecting = false;
-                status.0 = "";
                 if in_connection {
+                    status.0 = "";
                     next.set(AppState::Lobby);
+                } else {
+                    // the match stays on the screen: game-server sends it again, or refuses the player
+                    network.reconnection.opened();
                 }
             }
             NetEvent::Text(text) => match serde_json::from_str::<ServerMsg>(&text) {
                 Ok(msg) => {
+                    if network.reconnection.is_active() && matches!(msg, ServerMsg::Game(_)) {
+                        network.reconnection.stop();
+                        status.0 = "";
+                    }
                     from_server.write(FromServer(msg));
                 }
                 Err(e) => warn!("unknown message from game-server: {e}"),
             },
             NetEvent::Closed(code) => {
-                network.socket = None;
-                network.connecting = false;
-                status.0 = if code == ALREADY_CONNECTED {
-                    "This account is already playing in another tab. Close it, then reload this page."
-                } else if in_connection {
-                    CANNOT_REACH
-                } else {
-                    "Connection lost. Reload the page to come back."
-                };
+                status.0 = network.connection_failed(Some(code), in_connection);
             }
             NetEvent::Failed => {
-                network.connecting = false;
-                status.0 = CANNOT_REACH;
+                status.0 = network.connection_failed(None, in_connection);
             }
         }
+    }
+}
+
+/// after a lost connection: tries again, then opens the lobby if the match is over
+fn reconnect(
+    time: Res<Time<Real>>,
+    mut network: NonSendMut<Network>,
+    state: Res<State<AppState>>,
+    mut next: ResMut<NextState<AppState>>,
+    mut status: ResMut<ConnectionStatus>,
+) {
+    match network.reconnection.tick(time.delta()) {
+        Some(Next::Connect) => network.connect(),
+        Some(Next::NoMatch) => {
+            status.0 = "";
+            // the result of a match stays open until the player closes it
+            if *state.get() != AppState::Stats {
+                next.set_if_different(AppState::Lobby);
+            }
+        }
+        None => {}
     }
 }
 

@@ -12,7 +12,7 @@ fn status_ui(mut commands: Commands) {
         ui_text("", 32.0, Color::WHITE),
         Node {
             position_type: PositionType::Absolute,
-            top: Val::Percent(40.0),
+            top: Val::Percent(20.0),
             left: Val::Percent(5.0),
             ..default()
         },

@@ -3,6 +3,7 @@ pub mod draw;
 pub mod fog;
 pub mod marks;
 pub mod models;
+mod playable;
 mod random;
 pub mod resource_owners;
 mod variants;
@@ -18,6 +19,7 @@ impl Plugin for MapPlugin {
             current::CurrentMapPlugin,
             draw::DrawPlugin,
             fog::FogPlugin,
+            playable::PlayablePlugin,
             resource_owners::ResourceOwnersPlugin,
         ));
     }

@@ -7,6 +7,7 @@ use crate::camera::ortho_cam::OrthoCam;
 use crate::game_state::FrameSet;
 use crate::map::current::CurrentMap;
 use crate::ui::chat::ChatPanel;
+use crate::ui::minimap::MinimapPanel;
 use crate::ui::shop::ShopPanel;
 
 // the map cell under the mouse, None when the mouse is not on the map
@@ -21,7 +22,7 @@ pub fn update_hovered_cell(
     window: Single<&Window>,
     camera: Single<(&Camera, &GlobalTransform), With<OrthoCam>>,
     map: Res<CurrentMap>,
-    in_front: Query<&Hovered, Or<(With<Button>, With<ChatPanel>, With<ShopPanel>)>>,
+    in_front: Query<&Hovered, Or<(With<Button>, With<ChatPanel>, With<MinimapPanel>, With<ShopPanel>)>>,
     mut hovered: ResMut<HoveredCell>,
 ) {
     let (camera, camera_transform) = *camera;

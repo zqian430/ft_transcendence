@@ -19,7 +19,7 @@ const FLAG_OUTER: f32 = 0.95;
 // height of the ring's centre above the ground
 const FLAG_HEIGHT: f32 = 0.1;
 
-/// holder name per resource point cell (public so a minimap can read it later)
+/// holder name per resource point cell
 #[derive(Resource, Default)]
 pub struct ResourceOwners(pub HashMap<Hex, String>);
 

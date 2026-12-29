@@ -19,6 +19,8 @@ pub struct CurrentMap {
     pub cells: HashMap<Hex, Cell>,
     pub bases: HashSet<Hex>,
     pub resources: HashSet<Hex>,
+    /// width and height of the whole map, in cells
+    pub size: UVec2,
     /// position of the player's own base
     pub home: Vec2,
     // cells that draw_map has to draw, or to draw again
@@ -72,6 +74,7 @@ fn read_snapshot(event: &GameEvent, current: &mut CurrentMap) {
         return;
     };
     current.add(&map.cells, &map.bases, &map.resources);
+    current.size = UVec2::new(map.width.into(), map.height.into());
 
     // the player's own base: its owner is not one of the other players
     let others: Vec<&String> = teammates.iter().chain(opponents).map(|player| &player.name).collect();

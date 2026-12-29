@@ -1,25 +1,17 @@
-//! The levels of the cards, and the panel where the player pays to raise them.
-//! The panel opens with a button: the building of the upgrades does not exist in game-server yet (#236)
+//! The levels of the cards, and what the player pays to raise them
 
-use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
-use bevy::ui_widgets::Activate;
-use game_protocol::{CardUpgradeState, ClientMsg, GameEvent, GameMsg, ServerMsg};
+use game_protocol::{CardUpgradeState, GameEvent, GameMsg, ServerMsg};
 
-use crate::game_state::{AppState, FrameSet};
-use crate::network::{FromServer, ToServer};
-use crate::ui::leave_button::LeaveStep;
-use crate::ui::shared::{GREY, PANEL_COLOR, PANEL_RADIUS, clock, spawn_small_button, ui_text};
-use crate::ui::spectator::is_spectator;
+use crate::game_state::FrameSet;
+use crate::network::FromServer;
+use crate::ui::shop::{Offer, spawn_line, spawn_unlock};
 
 // the prices and the highest level: same values as game-server/engine/src/constants.rs
 const UNLOCK_COST: u32 = 8;
 const BASE_COST: u32 = 3;
 const COST_MULTIPLIER: u32 = 2;
 const MAX_LEVEL: u8 = 5;
-
-const TITLE_FONT: f32 = 20.0;
-const LINE_FONT: f32 = 16.0;
 
 /// what the player knows about the levels of their cards, as last sent by game-server
 #[derive(Resource, Default)]
@@ -48,28 +40,6 @@ impl CardUpgrades {
 fn next_level_cost(level: u8) -> Option<u32> {
     (level < MAX_LEVEL).then(|| BASE_COST * COST_MULTIPLIER.pow(level as u32))
 }
-
-/// true: the panel is open. Kept from one match to the next
-#[derive(Resource, Default)]
-struct PanelOpen(bool);
-
-/// holds the button that opens the panel, and the panel
-#[derive(Component)]
-struct UpgradesArea;
-
-#[derive(Component)]
-pub struct UpgradesPanel;
-
-#[derive(Component)]
-struct OpenButton;
-
-/// the order this button sends
-#[derive(Component)]
-struct UpgradeButton(GameMsg);
-
-/// the time left before the end of the upgrade
-#[derive(Component)]
-struct UpgradeTime;
 
 fn receive_upgrades(
     mut messages: MessageReader<FromServer>,
@@ -107,150 +77,22 @@ fn receive_upgrades(
     }
 }
 
-/// in the corner, on the left of the hand
-fn upgrades_ui(mut commands: Commands) {
-    commands.spawn((
-        DespawnOnExit(AppState::InGame),
-        UpgradesArea,
-        // in a small window, the panel is in front of the hand
-        GlobalZIndex(1),
-        Pickable::IGNORE,
-        Node {
-            position_type: PositionType::Absolute,
-            left: Val::Px(16.0),
-            bottom: Val::Px(20.0),
-            flex_direction: FlexDirection::Column,
-            align_items: AlignItems::FlexStart,
-            row_gap: Val::Px(8.0),
-            ..default()
-        },
-    ));
-}
-
-/// draws the button and the panel again when something changes, nothing for an eliminated player
-fn update_upgrades(
-    mut commands: Commands,
-    upgrades: Res<CardUpgrades>,
-    open: Res<PanelOpen>,
-    step: Res<LeaveStep>,
-    area: Single<(Entity, Ref<UpgradesArea>)>,
-    mut was_spectator: Local<bool>,
-) {
-    let (entity, marker) = &*area;
-    let spectator = is_spectator(step);
-    let changed = upgrades.is_changed() || open.is_changed() || spectator != *was_spectator;
-    if !changed && !marker.is_added() {
+pub fn spawn_card_upgrades(panel: &mut ChildSpawnerCommands, upgrades: &CardUpgrades) {
+    if !upgrades.unlocked {
+        spawn_unlock(panel, UNLOCK_COST, GameMsg::UnlockCardUpgrade {});
         return;
     }
-    *was_spectator = spectator;
-    commands.entity(*entity).despawn_children();
-    if spectator {
-        return;
-    }
-    commands.entity(*entity).with_children(|area| {
-        if open.0 {
-            spawn_panel(area, &upgrades);
-        }
-        spawn_small_button(area, OpenButton, if open.0 { "Close" } else { "Upgrades" });
-    });
-}
-
-fn spawn_panel(area: &mut ChildSpawnerCommands, upgrades: &CardUpgrades) {
-    area.spawn((
-        UpgradesPanel,
-        Hovered::default(),
-        Node {
-            flex_direction: FlexDirection::Column,
-            row_gap: Val::Px(4.0),
-            padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
-            border_radius: BorderRadius::all(PANEL_RADIUS),
-            ..default()
-        },
-        BackgroundColor(PANEL_COLOR),
-    ))
-    .with_children(|panel| {
-        panel.spawn(ui_text("Card upgrades", TITLE_FONT, Color::WHITE));
-        if upgrades.unlocked {
-            for (card, level) in &upgrades.levels {
-                spawn_card(panel, card, *level, upgrades.in_progress.as_ref());
+    for (card, level) in &upgrades.levels {
+        let offer = match (next_level_cost(*level), &upgrades.in_progress) {
+            (_, Some(upgrade)) if upgrade.card == *card => Offer::InProgress(upgrade.end),
+            (None, _) => Offer::Unavailable("Max".to_string()),
+            // game-server refuses a second upgrade: the price only
+            (Some(cost), Some(_)) => Offer::Unavailable(cost.to_string()),
+            (Some(cost), None) => {
+                Offer::Buy(format!("Upgrade {cost}"), GameMsg::UpgradeCard { card: card.clone() })
             }
-        } else {
-            let order = UpgradeButton(GameMsg::UnlockCardUpgrade {});
-            spawn_small_button(panel, order, &format!("Unlock for {UNLOCK_COST} glucide"));
-        }
-    });
-}
-
-/// the name of the card, its level, then the price of the next one or the time left
-fn spawn_card(panel: &mut ChildSpawnerCommands, card: &str, level: u8, in_progress: Option<&Upgrade>) {
-    panel
-        .spawn((
-            Pickable::IGNORE,
-            Node {
-                // the same height with and without a button
-                height: Val::Px(26.0),
-                align_items: AlignItems::Center,
-                column_gap: Val::Px(12.0),
-                ..default()
-            },
-        ))
-        .with_children(|line| {
-            line.spawn(ui_text(card, LINE_FONT, Color::WHITE));
-            line.spawn((
-                ui_text(format!("Lv {level}"), LINE_FONT, GREY),
-                // pushed to the right: the levels are aligned under each other
-                Node { margin: UiRect::left(Val::Auto), ..default() },
-            ));
-            line.spawn((
-                Pickable::IGNORE,
-                Node { width: Val::Px(120.0), justify_content: JustifyContent::FlexEnd, ..default() },
-            ))
-            .with_children(|action| match (next_level_cost(level), in_progress) {
-                (_, Some(upgrade)) if upgrade.card == card => {
-                    action.spawn((UpgradeTime, ui_text("", LINE_FONT, Color::WHITE)));
-                }
-                (None, _) => {
-                    action.spawn(ui_text("Max", LINE_FONT, GREY));
-                }
-                // game-server refuses a second upgrade: the price only
-                (Some(cost), Some(_)) => {
-                    action.spawn(ui_text(cost.to_string(), LINE_FONT, GREY));
-                }
-                (Some(cost), None) => {
-                    let order = UpgradeButton(GameMsg::UpgradeCard { card: card.to_string() });
-                    spawn_small_button(action, order, &format!("Upgrade {cost}"));
-                }
-            });
-        });
-}
-
-fn update_time(
-    time: Res<Time<Real>>,
-    upgrades: Res<CardUpgrades>,
-    mut texts: Query<&mut Text, With<UpgradeTime>>,
-) {
-    let Some(upgrade) = &upgrades.in_progress else {
-        return;
-    };
-    let left = clock((upgrade.end - time.elapsed_secs_f64()).max(0.0).ceil() as u64);
-    for mut text in &mut texts {
-        if text.0 != left {
-            text.0.clone_from(&left);
-        }
-    }
-}
-
-fn click(
-    event: On<Activate>,
-    open_buttons: Query<(), With<OpenButton>>,
-    upgrade_buttons: Query<&UpgradeButton>,
-    mut open: ResMut<PanelOpen>,
-    mut orders: MessageWriter<ToServer>,
-) {
-    if open_buttons.contains(event.entity) {
-        open.0 = !open.0;
-    } else if let Ok(UpgradeButton(order)) = upgrade_buttons.get(event.entity) {
-        orders.write(ToServer(ClientMsg::Game(order.clone())));
+        };
+        spawn_line(panel, Val::ZERO, card, format!("Lv {level}"), offer);
     }
 }
 
@@ -259,16 +101,7 @@ pub struct CardUpgradesPlugin;
 impl Plugin for CardUpgradesPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<CardUpgrades>()
-            .init_resource::<PanelOpen>()
-            .add_systems(OnEnter(AppState::InGame), upgrades_ui)
-            .add_systems(
-                Update,
-                (
-                    receive_upgrades.in_set(FrameSet::Receive),
-                    (update_upgrades, update_time).chain().in_set(FrameSet::Show),
-                ),
-            )
-            .add_observer(click);
+            .add_systems(Update, receive_upgrades.in_set(FrameSet::Receive));
     }
 }
 

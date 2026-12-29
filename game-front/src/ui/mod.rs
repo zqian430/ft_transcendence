@@ -15,6 +15,7 @@ mod result_screen;
 mod search_screen;
 mod server_errors;
 pub mod shared;
+pub mod shop;
 pub mod spectator;
 
 use bevy::prelude::*;
@@ -44,6 +45,7 @@ impl Plugin for UiPlugin {
             play_card::PlayCardPlugin,
             players::PlayersListPlugin,
             remaining_time::RemainingTimePlugin,
+            shop::ShopPlugin,
             spectator::SpectatorPlugin,
         ));
     }

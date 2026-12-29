@@ -6,8 +6,8 @@ use hexx::{Hex, HexLayout};
 use crate::camera::ortho_cam::OrthoCam;
 use crate::game_state::FrameSet;
 use crate::map::current::CurrentMap;
-use crate::ui::card_upgrades::UpgradesPanel;
 use crate::ui::chat::ChatPanel;
+use crate::ui::shop::ShopPanel;
 
 // the map cell under the mouse, None when the mouse is not on the map
 #[derive(Resource, Default)]
@@ -21,7 +21,7 @@ pub fn update_hovered_cell(
     window: Single<&Window>,
     camera: Single<(&Camera, &GlobalTransform), With<OrthoCam>>,
     map: Res<CurrentMap>,
-    in_front: Query<&Hovered, Or<(With<Button>, With<ChatPanel>, With<UpgradesPanel>)>>,
+    in_front: Query<&Hovered, Or<(With<Button>, With<ChatPanel>, With<ShopPanel>)>>,
     mut hovered: ResMut<HoveredCell>,
 ) {
     let (camera, camera_transform) = *camera;

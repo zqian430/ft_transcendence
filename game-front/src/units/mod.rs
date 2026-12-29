@@ -2,6 +2,7 @@ pub mod deployed;
 mod hover;
 mod labels;
 pub mod models;
+mod preview;
 mod ring;
 pub mod select;
 pub mod target;
@@ -16,6 +17,7 @@ impl Plugin for UnitsPlugin {
             deployed::DeployedPlugin,
             hover::HoverPlugin,
             labels::LabelsPlugin,
+            preview::PreviewPlugin,
             select::SelectPlugin,
             target::TargetPlugin,
         ));

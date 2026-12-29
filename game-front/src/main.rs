@@ -3,6 +3,7 @@ use bevy::log::{DEFAULT_FILTER, LogPlugin};
 use bevy::prelude::*;
 
 mod camera;
+mod cards;
 mod game_state;
 mod map;
 mod mouse;

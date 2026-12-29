@@ -7,11 +7,11 @@ use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
-use bevy::text::{EditableText, LineBreak, TextCursorStyle};
+use bevy::text::{EditableText, EditableTextSystems, LineBreak, TextCursorStyle};
 use bevy::ui_widgets::TextInput;
 use game_protocol::{ChatEvent, ChatMsg, ClientMsg, ServerMsg};
 
-use crate::game_state::AppState;
+use crate::game_state::{AppState, FrameSet};
 use crate::network::{FromServer, ToServer};
 use crate::ui::leave_button::LeaveStep;
 use crate::ui::shared::{GREY, PANEL_COLOR, PANEL_RADIUS, ui_text};
@@ -54,13 +54,13 @@ impl Chat {
 pub struct ChatPanel;
 
 #[derive(Component)]
-pub struct ChatLines;
+struct ChatLines;
 
 #[derive(Component)]
 pub struct ChatField;
 
 #[derive(Component)]
-pub struct ChatHint;
+struct ChatHint;
 
 /// run condition: the keys write in the chat, they must not control the game.
 /// Still true one frame after: the Escape that leaves the field does nothing else
@@ -80,7 +80,7 @@ pub fn is_mouse_on_chat(panel: Query<&Hovered, With<ChatPanel>>) -> bool {
     panel.iter().any(|hovered| hovered.get())
 }
 
-pub fn receive_chat(mut messages: MessageReader<FromServer>, mut chat: ResMut<Chat>) {
+fn receive_chat(mut messages: MessageReader<FromServer>, mut chat: ResMut<Chat>) {
     for FromServer(message) in messages.read() {
         match message {
             ServerMsg::Chat(ChatEvent::Global { from, text }) => {
@@ -99,7 +99,7 @@ fn chat_font(asset_server: &AssetServer) -> TextFont {
 }
 
 /// on the right, between the "Surrender" button and the hand
-pub fn chat_ui(mut commands: Commands, asset_server: Res<AssetServer>) {
+fn chat_ui(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands
         .spawn((
             DespawnOnExit(AppState::InGame),
@@ -176,7 +176,7 @@ fn spawn_chat(panel: &mut ChildSpawnerCommands, asset_server: &AssetServer) {
 }
 
 /// writes the messages again when there is a new one, or when the panel has just been spawned
-pub fn update_chat(
+fn update_chat(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
     chat: Res<Chat>,
@@ -203,7 +203,7 @@ pub fn update_chat(
 }
 
 /// Enter goes in the field, then sends what is written and gives the keys back to the game
-pub fn write_message(
+fn write_message(
     keys: Res<ButtonInput<KeyCode>>,
     mut focus: ResMut<InputFocus>,
     field: Single<(Entity, &mut EditableText), With<ChatField>>,
@@ -247,7 +247,7 @@ fn parse_message(written: &str) -> Option<ChatMsg> {
 }
 
 /// an eliminated player reads the chat but cannot write: game-server refuses their messages
-pub fn close_chat_field(
+fn close_chat_field(
     step: Res<LeaveStep>,
     mut focus: ResMut<InputFocus>,
     field: Single<(Entity, &mut Node), With<ChatField>>,
@@ -261,6 +261,29 @@ pub fn close_chat_field(
     hint.0 = SPECTATOR_HINT.to_string();
     if focus.get() == Some(entity) {
         focus.clear();
+    }
+}
+
+pub struct ChatPlugin;
+
+impl Plugin for ChatPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Chat>()
+            .add_systems(OnEnter(AppState::InGame), chat_ui)
+            .add_systems(
+                Update,
+                (
+                    receive_chat.in_set(FrameSet::Receive),
+                    (close_chat_field, update_chat).chain().in_set(FrameSet::Show),
+                ),
+            )
+            .add_systems(
+                PostUpdate,
+                // after the last letters are written in the field
+                write_message
+                    .after(EditableTextSystems)
+                    .run_if(in_state(AppState::InGame).and_then(not(is_spectator))),
+            );
     }
 }
 

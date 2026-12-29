@@ -5,11 +5,13 @@ use std::collections::{HashMap, HashSet};
 use bevy::prelude::*;
 use game_protocol::EntityId;
 
+use crate::game_state::{AppState, FrameSet};
 use crate::map::marks::Mark;
 use crate::players::OtherPlayers;
 use crate::selection::Selection;
 use crate::units::deployed::{Deployed, Units};
 use crate::units::ring::show_rings;
+use crate::units::select::show_selected_units;
 
 // wider than the ring of a selected unit
 const RING_INNER: f32 = 0.6;
@@ -36,11 +38,11 @@ impl Targets {
 
 /// a red ring drawn on an enemy the selected units attack
 #[derive(Component, Default)]
-pub struct TargetRing;
+struct TargetRing;
 
 /// mesh and material for the target ring, created once
 #[derive(Resource)]
-pub struct TargetRingModel(Mark);
+struct TargetRingModel(Mark);
 
 impl FromWorld for TargetRingModel {
     fn from_world(world: &mut World) -> Self {
@@ -48,9 +50,8 @@ impl FromWorld for TargetRingModel {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 /// draws one red ring on each enemy the selected units attack
-pub fn show_targets(
+fn show_targets(
     mut commands: Commands,
     mut targets: ResMut<Targets>,
     selection: Res<Selection>,
@@ -85,6 +86,18 @@ pub fn show_targets(
 }
 
 /// a new match starts with no target
-pub fn clear_targets(mut targets: ResMut<Targets>) {
+fn clear_targets(mut targets: ResMut<Targets>) {
     targets.0.clear();
+}
+
+pub struct TargetPlugin;
+
+impl Plugin for TargetPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Targets>()
+            .init_resource::<TargetRingModel>()
+            // show_selected_units forgets the units that are gone
+            .add_systems(Update, show_targets.in_set(FrameSet::Show).after(show_selected_units))
+            .add_systems(OnExit(AppState::InGame), clear_targets);
+    }
 }

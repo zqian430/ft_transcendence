@@ -3,9 +3,9 @@
 use bevy::prelude::*;
 
 use crate::camera::ortho_cam::OrthoCam;
-use crate::game_state::AppState;
+use crate::game_state::{AppState, FrameSet};
 use crate::ui::shared::ui_text;
-use crate::units::deployed::Deployed;
+use crate::units::deployed::{Deployed, move_units};
 use crate::units::models::Side;
 
 /// width of one label row above a unit
@@ -18,18 +18,18 @@ const LABEL_FONT: f32 = 12.0;
 
 /// root node of a label: follows its unit on screen; holds the unit's entity
 #[derive(Component)]
-pub struct UnitLabel(Entity);
+struct UnitLabel(Entity);
 
 /// the filled part of a health bar; holds the unit's entity
 #[derive(Component)]
-pub struct HealthBar(Entity);
+struct HealthBar(Entity);
 
 /// the health number text; holds the unit's entity
 #[derive(Component)]
-pub struct HealthText(Entity);
+struct HealthText(Entity);
 
 /// creates the label nodes for every newly deployed unit or building
-pub fn spawn_labels(
+fn spawn_labels(
     mut commands: Commands,
     new: Query<(Entity, &Deployed), Added<Deployed>>,
 ) {
@@ -89,7 +89,7 @@ pub fn spawn_labels(
 }
 
 /// moves each label above its unit and refreshes the bar and the number
-pub fn update_labels(
+fn update_labels(
     mut commands: Commands,
     camera: Single<(&Camera, &GlobalTransform), With<OrthoCam>>,
     units: Query<(Ref<Deployed>, &Transform)>,
@@ -157,5 +157,16 @@ pub fn update_labels(
             continue;
         }
         text.0 = deployed.health.to_string();
+    }
+}
+
+pub struct LabelsPlugin;
+
+impl Plugin for LabelsPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(
+            Update,
+            (spawn_labels, update_labels).chain().after(move_units).in_set(FrameSet::Show),
+        );
     }
 }

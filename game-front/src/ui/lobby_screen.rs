@@ -4,11 +4,11 @@ use bevy::ui_widgets::{Activate, Button};
 use game_protocol::{ClientMsg, DeckMsg, MatchmakingMsg, TeamMode};
 
 use crate::game_state::AppState;
-use crate::network::ToServer;
+use crate::network::{Network, ToServer};
 use crate::ui::shared::{centered_column, spawn_button, ui_text};
 
 #[derive(Component)]
-pub struct PlayButton;
+struct PlayButton;
 
 /// a kind of game: each one has its own queue in game-server
 struct Format {
@@ -40,11 +40,11 @@ const MODES: [(&str, TeamMode); 2] = [
 
 /// the format the player has chosen: its index in FORMATS, kept from one game to the next
 #[derive(Resource, Default)]
-pub struct ChosenFormat(usize);
+struct ChosenFormat(usize);
 
 /// the button of a format: its index in FORMATS
 #[derive(Component)]
-pub struct FormatButton(usize);
+struct FormatButton(usize);
 
 const FORMAT_COLOR: Color = Color::srgb(0.2, 0.22, 0.28);
 const CHOSEN_COLOR: Color = Color::srgb(0.2, 0.45, 0.95);
@@ -55,7 +55,7 @@ const DEFAULT_DECK: [&str; 8] = [
     "Archer", "Bombo", "Cochonlier", "Tower", "Wall", "Fireball", "Freeze", "Heal",
 ];
 
-pub fn lobby_ui(mut commands: Commands) {
+fn lobby_ui(mut commands: Commands) {
     commands
         .spawn((
             DespawnOnExit(AppState::Lobby),
@@ -98,7 +98,7 @@ fn spawn_format(row: &mut ChildSpawnerCommands, index: usize, label: &str) {
 }
 
 /// the player clicked on a format
-pub fn choose_format(
+fn choose_format(
     event: On<Activate>,
     buttons: Query<&FormatButton>,
     mut chosen: ResMut<ChosenFormat>,
@@ -109,7 +109,7 @@ pub fn choose_format(
 }
 
 /// the chosen format has another colour
-pub fn show_chosen_format(
+fn show_chosen_format(
     chosen: Res<ChosenFormat>,
     mut buttons: Query<(&FormatButton, &mut BackgroundColor)>,
 ) {
@@ -120,7 +120,7 @@ pub fn show_chosen_format(
 }
 
 /// the player clicked on "Play": sends the deck, then joins the queue of the chosen format
-pub fn join_queue(
+fn join_queue(
     event: On<Activate>,
     buttons: Query<(), With<PlayButton>>,
     chosen: Res<ChosenFormat>,
@@ -140,4 +140,34 @@ pub fn join_queue(
         team_mode: format.team_mode,
         nb_teams: format.nb_teams,
     })));
+}
+
+/// "make web" has no server: in a debug build, any key opens the test map.
+/// With a server, the player gets into a game with the "Play" button.
+fn open_test_map(
+    input: Res<ButtonInput<KeyCode>>,
+    network: NonSend<Network>,
+    mut next: ResMut<NextState<AppState>>,
+) {
+    if !cfg!(debug_assertions) || network.is_connected() {
+        return;
+    }
+    if input.get_just_pressed().next().is_some() {
+        next.set(AppState::InGame);
+    }
+}
+
+pub struct LobbyScreenPlugin;
+
+impl Plugin for LobbyScreenPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<ChosenFormat>()
+            .add_systems(OnEnter(AppState::Lobby), lobby_ui)
+            .add_systems(
+                Update,
+                (show_chosen_format, open_test_map).run_if(in_state(AppState::Lobby)),
+            )
+            .add_observer(choose_format)
+            .add_observer(join_queue);
+    }
 }

@@ -12,18 +12,18 @@ const ERROR_SECONDS: f32 = 4.0;
 
 /// the column that holds all the error messages
 #[derive(Component)]
-pub struct ErrorList;
+struct ErrorList;
 
 /// one shown error message: its text and how long it remains visible
 #[derive(Component)]
-pub struct ErrorMessage {
+struct ErrorMessage {
     text: String,
     timer: Timer,
 }
 
 /// build the error column: full width, at the top of the screen, on top of
 /// everything else so the player can read it whatever screen is open
-pub fn server_errors_ui(mut commands: Commands) {
+fn server_errors_ui(mut commands: Commands) {
     commands.spawn((
         ErrorList,
         GlobalZIndex(2),
@@ -43,7 +43,7 @@ pub fn server_errors_ui(mut commands: Commands) {
 
 /// read every error coming from the server and show it as a new message, or
 /// reset the timer of an identical message already shown
-pub fn receive_errors(
+fn receive_errors(
     mut commands: Commands,
     mut messages: MessageReader<FromServer>,
     list: Single<Entity, With<ErrorList>>,
@@ -92,7 +92,7 @@ fn sentence(message: &str) -> String {
 }
 
 /// remove the messages whose timer ran out
-pub fn remove_old_errors(
+fn remove_old_errors(
     mut commands: Commands,
     time: Res<Time>,
     mut shown: Query<(Entity, &mut ErrorMessage)>,
@@ -102,5 +102,15 @@ pub fn remove_old_errors(
         if message.timer.is_finished() {
             commands.entity(entity).despawn();
         }
+    }
+}
+
+pub struct ServerErrorsPlugin;
+
+impl Plugin for ServerErrorsPlugin {
+    fn build(&self, app: &mut App) {
+        // on every screen
+        app.add_systems(Startup, server_errors_ui)
+            .add_systems(Update, (receive_errors, remove_old_errors).chain());
     }
 }

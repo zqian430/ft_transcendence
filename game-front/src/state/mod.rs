@@ -1,7 +1,14 @@
+//! what opens the screens: the messages of game-server, before and after a match
 
-pub mod intro;
-pub mod lobby;
-pub mod connection;
-pub mod in_game;
+mod matchmaking;
 pub mod result;
-pub mod matchmaking;
+
+use bevy::prelude::*;
+
+pub struct StatePlugin;
+
+impl Plugin for StatePlugin {
+    fn build(&self, app: &mut App) {
+        app.add_plugins((matchmaking::MatchmakingPlugin, result::ResultPlugin));
+    }
+}

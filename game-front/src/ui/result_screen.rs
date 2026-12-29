@@ -6,9 +6,9 @@ use crate::state::result::MatchResult;
 use crate::ui::shared::{centered_column, spawn_button, ui_text};
 
 #[derive(Component)]
-pub struct BackButton;
+struct BackButton;
 
-pub fn result_ui(mut commands: Commands, result: Res<MatchResult>) {
+fn result_ui(mut commands: Commands, result: Res<MatchResult>) {
     let (title, details) = match *result {
         MatchResult::Won => ("Victory", "You won the game"),
         MatchResult::Lost => ("Defeat", "You lost the game"),
@@ -28,12 +28,20 @@ pub fn result_ui(mut commands: Commands, result: Res<MatchResult>) {
         });
 }
 
-pub fn back_to_lobby(
+fn back_to_lobby(
     event: On<Activate>,
     buttons: Query<(), With<BackButton>>,
     mut next: ResMut<NextState<AppState>>,
 ) {
     if buttons.contains(event.entity) {
         next.set(AppState::Lobby);
+    }
+}
+
+pub struct ResultScreenPlugin;
+
+impl Plugin for ResultScreenPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(OnEnter(AppState::Stats), result_ui).add_observer(back_to_lobby);
     }
 }

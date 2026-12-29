@@ -4,6 +4,7 @@
 use bevy::prelude::*;
 use game_protocol::{GameEvent, MatchmakingEvent, PlayerState, ServerMsg};
 
+use crate::game_state::FrameSet;
 use crate::network::FromServer;
 use crate::units::models::Side;
 
@@ -92,6 +93,15 @@ pub fn receive_players(mut messages: MessageReader<FromServer>, mut players: Res
             }
             _ => {}
         }
+    }
+}
+
+pub struct PlayersPlugin;
+
+impl Plugin for PlayersPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<OtherPlayers>()
+            .add_systems(Update, receive_players.in_set(FrameSet::Receive));
     }
 }
 

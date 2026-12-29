@@ -3,7 +3,8 @@ use bevy::prelude::*;
 use hexx::{Hex, HexLayout};
 
 use crate::camera::ortho_cam::OrthoCam;
-use crate::parse_map::CurrentMap;
+use crate::game_state::FrameSet;
+use crate::map::current::CurrentMap;
 use crate::ui::chat::ChatPanel;
 use crate::ui::hand::HandCard;
 
@@ -44,4 +45,14 @@ fn cell_under_mouse(window: &Window, camera: &Camera, transform: &GlobalTransfor
     let point = ray.get_point(distance);
     // same layout as draw_map, the other way round: from a position to a cell
     Some(HexLayout::pointy().world_pos_to_hex(Vec2::new(point.x, point.z)))
+}
+
+pub struct MousePlugin;
+
+impl Plugin for MousePlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<HoveredCell>()
+            .add_message::<MapClick>()
+            .add_systems(Update, update_hovered_cell.in_set(FrameSet::Play));
+    }
 }

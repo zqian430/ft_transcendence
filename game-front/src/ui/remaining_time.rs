@@ -4,18 +4,18 @@
 
 use bevy::prelude::*;
 
-use crate::game_state::AppState;
+use crate::game_state::{AppState, FrameSet};
 use crate::network::FromServer;
 use crate::ui::shared::{clock, ui_text};
 use game_protocol::{GameEvent, ServerMsg};
 
 /// when the game ends, in seconds on the real clock
 #[derive(Resource, Default)]
-pub struct GameEnd(f64);
+struct GameEnd(f64);
 
 /// marker on the text that shows the remaining time
 #[derive(Component)]
-pub struct RemainingTimeText;
+struct RemainingTimeText;
 
 /// the row is pinned 12 px from the top of the screen
 const TOP: Val = Val::Px(12.0);
@@ -28,7 +28,7 @@ const RED: Color = Color::srgb(1.0, 0.35, 0.3);
 
 /// game-server sent a new snapshot: remember when the game will end.
 /// The server sends the time only in the snapshot, we count down ourselves.
-pub fn receive_remaining_time(
+fn receive_remaining_time(
     mut messages: MessageReader<FromServer>,
     time: Res<Time<Real>>,
     mut end: ResMut<GameEnd>,
@@ -41,7 +41,7 @@ pub fn receive_remaining_time(
 }
 
 /// spawn the remaining-time row at the top of the screen
-pub fn remaining_time_ui(mut commands: Commands) {
+fn remaining_time_ui(mut commands: Commands) {
     commands
         .spawn((
             DespawnOnExit(AppState::InGame),
@@ -65,7 +65,7 @@ pub fn remaining_time_ui(mut commands: Commands) {
 
 /// count down and refresh the shown time and its colour.
 /// Each is written only when it changes.
-pub fn update_remaining_time(
+fn update_remaining_time(
     mut query: Query<(&mut Text, &mut TextColor), With<RemainingTimeText>>,
     time: Res<Time<Real>>,
     end: Res<GameEnd>,
@@ -85,5 +85,16 @@ pub fn update_remaining_time(
     }
     if color.0 != new_color {
         color.0 = new_color;
+    }
+}
+
+pub struct RemainingTimePlugin;
+
+impl Plugin for RemainingTimePlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<GameEnd>().add_systems(OnEnter(AppState::InGame), remaining_time_ui).add_systems(
+            Update,
+            (receive_remaining_time.in_set(FrameSet::Receive), update_remaining_time.in_set(FrameSet::Show)),
+        );
     }
 }

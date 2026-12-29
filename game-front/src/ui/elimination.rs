@@ -4,9 +4,9 @@
 use bevy::prelude::*;
 use game_protocol::{GameEvent, ServerMsg};
 
-use crate::game_state::AppState;
+use crate::game_state::{AppState, FrameSet};
 use crate::network::FromServer;
-use crate::players::OtherPlayers;
+use crate::players::{OtherPlayers, receive_players};
 use crate::ui::shared::{notice, ui_text};
 
 /// how many seconds an announcement stays on screen
@@ -16,14 +16,14 @@ const TOP: Val = Val::Px(150.0);
 
 /// the column that holds the announcements: several players can be eliminated together
 #[derive(Component)]
-pub struct EliminationList;
+struct EliminationList;
 
 /// on each announcement: how long it remains visible
 #[derive(Component)]
-pub struct EliminationTimer(Timer);
+struct EliminationTimer(Timer);
 
 /// `DespawnOnExit` removes the column, and what it still shows, at the end of the match
-pub fn elimination_ui(mut commands: Commands) {
+fn elimination_ui(mut commands: Commands) {
     commands.spawn((
         DespawnOnExit(AppState::InGame),
         EliminationList,
@@ -43,7 +43,7 @@ pub fn elimination_ui(mut commands: Commands) {
 
 /// game-server also sends BaseDestroyed when a base falls, always with PlayerEliminated:
 /// only the second one is announced
-pub fn announce_eliminations(
+fn announce_eliminations(
     mut commands: Commands,
     mut messages: MessageReader<FromServer>,
     players: Res<OtherPlayers>,
@@ -71,7 +71,7 @@ pub fn announce_eliminations(
     }
 }
 
-pub fn remove_old_announcements(
+fn remove_old_announcements(
     mut commands: Commands,
     time: Res<Time>,
     mut shown: Query<(Entity, &mut EliminationTimer)>,
@@ -80,5 +80,19 @@ pub fn remove_old_announcements(
         if timer.0.tick(time.delta()).is_finished() {
             commands.entity(entity).despawn();
         }
+    }
+}
+
+pub struct EliminationPlugin;
+
+impl Plugin for EliminationPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(OnEnter(AppState::InGame), elimination_ui).add_systems(
+            Update,
+            (
+                announce_eliminations.in_set(FrameSet::Receive).after(receive_players),
+                remove_old_announcements.in_set(FrameSet::Show),
+            ),
+        );
     }
 }

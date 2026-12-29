@@ -6,8 +6,9 @@ use bevy::prelude::*;
 
 use game_protocol::{EntityId, EntityState, GameEvent, ServerMsg};
 
+use crate::game_state::FrameSet;
 use crate::network::FromServer;
-use crate::players::OtherPlayers;
+use crate::players::{OtherPlayers, receive_players};
 use crate::units::models::{spawn_model, BUILDINGS, Side, UnitModels};
 
 /// a unit or building drawn on the map: one entry per server id
@@ -80,7 +81,7 @@ fn add_entity(
 }
 
 /// keeps the drawn units and buildings the same as what the server says
-pub fn receive_units(
+fn receive_units(
     mut commands: Commands,
     mut messages: MessageReader<FromServer>,
     mut units: ResMut<Units>,
@@ -157,5 +158,21 @@ pub fn move_units(time: Res<Time>, mut units: Query<(&Deployed, &mut Transform)>
         }
         let t = 1.0 - (-FOLLOW_SPEED * time.delta_secs()).exp();
         transform.translation = transform.translation.lerp(goal, t);
+    }
+}
+
+pub struct DeployedPlugin;
+
+impl Plugin for DeployedPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Units>()
+            .init_resource::<UnitModels>()
+            .add_systems(
+                Update,
+                (
+                    receive_units.in_set(FrameSet::Receive).after(receive_players),
+                    move_units.in_set(FrameSet::Show),
+                ),
+            );
     }
 }

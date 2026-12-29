@@ -6,9 +6,9 @@ use bevy::prelude::*;
 use bevy::ui_widgets::{Activate, Button};
 use game_protocol::{ClientMsg, GameEvent, GameMsg, ServerMsg};
 
-use crate::game_state::AppState;
+use crate::game_state::{AppState, FrameSet};
 use crate::network::{FromServer, ToServer};
-use crate::players::OtherPlayers;
+use crate::players::{OtherPlayers, receive_players};
 use crate::ui::shared::ui_text;
 
 /// how long the player has to confirm that they surrender
@@ -36,12 +36,12 @@ impl LeaveStep {
 }
 
 #[derive(Component)]
-pub struct LeaveButton;
+struct LeaveButton;
 
 #[derive(Component)]
-pub struct LeaveText;
+struct LeaveText;
 
-pub fn leave_button_ui(mut commands: Commands) {
+fn leave_button_ui(mut commands: Commands) {
     commands
         .spawn((
             DespawnOnExit(AppState::InGame),
@@ -66,7 +66,7 @@ pub fn leave_button_ui(mut commands: Commands) {
 }
 
 /// is the player eliminated? The snapshot tells it at the start and after a reload of the page
-pub fn receive_elimination(
+fn receive_elimination(
     mut messages: MessageReader<FromServer>,
     players: Res<OtherPlayers>,
     mut step: ResMut<LeaveStep>,
@@ -86,7 +86,7 @@ pub fn receive_elimination(
 }
 
 /// forgets the first click after a few seconds, and keeps the text up to date
-pub fn update_leave_button(
+fn update_leave_button(
     time: Res<Time<Real>>,
     mut step: ResMut<LeaveStep>,
     mut text: Single<&mut Text, With<LeaveText>>,
@@ -101,7 +101,7 @@ pub fn update_leave_button(
     }
 }
 
-pub fn surrender_or_leave(
+fn surrender_or_leave(
     event: On<Activate>,
     buttons: Query<(), With<LeaveButton>>,
     mut step: ResMut<LeaveStep>,
@@ -125,5 +125,22 @@ pub fn surrender_or_leave(
             orders.write(ToServer(ClientMsg::Game(GameMsg::LeaveGame {})));
             next.set(AppState::Lobby);
         }
+    }
+}
+
+pub struct LeaveButtonPlugin;
+
+impl Plugin for LeaveButtonPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<LeaveStep>()
+            .add_systems(OnEnter(AppState::InGame), leave_button_ui)
+            .add_systems(
+                Update,
+                (
+                    receive_elimination.in_set(FrameSet::Receive).after(receive_players),
+                    update_leave_button.in_set(FrameSet::Show),
+                ),
+            )
+            .add_observer(surrender_or_leave);
     }
 }

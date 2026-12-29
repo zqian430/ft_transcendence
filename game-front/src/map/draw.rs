@@ -4,11 +4,12 @@ use bevy::prelude::*;
 use game_protocol::CellTerrain;
 use hexx::{Hex, HexLayout};
 
+use crate::game_state::FrameSet;
+use crate::map::current::CurrentMap;
 use crate::map::models::{TILE_SCALE, on_cell, place};
 use crate::map::random::{hash_hex, pick};
 use crate::map::variants::spawn_variant;
 use crate::map::water::{choose_coast, spawn_water, water_neighbors};
-use crate::parse_map::CurrentMap;
 
 const GRASS: &str = "tiles/base/hex_grass";
 const MUD: &str = "tiles/base/hex_mud";
@@ -137,5 +138,13 @@ fn spawn_well(commands: &mut Commands, asset_server: &AssetServer, pos: Vec2) {
         let offset = Vec2::from_angle(angle.to_radians()) * *distance * TILE_SCALE;
         let transform = on_cell(pos + offset).with_scale(Vec3::splat(1.5 * TILE_SCALE));
         place(commands, asset_server, path, transform);
+    }
+}
+
+pub struct DrawPlugin;
+
+impl Plugin for DrawPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(Update, draw_map.in_set(FrameSet::Show));
     }
 }

@@ -6,10 +6,10 @@ use bevy::prelude::*;
 use game_protocol::{GameEvent, ServerMsg};
 use hexx::{Hex, HexLayout};
 
-use crate::game_state::AppState;
+use crate::game_state::{AppState, FrameSet};
+use crate::map::current::CurrentMap;
 use crate::map::marks::{Mark, lying_on};
 use crate::network::FromServer;
-use crate::parse_map::CurrentMap;
 
 // the full cell, so fogged neighbours join
 const FOG_RADIUS: f32 = 1.0;
@@ -29,7 +29,7 @@ impl Vision {
     }
 }
 
-pub fn receive_vision(mut messages: MessageReader<FromServer>, mut vision: ResMut<Vision>) {
+fn receive_vision(mut messages: MessageReader<FromServer>, mut vision: ResMut<Vision>) {
     for FromServer(message) in messages.read() {
         match message {
             ServerMsg::Game(GameEvent::Snapshot { visible, .. }) => {
@@ -49,10 +49,10 @@ pub fn receive_vision(mut messages: MessageReader<FromServer>, mut vision: ResMu
 }
 
 #[derive(Component)]
-pub struct FogCell(Hex);
+struct FogCell(Hex);
 
 #[derive(Resource)]
-pub struct FogModel(Mark);
+struct FogModel(Mark);
 
 impl FromWorld for FogModel {
     fn from_world(world: &mut World) -> Self {
@@ -61,7 +61,7 @@ impl FromWorld for FogModel {
     }
 }
 
-pub fn spawn_fog(
+fn spawn_fog(
     mut commands: Commands,
     map: Res<CurrentMap>,
     model: Res<FogModel>,
@@ -86,7 +86,7 @@ pub fn spawn_fog(
     }
 }
 
-pub fn show_fog(
+fn show_fog(
     vision: Res<Vision>,
     mut fog: Query<(&FogCell, &mut Visibility)>,
     added: Query<(), Added<FogCell>>,
@@ -106,7 +106,7 @@ pub fn show_fog(
     }
 }
 
-pub fn clear_vision(mut vision: ResMut<Vision>) {
+fn clear_vision(mut vision: ResMut<Vision>) {
     vision.visible.clear();
 }
 
@@ -119,12 +119,9 @@ impl Plugin for FogPlugin {
             .add_systems(
                 Update,
                 (
-                    receive_vision,
-                    (spawn_fog, show_fog)
-                        .chain()
-                        .run_if(in_state(AppState::InGame)),
-                )
-                    .chain(),
+                    receive_vision.in_set(FrameSet::Receive),
+                    (spawn_fog, show_fog).chain().in_set(FrameSet::Show),
+                ),
             )
             .add_systems(OnExit(AppState::InGame), clear_vision);
     }

@@ -4,12 +4,15 @@ use bevy::prelude::*;
 use game_protocol::{ClientMsg, EntityId, GameMsg, Target, UpdateCardTarget};
 use hexx::HexLayout;
 
+use crate::camera::controls::drag_or_click;
 use crate::camera::ortho_cam::OrthoCam;
+use crate::game_state::FrameSet;
 use crate::map::marks::Mark;
 use crate::mouse::MapClick;
 use crate::network::ToServer;
 use crate::players::OtherPlayers;
 use crate::selection::Selection;
+use crate::ui::spectator::is_spectator;
 use crate::units::deployed::{Deployed, Units};
 use crate::units::models::Side;
 use crate::units::ring::show_rings;
@@ -163,4 +166,23 @@ pub fn show_selected_units(
         _ => HashSet::new(),
     };
     show_rings(&mut commands, &selected, &rings, &model.0);
+}
+
+pub struct SelectPlugin;
+
+impl Plugin for SelectPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Selection>()
+            .init_resource::<SelectionRingModel>()
+            .add_systems(
+                Update,
+                (
+                    select_unit
+                        .in_set(FrameSet::Play)
+                        .after(drag_or_click)
+                        .run_if(not(is_spectator)),
+                    show_selected_units.in_set(FrameSet::Show),
+                ),
+            );
+    }
 }

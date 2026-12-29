@@ -3,7 +3,7 @@
 use bevy::prelude::*;
 use hexx::HexLayout;
 
-use crate::game_state::AppState;
+use crate::game_state::{AppState, FrameSet};
 use crate::map::marks::{Mark, lying_on};
 use crate::mouse::HoveredCell;
 
@@ -61,11 +61,6 @@ impl Plugin for HoverPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<HoverModel>()
             .add_systems(OnEnter(AppState::InGame), spawn_highlight)
-            .add_systems(
-                Update,
-                show_hovered_cell
-                    .after(crate::mouse::update_hovered_cell)
-                    .run_if(in_state(AppState::InGame)),
-            );
+            .add_systems(Update, show_hovered_cell.in_set(FrameSet::Show));
     }
 }

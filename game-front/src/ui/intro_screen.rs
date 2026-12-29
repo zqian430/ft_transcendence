@@ -4,7 +4,7 @@ use crate::game_state::AppState;
 use crate::ui::shared::ui_text;
 
 #[derive(Component)]
-pub struct IntroTransition {
+struct IntroTransition {
     elapsed: f32,
     duration: f32,
 }
@@ -12,7 +12,7 @@ pub struct IntroTransition {
 const INTRO_TRANSITION_SIZE: f32 = 200.0;
 const INTRO_TRANSITION_TRAVEL: f32 = 170.0;
 
-pub fn spawn_rect_transition(mut commands: Commands) {
+fn spawn_rect_transition(mut commands: Commands) {
     commands.spawn((
         IntroTransition {
             elapsed: 0.0,
@@ -36,7 +36,7 @@ pub fn spawn_rect_transition(mut commands: Commands) {
     ));
 }
 
-pub fn tick_rect_transition(
+fn tick_rect_transition(
     time: Res<Time>,
     mut commands: Commands,
     mut transitions: Query<(Entity, &mut IntroTransition, &mut UiTransform)>,
@@ -56,7 +56,7 @@ pub fn tick_rect_transition(
     }
 }
 
-pub fn intro_ui(mut commands: Commands) {
+fn intro_ui(mut commands: Commands) {
     commands.spawn((
         ui_text("Press a touch...", 32.0, Color::WHITE),
         Node {
@@ -79,4 +79,21 @@ pub fn intro_ui(mut commands: Commands) {
         },
         DespawnOnExit(AppState::Intro),
     ));
+}
+
+fn leave_intro(input: Res<ButtonInput<KeyCode>>, mut next: ResMut<NextState<AppState>>) {
+    if input.get_just_pressed().next().is_some() {
+        next.set(AppState::Connection);
+    }
+}
+
+pub struct IntroScreenPlugin;
+
+impl Plugin for IntroScreenPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(OnEnter(AppState::Intro), (intro_ui, spawn_rect_transition)).add_systems(
+            Update,
+            (leave_intro.run_if(in_state(AppState::Intro)), tick_rect_transition),
+        );
+    }
 }

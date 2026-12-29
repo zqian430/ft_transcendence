@@ -18,12 +18,12 @@ const ELEMENTS: [(Element, &str, &str, Color); 4] = [
 ];
 
 #[derive(Component)]
-pub struct ElementUi;
+struct ElementUi;
 
 #[derive(Component)]
-pub struct ElementButton(Element);
+struct ElementButton(Element);
 
-pub fn element_ui(mut commands: Commands) {
+fn element_ui(mut commands: Commands) {
     commands
         .spawn((ElementUi, DespawnOnExit(AppState::ChooseElement), centered_column()))
         .with_children(|screen| {
@@ -71,7 +71,7 @@ fn spawn_element(row: &mut ChildSpawnerCommands, element: Element, name: &str, e
 }
 
 /// sends the choice: game-server answers with the map, which starts the match
-pub fn choose_element(
+fn choose_element(
     event: On<Activate>,
     mut commands: Commands,
     buttons: Query<&ElementButton>,
@@ -85,5 +85,13 @@ pub fn choose_element(
     // only one choice: a second click would be an error
     for screen in &screens {
         commands.entity(screen).despawn();
+    }
+}
+
+pub struct ElementScreenPlugin;
+
+impl Plugin for ElementScreenPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(OnEnter(AppState::ChooseElement), element_ui).add_observer(choose_element);
     }
 }

@@ -1,10 +1,9 @@
 use bevy::prelude::*;
 use bevy::picking::hover::Hovered;
 use bevy::ui_widgets::Button;
-use game_protocol::GameEvent;
-use game_protocol::ServerMsg;
+use game_protocol::{GameEvent, ServerMsg};
 
-use crate::game_state::AppState;
+use crate::game_state::{AppState, FrameSet};
 use crate::network::FromServer;
 use crate::ui::shared::ui_text;
 
@@ -21,7 +20,7 @@ pub struct HandCard(pub usize);
 
 /// the row holding the player's hand at the bottom of the screen
 #[derive(Component)]
-pub struct CardHand;
+struct CardHand;
 
 /// how big one card is on screen
 const CARD_WIDTH: Val = Val::Px(126.0);
@@ -37,7 +36,7 @@ const CARD_BG: Color = Color::srgb(0.85, 0.78, 0.65);
 const CARD_OUTLINE: Outline = Outline::new(Val::Px(4.0), Val::ZERO, Color::NONE);
 
 /// replaces the hand with the one game-server just sent
-pub fn receive_hand(
+fn receive_hand(
     mut messages: MessageReader<FromServer>,
     mut hand: ResMut<CurrentHand>,
 ) {
@@ -56,7 +55,7 @@ pub fn receive_hand(
 }
 
 /// draws the hand again, only when it changed (see main.rs)
-pub fn draw_hand(
+fn draw_hand(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
     hand: Res<CurrentHand>,
@@ -128,4 +127,22 @@ pub fn draw_hand(
                     });
             }
         });
+}
+
+pub struct HandPlugin;
+
+impl Plugin for HandPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<CurrentHand>().add_systems(
+            Update,
+            (
+                receive_hand.in_set(FrameSet::Receive),
+                // in_state again: without it, resource_changed would already have seen
+                // the first hand before the map opens, and the hand would not be drawn
+                draw_hand
+                    .in_set(FrameSet::Show)
+                    .run_if(in_state(AppState::InGame).and_then(resource_changed::<CurrentHand>)),
+            ),
+        );
+    }
 }

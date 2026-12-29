@@ -4,6 +4,8 @@
 use bevy::prelude::*;
 use wasm_bindgen::prelude::*;
 
+use crate::game_state::AppState;
+
 #[wasm_bindgen]
 extern "C" {
     // defined by the platform (web-front/src/auth/LoginPopup.tsx)
@@ -11,11 +13,11 @@ extern "C" {
     fn js_set_in_game(in_game: bool) -> Result<(), JsValue>;
 }
 
-pub fn match_started() {
+fn match_started() {
     set_in_game(true);
 }
 
-pub fn match_ended() {
+fn match_ended() {
     set_in_game(false);
 }
 
@@ -26,5 +28,15 @@ fn set_in_game(in_game: bool) {
     }
     if js_set_in_game(in_game).is_err() {
         warn!("the friends panel is not on this page");
+    }
+}
+
+pub struct PagePlugin;
+
+impl Plugin for PagePlugin {
+    fn build(&self, app: &mut App) {
+        // the page hides the friends panel during a match
+        app.add_systems(OnEnter(AppState::InGame), match_started)
+            .add_systems(OnExit(AppState::InGame), match_ended);
     }
 }

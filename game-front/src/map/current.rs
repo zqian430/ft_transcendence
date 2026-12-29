@@ -7,7 +7,7 @@ use bevy::prelude::*;
 use game_protocol::{Cell, CellTerrain, GameEvent, ServerMsg};
 use hexx::{Hex, HexLayout, Vec2};
 
-use crate::game_state::AppState;
+use crate::game_state::{AppState, FrameSet};
 use crate::network::FromServer;
 
 /// card name of the main base, the same as in game-server (BASE_CARD)
@@ -95,11 +95,21 @@ pub fn load_test_map(
     if !map.cells.is_empty() {
         return;
     }
-    let msg: ServerMsg = serde_json::from_str(include_str!("map/test_map.json"))
+    let msg: ServerMsg = serde_json::from_str(include_str!("test_map.json"))
         .expect("snapshot json");
     if let ServerMsg::Game(event) = &msg {
         read_snapshot(event, &mut map);
     }
     // the units and the hand are read from the messages, like the ones of game-server
     messages.write(FromServer(msg));
+}
+
+pub struct CurrentMapPlugin;
+
+impl Plugin for CurrentMapPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<CurrentMap>()
+            .add_systems(Update, receive_map.in_set(FrameSet::Receive))
+            .add_systems(OnEnter(AppState::InGame), load_test_map);
+    }
 }

@@ -3,11 +3,11 @@
 use bevy::prelude::*;
 use game_protocol::{GameEvent, ServerMsg};
 
-use crate::game_state::AppState;
+use crate::game_state::{AppState, FrameSet};
+use crate::map::current::{CurrentMap, receive_map};
 use crate::mouse::HoveredCell;
 use crate::network::FromServer;
-use crate::parse_map::CurrentMap;
-use crate::players::OtherPlayers;
+use crate::players::{OtherPlayers, receive_players};
 use crate::selection::Selection;
 use crate::ui::chat::Chat;
 use crate::ui::hand::CurrentHand;
@@ -24,7 +24,7 @@ pub enum MatchResult {
 }
 
 /// waits for the end of the match, then opens the result screen
-pub fn receive_result(
+fn receive_result(
     mut messages: MessageReader<FromServer>,
     mut result: ResMut<MatchResult>,
     mut next: ResMut<NextState<AppState>>,
@@ -48,7 +48,7 @@ pub fn receive_result(
 
 /// forgets the match and removes the units: the next match starts from nothing.
 /// The rest of the screen has a `DespawnOnExit`, but the units can arrive when the map is not open
-pub fn clear_match(mut commands: Commands, units: Query<Entity, With<Deployed>>) {
+fn clear_match(mut commands: Commands, units: Query<Entity, With<Deployed>>) {
     for unit in &units {
         commands.entity(unit).despawn();
     }
@@ -58,4 +58,20 @@ pub fn clear_match(mut commands: Commands, units: Query<Entity, With<Deployed>>)
     commands.insert_resource(Chat::default());
     commands.insert_resource(Selection::default());
     commands.insert_resource(HoveredCell::default());
+}
+
+pub struct ResultPlugin;
+
+impl Plugin for ResultPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<MatchResult>()
+            .add_systems(
+                Update,
+                receive_result.in_set(FrameSet::Receive).after(receive_map).after(receive_players),
+            )
+            // the match is over, or the player left it
+            .add_systems(OnExit(AppState::InGame), clear_match)
+            // again: messages of a match the player left can arrive after they left it
+            .add_systems(OnEnter(AppState::ChooseElement), clear_match);
+    }
 }

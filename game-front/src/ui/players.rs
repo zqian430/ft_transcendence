@@ -4,14 +4,14 @@ use bevy::prelude::*;
 use bevy::text::Strikethrough;
 use game_protocol::PlayerState;
 
-use crate::game_state::AppState;
+use crate::game_state::{AppState, FrameSet};
 use crate::players::OtherPlayers;
 use crate::ui::shared::{GREY, PANEL_COLOR, PANEL_RADIUS, ui_text};
 use crate::units::models::Side;
 
 /// marker on the panel that contains the list
 #[derive(Component)]
-pub struct PlayersPanel;
+struct PlayersPanel;
 
 /// where the panel sits on screen
 const PLAYERS_TOP: Val = Val::Px(52.0);
@@ -22,7 +22,7 @@ const NAME_FONT: f32 = 16.0;
 const SQUARE: Val = Val::Px(10.0);
 
 /// spawns the empty panel, filled by `update_players`
-pub fn players_ui(mut commands: Commands) {
+fn players_ui(mut commands: Commands) {
     commands.spawn((
         DespawnOnExit(AppState::InGame),
         PlayersPanel,
@@ -43,7 +43,7 @@ pub fn players_ui(mut commands: Commands) {
 }
 
 /// writes the list again when it changes, or when the panel has just been spawned
-pub fn update_players(
+fn update_players(
     mut commands: Commands,
     players: Res<OtherPlayers>,
     panel: Single<(Entity, Ref<PlayersPanel>)>,
@@ -103,4 +103,13 @@ fn spawn_player(list: &mut ChildSpawnerCommands, player: &PlayerState, side: Sid
             .with_child(ui_text(format!("{element:?}"), NAME_FONT, GREY));
         }
     });
+}
+
+pub struct PlayersListPlugin;
+
+impl Plugin for PlayersListPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(OnEnter(AppState::InGame), players_ui)
+            .add_systems(Update, update_players.in_set(FrameSet::Show));
+    }
 }

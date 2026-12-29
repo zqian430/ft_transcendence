@@ -6,7 +6,7 @@ use bevy::prelude::*;
 use game_protocol::{GameEvent, ServerMsg};
 use hexx::{Hex, HexLayout};
 
-use crate::game_state::AppState;
+use crate::game_state::{AppState, FrameSet};
 use crate::map::marks::unlit;
 use crate::network::FromServer;
 use crate::players::OtherPlayers;
@@ -25,14 +25,14 @@ pub struct ResourceOwners(pub HashMap<Hex, String>);
 
 /// one ring entity per held resource point
 #[derive(Component)]
-pub struct OwnerFlag {
+struct OwnerFlag {
     cell: Hex,
     side: Side,
 }
 
 /// mesh and material for the owner rings, created once and shared
 #[derive(Resource)]
-pub struct FlagModel {
+struct FlagModel {
     mesh: Handle<Mesh>,
     materials: SideMaterials,
 }
@@ -47,7 +47,7 @@ impl FromWorld for FlagModel {
 }
 
 /// store the holder of each resource point from the server's snapshot and events
-pub fn receive_resource_owners(
+fn receive_resource_owners(
     mut messages: MessageReader<FromServer>,
     mut owners: ResMut<ResourceOwners>,
 ) {
@@ -65,7 +65,7 @@ pub fn receive_resource_owners(
 }
 
 /// spawn or remove rings so they match who holds each resource point right now
-pub fn show_resource_owners(
+fn show_resource_owners(
     mut commands: Commands,
     owners: Res<ResourceOwners>,
     players: Res<OtherPlayers>,
@@ -113,7 +113,7 @@ pub fn show_resource_owners(
 }
 
 /// forget every holder when the match ends
-pub fn clear_resource_owners(mut owners: ResMut<ResourceOwners>) {
+fn clear_resource_owners(mut owners: ResMut<ResourceOwners>) {
     owners.0.clear();
 }
 
@@ -126,10 +126,9 @@ impl Plugin for ResourceOwnersPlugin {
             .add_systems(
                 Update,
                 (
-                    receive_resource_owners,
-                    show_resource_owners.run_if(in_state(AppState::InGame)),
-                )
-                    .chain(),
+                    receive_resource_owners.in_set(FrameSet::Receive),
+                    show_resource_owners.in_set(FrameSet::Show),
+                ),
             )
             .add_systems(OnExit(AppState::InGame), clear_resource_owners);
     }

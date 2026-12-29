@@ -7,6 +7,7 @@ use crate::camera::ortho_cam::OrthoCam;
 use crate::game_state::FrameSet;
 use crate::mouse::{HoveredCell, MapClick, update_hovered_cell};
 use crate::ui::chat::{is_mouse_on_chat, is_typing};
+use crate::ui::minimap::is_using_minimap;
 
 // the mouse moved less than this between press and release: it is a click, not a drag (in pixels)
 const DRAG_THRESHOLD: f32 = 5.0;
@@ -124,7 +125,10 @@ impl Plugin for ControlsPlugin {
             Update,
             (
                 move_with_keys.run_if(not(is_typing)),
-                drag_or_click.after(update_hovered_cell).run_if(not(is_mouse_on_chat)),
+                drag_or_click
+                    .after(update_hovered_cell)
+                    .run_if(not(is_mouse_on_chat))
+                    .run_if(not(is_using_minimap)),
                 zoom_scroll,
             )
                 .in_set(FrameSet::Play),

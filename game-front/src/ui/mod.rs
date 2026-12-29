@@ -9,6 +9,7 @@ pub mod hand;
 mod intro_screen;
 mod leave_button;
 mod lobby_screen;
+pub mod minimap;
 mod play_card;
 mod players;
 mod remaining_time;
@@ -45,6 +46,7 @@ impl Plugin for UiPlugin {
             glucide::GlucidePlugin,
             hand::HandPlugin,
             leave_button::LeaveButtonPlugin,
+            minimap::MinimapPlugin,
             play_card::PlayCardPlugin,
             players::PlayersListPlugin,
             remaining_time::RemainingTimePlugin,

@@ -8,7 +8,7 @@ use crate::map::current::{CurrentMap, load_test_map};
 pub struct OrthoCam;
 
 // use this cam for the game
-fn ortho_setup(mut commands: Commands, map: Res<CurrentMap>) {
+pub fn ortho_setup(mut commands: Commands, map: Res<CurrentMap>) {
     // setup angle cam, when playing
     let target = Vec3::new(map.home.x, 0.0, map.home.y);
     let yaw = 45.0_f32.to_radians();

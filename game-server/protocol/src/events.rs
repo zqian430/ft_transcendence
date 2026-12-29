@@ -144,6 +144,8 @@ pub enum GameEvent {
         element: Option<Element>,
         /// 1 decimal at most, rounded down
         carbs: f32,
+        /// most carbs the player can hold, with his bonuses
+        max_carbs: f32,
         /// carbs the player gains per second
         carbs_per_sec: f32,
         /// names of the playable cards
@@ -198,6 +200,8 @@ pub enum GameEvent {
     /// new carbs amount of the player sent each time it changes
     CarbsChanged {
         carbs: f32,
+        /// most carbs the player can hold, with his bonuses
+        max_carbs: f32,
     },
 
     // Deck

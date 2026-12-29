@@ -95,6 +95,7 @@ fn announcement(event: &GameEvent, players: &OtherPlayers) -> Option<(String, &'
             ("An alliance request is cancelled".to_string(), KEEP_AN_ENEMY)
         }
         GameEvent::CardUpgraded { card, level, .. } => (format!("{card} is now level {level}"), ""),
+        GameEvent::PassiveUpgradeFinished { node } => (format!("{node} is now active"), ""),
         _ => return None,
     })
 }

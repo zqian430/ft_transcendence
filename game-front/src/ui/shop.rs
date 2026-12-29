@@ -1,5 +1,6 @@
-//! What the player pays for during the match: one button and one panel for the upgrades of the cards.
-//! The panel opens with a button: its building does not exist in game-server yet (#236)
+//! What the player pays for during the match: one button and one panel for the upgrades of the cards,
+//! one button and one panel for the effects.
+//! The panels open with buttons: their two buildings do not exist in game-server yet (#236)
 
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
@@ -9,6 +10,7 @@ use game_protocol::{ClientMsg, GameMsg};
 use crate::game_state::{AppState, FrameSet};
 use crate::network::ToServer;
 use crate::ui::card_upgrades::{CardUpgrades, spawn_card_upgrades};
+use crate::ui::effects::{Effects, spawn_effects};
 use crate::ui::leave_button::LeaveStep;
 use crate::ui::shared::{GREY, PANEL_COLOR, PANEL_RADIUS, clock, spawn_small_button, ui_text};
 use crate::ui::spectator::is_spectator;
@@ -19,6 +21,7 @@ const LINE_FONT: f32 = 16.0;
 #[derive(Clone, Copy, PartialEq)]
 enum Shop {
     Cards,
+    Effects,
 }
 
 /// one panel at a time, to keep the map visible. Kept from one match to the next
@@ -77,6 +80,7 @@ fn shop_ui(mut commands: Commands) {
 fn update_shop(
     mut commands: Commands,
     upgrades: Res<CardUpgrades>,
+    effects: Res<Effects>,
     open: Res<OpenShop>,
     step: Res<LeaveStep>,
     area: Single<(Entity, Ref<ShopArea>)>,
@@ -85,6 +89,7 @@ fn update_shop(
     let (entity, marker) = &*area;
     let spectator = is_spectator(step);
     let changed = upgrades.is_changed()
+        || effects.is_changed()
         || open.is_changed()
         || spectator != *was_spectator;
     if !changed && !marker.is_added() {
@@ -100,11 +105,14 @@ fn update_shop(
             Some(Shop::Cards) => {
                 spawn_panel(area, "Card upgrades", |panel| spawn_card_upgrades(panel, &upgrades));
             }
+            Some(Shop::Effects) => {
+                spawn_panel(area, "Effects", |panel| spawn_effects(panel, &effects));
+            }
             None => {}
         }
         area.spawn((Pickable::IGNORE, Node { column_gap: Val::Px(8.0), ..default() }))
             .with_children(|buttons| {
-                for (shop, label) in [(Shop::Cards, "Upgrades")] {
+                for (shop, label) in [(Shop::Cards, "Upgrades"), (Shop::Effects, "Effects")] {
                     let label = if open.0 == Some(shop) { "Close" } else { label };
                     spawn_small_button(buttons, OpenButton(shop), label);
                 }
@@ -127,7 +135,8 @@ fn spawn_panel(
             border_radius: BorderRadius::all(PANEL_RADIUS),
             ..default()
         },
-        BackgroundColor(PANEL_COLOR),
+        // opaque: it can be in front of the cards
+        BackgroundColor(PANEL_COLOR.with_alpha(1.0)),
     ))
     .with_children(|panel| {
         panel.spawn(ui_text(title, TITLE_FONT, Color::WHITE));
@@ -137,7 +146,10 @@ fn spawn_panel(
 
 /// the only button of a panel the player has not unlocked yet
 pub fn spawn_unlock(panel: &mut ChildSpawnerCommands, cost: u32, order: GameMsg) {
-    spawn_small_button(panel, BuyButton(order), &format!("Unlock for {cost} glucide"));
+    // in a row: the button is as wide as its text, not as the panel
+    panel.spawn((Pickable::IGNORE, Node::default())).with_children(|row| {
+        spawn_small_button(row, BuyButton(order), &format!("Unlock for {cost} glucide"));
+    });
 }
 
 /// the name, a detail in grey, then the offer. `indent`: how far the name is from the left
@@ -169,7 +181,7 @@ pub fn spawn_line(
             ));
             line.spawn((
                 Pickable::IGNORE,
-                Node { width: Val::Px(120.0), justify_content: JustifyContent::FlexEnd, ..default() },
+                Node { width: Val::Px(80.0), justify_content: JustifyContent::FlexEnd, ..default() },
             ))
             .with_children(|end| match offer {
                 Offer::Buy(label, order) => spawn_small_button(end, BuyButton(order), &label),

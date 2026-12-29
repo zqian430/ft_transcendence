@@ -2,6 +2,7 @@ mod announcements;
 pub mod card_upgrades;
 pub mod chat;
 mod connection_screen;
+mod effects;
 mod element_screen;
 mod glucide;
 pub mod hand;
@@ -39,6 +40,7 @@ impl Plugin for UiPlugin {
             announcements::AnnouncementsPlugin,
             card_upgrades::CardUpgradesPlugin,
             chat::ChatPlugin,
+            effects::EffectsPlugin,
             glucide::GlucidePlugin,
             hand::HandPlugin,
             leave_button::LeaveButtonPlugin,

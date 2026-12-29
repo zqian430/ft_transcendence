@@ -89,7 +89,7 @@ pub fn spawn_card_upgrades(panel: &mut ChildSpawnerCommands, upgrades: &CardUpgr
             // game-server refuses a second upgrade: the price only
             (Some(cost), Some(_)) => Offer::Unavailable(cost.to_string()),
             (Some(cost), None) => {
-                Offer::Buy(format!("Upgrade {cost}"), GameMsg::UpgradeCard { card: card.clone() })
+                Offer::Buy(format!("Buy {cost}"), GameMsg::UpgradeCard { card: card.clone() })
             }
         };
         spawn_line(panel, Val::ZERO, card, format!("Lv {level}"), offer);

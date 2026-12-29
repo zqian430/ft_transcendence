@@ -17,12 +17,13 @@ const RETRY_AFTER = 5000
 // the friends list, always up to date: null while we are not connected.
 // called once per page, for the panel and the profile: one connection is enough.
 // the open connection is also what shows us online to our friends
-export function useFriends(loggedIn: boolean, onLoggedOut: () => void) {
+// userId: undefined when nobody is logged in. onUserChange: logged out, or logged in as someone else
+export function useFriends(userId: number | undefined, onUserChange: () => void) {
   const [friends, setFriends] = useState<Friend[] | null>(null)
 
   useEffect(() => {
     // the server would refuse the connection
-    if (!loggedIn) return
+    if (userId === undefined) return
 
     let socket: WebSocket | undefined
     let timer: number | undefined
@@ -59,12 +60,12 @@ export function useFriends(loggedIn: boolean, onLoggedOut: () => void) {
     }
 
     async function reconnect() {
-      // logged out in another tab: connecting again would be refused each time
+      // the player may have logged out in another tab, then logged in as someone else
       const session = await fetchSession()
       if (stopped) return
-      if (session.status === 'loggedIn') connect()
-      else if (session.status === 'loggedOut') onLoggedOut()
-      else timer = setTimeout(reconnect, RETRY_AFTER)
+      if (session.status === 'error') timer = setTimeout(reconnect, RETRY_AFTER)
+      else if (session.status === 'loggedIn' && session.user.id === userId) connect()
+      else onUserChange()
     }
 
     connect()
@@ -78,7 +79,7 @@ export function useFriends(loggedIn: boolean, onLoggedOut: () => void) {
       socket?.close()
       setFriends(null)
     }
-  }, [loggedIn])
+  }, [userId])
 
   return friends
 }

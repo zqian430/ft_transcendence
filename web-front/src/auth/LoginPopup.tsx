@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import FriendsPanel from '../friends/FriendsPanel.tsx'
 import { useFriends } from '../friends/useFriends.ts'
 import AuthModal from './AuthModal.tsx'
@@ -40,15 +40,25 @@ function LoginPopup() {
   const [open, setOpen] = useState(false)
   // null: nobody is logged in
   const [user, setUser] = useState<User | null>(null)
+  // the account the game is connected with: it stays the same after a logout
+  const gameUserId = useRef<number | undefined>(undefined)
   // a match is being played: the friends panel is hidden
   const [inGame, setInGame] = useState(false)
-  const friends = useFriends(user !== null, checkSession)
+  const friends = useFriends(user?.id, checkSession)
   const [serverDown, setServerDown] = useState(false)
   const [googleError, setGoogleError] = useState(initialGoogleError)
 
   // asks the server who is logged in, then shows the right thing
   async function checkSession() {
     const session = await fetchSession()
+    if (session.status === 'loggedIn') {
+      // the game would keep the connection, the deck and the chat of the previous player
+      if (gameUserId.current !== undefined && gameUserId.current !== session.user.id) {
+        window.location.reload()
+        return
+      }
+      gameUserId.current = session.user.id
+    }
     // the popup and the panel wait for the game, the "server down" screen does not
     if (session.status !== 'error') await gameStarted()
     setServerDown(session.status === 'error')

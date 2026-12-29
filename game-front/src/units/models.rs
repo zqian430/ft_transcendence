@@ -57,14 +57,12 @@ impl FromWorld for UnitModels {
         let bombo = meshes.add(Sphere::new(0.35));
         let cochonlier = meshes.add(Cuboid::new(0.55, 0.55, 0.8));
         let other = meshes.add(Cylinder::new(0.25, 0.7));
-        drop(meshes);
 
         let mut materials = world.resource_mut::<Assets<StandardMaterial>>();
         let mine = materials.add(StandardMaterial::from(Side::Mine.color()));
         let teammate = materials.add(StandardMaterial::from(Side::Teammate.color()));
         let opponent = materials.add(StandardMaterial::from(Side::Opponent.color()));
         let neutral = materials.add(StandardMaterial::from(Side::Neutral.color()));
-        drop(materials);
 
         UnitModels {
             archer,

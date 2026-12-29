@@ -21,8 +21,6 @@ const CANNOT_REACH: &str = "Cannot reach the game server. Press a key to try aga
 pub struct FromServer(pub ServerMsg);
 
 /// a command for game-server: any system can write one
-// nothing sends a command yet: #66, #67, #172...
-#[allow(dead_code)]
 #[derive(Message)]
 pub struct ToServer(pub ClientMsg);
 

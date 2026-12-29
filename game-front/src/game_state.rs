@@ -6,7 +6,6 @@ pub enum AppState {
     Intro,
     Connection,
     Lobby,
-    DeckBuilding,
     SearchGame,
     ChooseElement,
     InGame,

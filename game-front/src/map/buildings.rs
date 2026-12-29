@@ -5,8 +5,6 @@ pub enum Buildings {
 }
 
 impl Buildings {
-    pub const ALL: &'static [Buildings] = &[Buildings::Bases, Buildings::Well];
-
     pub const fn asset_path(self) -> &'static str {
         match self {
             Buildings::Bases => {

@@ -35,7 +35,6 @@ impl FromWorld for SelectionRingModel {
     fn from_world(world: &mut World) -> Self {
         let mut meshes = world.resource_mut::<Assets<Mesh>>();
         let mesh = meshes.add(Torus::new(RING_INNER, RING_OUTER));
-        drop(meshes);
 
         let mut materials = world.resource_mut::<Assets<StandardMaterial>>();
         let material = materials.add(StandardMaterial {
@@ -43,7 +42,6 @@ impl FromWorld for SelectionRingModel {
             unlit: true,
             ..default()
         });
-        drop(materials);
 
         SelectionRingModel {
             mesh,

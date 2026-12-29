@@ -45,9 +45,3 @@ fn cell_under_mouse(window: &Window, camera: &Camera, transform: &GlobalTransfor
     // same layout as draw_map, the other way round: from a position to a cell
     Some(HexLayout::pointy().world_pos_to_hex(Vec2::new(point.x, point.z)))
 }
-
-pub fn log_map_click(mut clicks: MessageReader<MapClick>) {
-    for MapClick(cell) in clicks.read() {
-        debug!("click on the cell {}, {}", cell.x, cell.y);
-    }
-} 

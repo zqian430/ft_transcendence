@@ -1,8 +1,7 @@
 use crate::camera::ortho_cam::OrthoCam;
-use crate::game_state::AppState;
 use crate::mouse::{HoveredCell, MapClick};
 use bevy::input::mouse::MouseMotion;
-use bevy::input::mouse::{MouseScrollPixelsPerLine, MouseScrollUnit, MouseWheel};
+use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
 use bevy::prelude::*;
 
 // the mouse moved less than this between press and release: it is a click, not a drag (in pixels)

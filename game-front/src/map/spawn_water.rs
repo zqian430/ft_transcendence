@@ -6,10 +6,6 @@ use bevy::prelude::*;
 use game_protocol::{Cell, CellTerrain};
 use hexx::{EdgeDirection, Hex};
 
-#[derive(Component)]
-pub struct PlainInstance;
-
-
 pub struct CoastChoice {
     pub tile: HexagonCoast,
     pub rotation_steps: u32, // 0..5, * 60°
@@ -79,7 +75,6 @@ pub fn spawn_water(commands: &mut Commands, asset_server: &AssetServer, pos: Vec
         let rotation = choice.rotation_steps;
 
         commands.spawn((
-            PlainInstance,
             WorldAssetRoot(
                 asset_server
                     .load(GltfAssetLabel::Scene(0).from_asset(tile.asset_path())),
@@ -92,7 +87,6 @@ pub fn spawn_water(commands: &mut Commands, asset_server: &AssetServer, pos: Vec
 
     else {
         commands.spawn((
-            PlainInstance,
             WorldAssetRoot(
                 asset_server
                     .load(GltfAssetLabel::Scene(0).from_asset(HexagonBase::HexWater.asset_path())),

@@ -18,7 +18,7 @@ mod units;
 use crate::parse_map::{CurrentHand, CurrentMap, draw_map, load_test_map, receive_map};
 use crate::ui::intro_screen::despawn_intro_ui;
 use game_state::AppState;
-use mouse::{HoveredCell, MapClick, log_map_click, update_hovered_cell};
+use mouse::{HoveredCell, MapClick, update_hovered_cell};
 use network::{NetworkPlugin, start_connection};
 
 use state::intro::keyboard_input;
@@ -52,7 +52,6 @@ use ui::search_screen::{cancel_search, search_ui, update_search_time};
 use ui::result_screen::{back_to_lobby, despawn_result_ui, result_ui};
 
 use ui::in_game_screen::despawn_in_game_ui;
-use ui::in_game_screen::in_game_ui;
 use ui::glucide::{Glucide, glucide_ui, receive_glucide, update_glucide};
 use ui::hand::{draw_hand, receive_hand};
 use ui::play_card::{cancel_selection, choose_card, play_card, show_chosen_card};
@@ -160,7 +159,7 @@ fn main() {
         // in_game
         .add_systems(
             OnEnter(AppState::InGame),
-            (despawn_cam_background, despawn_cam, load_test_map, ortho_setup, in_game_ui).chain(),
+            (despawn_cam_background, despawn_cam, load_test_map, ortho_setup).chain(),
         )
         // the match is over, or the player left it
         .add_systems(OnExit(AppState::InGame), (despawn_in_game_ui, clear_match, clear_targets))
@@ -178,7 +177,6 @@ fn main() {
                 (
                     update_hovered_cell,
                     mouse_move_input_game.run_if(not(is_mouse_on_chat)),
-                    log_map_click,
                 )
                     .chain()
                     .run_if(in_state(AppState::InGame)),

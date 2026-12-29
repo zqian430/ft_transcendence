@@ -19,9 +19,6 @@ const WATER: &[&str] = &["waterlily_A", "waterlily_B", "waterplant_A", "waterpla
 const MUD: &[&str] = &["tree_single_A_cut", "tree_single_B_cut", "waterplant_A", "waterplant_C"];
 const DESERT: &[&str] = &["rock_single_A", "rock_single_B", "rock_single_C", "rock_single_D", "rock_single_E"];
 
-#[derive(Component)]
-pub struct TileVariant;
-
 /// adds 0 to 3 small models: everything comes from the cell, so a cell always looks the same
 pub fn spawn_variant(commands: &mut Commands, asset_server: &AssetServer, pos: Vec2, hex: Hex, terrain: CellTerrain) -> Vec<Entity> {
     let (models, height, scale) = match terrain {
@@ -42,7 +39,6 @@ pub fn spawn_variant(commands: &mut Commands, asset_server: &AssetServer, pos: V
         let path = format!("KayKit_Medieval/Assets/gltf/decoration/nature/{model}.gltf");
 
         let entity = commands.spawn((
-            TileVariant,
             WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset(path))),
             Transform::from_xyz(pos.x + offset.x, height, pos.y + offset.y)
                 .with_rotation(Quat::from_rotation_y(angle))

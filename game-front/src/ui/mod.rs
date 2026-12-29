@@ -2,6 +2,7 @@ mod announcements;
 pub mod card_upgrades;
 pub mod chat;
 mod connection_screen;
+mod effects;
 mod element_screen;
 mod glucide;
 pub mod hand;
@@ -15,6 +16,7 @@ mod result_screen;
 mod search_screen;
 mod server_errors;
 pub mod shared;
+pub mod shop;
 pub mod spectator;
 
 use bevy::prelude::*;
@@ -38,12 +40,14 @@ impl Plugin for UiPlugin {
             announcements::AnnouncementsPlugin,
             card_upgrades::CardUpgradesPlugin,
             chat::ChatPlugin,
+            effects::EffectsPlugin,
             glucide::GlucidePlugin,
             hand::HandPlugin,
             leave_button::LeaveButtonPlugin,
             play_card::PlayCardPlugin,
             players::PlayersListPlugin,
             remaining_time::RemainingTimePlugin,
+            shop::ShopPlugin,
             spectator::SpectatorPlugin,
         ));
     }

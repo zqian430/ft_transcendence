@@ -7,7 +7,7 @@ use game_protocol::{ClientMsg, Element, GameMsg};
 
 use crate::game_state::AppState;
 use crate::network::ToServer;
-use crate::ui::screen::centered_column;
+use crate::ui::shared::{centered_column, ui_text};
 
 /// element, name, effects on the cards (game-server/engine/src/constants.rs), colour
 const ELEMENTS: [(Element, &str, &str, Color); 4] = [
@@ -27,11 +27,7 @@ pub fn element_ui(mut commands: Commands) {
     commands
         .spawn((ElementUi, DespawnOnExit(AppState::ChooseElement), centered_column()))
         .with_children(|screen| {
-            screen.spawn((
-                Text::new("Choose your element"),
-                TextFont::from_font_size(32.0),
-                TextColor::WHITE,
-            ));
+            screen.spawn(ui_text("Choose your element", 32.0, Color::WHITE));
             screen
                 .spawn(Node {
                     // two lines of two on a small screen
@@ -67,10 +63,7 @@ fn spawn_element(row: &mut ChildSpawnerCommands, element: Element, name: &str, e
     .with_children(|button| {
         for (text, size) in [(name, 32.0), (effects, 18.0)] {
             button.spawn((
-                Pickable::IGNORE,
-                Text::new(text),
-                TextFont::from_font_size(size),
-                TextColor::WHITE,
+                ui_text(text, size, Color::WHITE),
                 TextLayout::justify(Justify::Center),
             ));
         }

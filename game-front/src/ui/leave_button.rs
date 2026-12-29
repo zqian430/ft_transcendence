@@ -9,7 +9,7 @@ use game_protocol::{ClientMsg, GameEvent, GameMsg, ServerMsg};
 use crate::game_state::AppState;
 use crate::network::{FromServer, ToServer};
 use crate::players::OtherPlayers;
-use crate::ui::in_game_screen::InGameUi;
+use crate::ui::shared::ui_text;
 
 /// how long the player has to confirm that they surrender
 const CONFIRM_SECONDS: f32 = 4.0;
@@ -44,7 +44,7 @@ pub struct LeaveText;
 pub fn leave_button_ui(mut commands: Commands) {
     commands
         .spawn((
-            InGameUi,
+            DespawnOnExit(AppState::InGame),
             LeaveButton,
             Button,
             Hovered::default(),
@@ -60,10 +60,7 @@ pub fn leave_button_ui(mut commands: Commands) {
         .with_children(|button| {
             button.spawn((
                 LeaveText,
-                Pickable::IGNORE,
-                Text::new(""),
-                TextFont::from_font_size(20.0),
-                TextColor::WHITE,
+                ui_text("", 20.0, Color::WHITE),
             ));
         });
 }

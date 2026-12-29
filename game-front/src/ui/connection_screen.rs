@@ -1,14 +1,13 @@
 use bevy::prelude::*;
 use crate::network::ConnectionStatus;
+use crate::ui::shared::ui_text;
 
 #[derive(Component)]
 pub struct StatusText;
 
 pub fn status_ui(mut commands: Commands) {
     commands.spawn((
-        Text::new(""),
-        TextFont::from_font_size(32.0),
-        TextColor::WHITE,
+        ui_text("", 32.0, Color::WHITE),
         Node {
             position_type: PositionType::Absolute,
             top: Val::Percent(40.0),

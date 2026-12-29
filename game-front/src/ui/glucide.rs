@@ -3,8 +3,9 @@ use bevy::prelude::*;
 use game_protocol::GameEvent;
 use game_protocol::ServerMsg;
 
+use crate::game_state::AppState;
 use crate::network::FromServer;
-use crate::ui::in_game_screen::InGameUi;
+use crate::ui::shared::ui_text;
 
 /// the player's glucide, as last sent by game-server
 /// (the server calls this resource "carbs", the game calls it glucide)
@@ -48,18 +49,15 @@ pub fn receive_glucide(
 /// spawns the glucide HUD once the in-game screen exists
 pub fn glucide_ui(mut commands: Commands) {
     commands.spawn((
-        InGameUi,
+        DespawnOnExit(AppState::InGame),
         GlucideText,
-        Pickable::IGNORE,
         Node {
             position_type: PositionType::Absolute,
             top: GLUCIDE_TOP,
             left: GLUCIDE_LEFT,
             ..default()
         },
-        Text::new(""),
-        TextFont::from_font_size(GLUCIDE_FONT),
-        TextColor(Color::WHITE),
+        ui_text("", GLUCIDE_FONT, Color::WHITE),
     ));
 }
 

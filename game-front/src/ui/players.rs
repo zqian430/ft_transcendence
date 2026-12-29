@@ -4,8 +4,9 @@ use bevy::prelude::*;
 use bevy::text::Strikethrough;
 use game_protocol::PlayerState;
 
+use crate::game_state::AppState;
 use crate::players::OtherPlayers;
-use crate::ui::in_game_screen::InGameUi;
+use crate::ui::shared::{GREY, PANEL_COLOR, PANEL_RADIUS, ui_text};
 use crate::units::models::Side;
 
 /// marker on the panel that contains the list
@@ -19,13 +20,11 @@ const TITLE_FONT: f32 = 20.0;
 const NAME_FONT: f32 = 16.0;
 /// side of the coloured square before each name
 const SQUARE: Val = Val::Px(10.0);
-/// colour of the elements, and of the players who are eliminated
-const GREY: Color = Color::srgb(0.75, 0.75, 0.75);
 
 /// spawns the empty panel, filled by `update_players`
 pub fn players_ui(mut commands: Commands) {
     commands.spawn((
-        InGameUi,
+        DespawnOnExit(AppState::InGame),
         PlayersPanel,
         Pickable::IGNORE,
         Node {
@@ -36,10 +35,10 @@ pub fn players_ui(mut commands: Commands) {
             padding: UiRect::new(Val::Px(12.0), Val::Px(12.0), Val::Px(2.0), Val::Px(8.0)),
             flex_direction: FlexDirection::Column,
             row_gap: Val::Px(2.0),
-            border_radius: BorderRadius::all(Val::Px(6.0)),
+            border_radius: BorderRadius::all(PANEL_RADIUS),
             ..default()
         },
-        BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.85)),
+        BackgroundColor(PANEL_COLOR),
     ));
 }
 
@@ -66,7 +65,7 @@ fn spawn_team(list: &mut ChildSpawnerCommands, title: &str, team: &[PlayerState]
         return;
     }
     list.spawn((
-        label(title, TITLE_FONT, Color::WHITE),
+        ui_text(title, TITLE_FONT, Color::WHITE),
         Node { margin: UiRect::top(Val::Px(6.0)), ..default() },
     ));
     for player in team {
@@ -91,7 +90,7 @@ fn spawn_player(list: &mut ChildSpawnerCommands, player: &PlayerState, side: Sid
             Node { width: SQUARE, height: SQUARE, ..default() },
             BackgroundColor(square),
         ));
-        let mut name = line.spawn(label(&player.name, NAME_FONT, text));
+        let mut name = line.spawn(ui_text(&player.name, NAME_FONT, text));
         if player.eliminated {
             name.insert(Strikethrough);
         }
@@ -101,11 +100,7 @@ fn spawn_player(list: &mut ChildSpawnerCommands, player: &PlayerState, side: Sid
                 Pickable::IGNORE,
                 Node { margin: UiRect::left(Val::Auto), ..default() },
             ))
-            .with_child(label(&format!("{element:?}"), NAME_FONT, GREY));
+            .with_child(ui_text(format!("{element:?}"), NAME_FONT, GREY));
         }
     });
-}
-
-fn label(text: &str, size: f32, color: Color) -> impl Bundle + use<> {
-    (Pickable::IGNORE, Text::new(text), TextFont::from_font_size(size), TextColor(color))
 }

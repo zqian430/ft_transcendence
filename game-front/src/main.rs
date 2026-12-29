@@ -18,7 +18,6 @@ mod units;
 
 use crate::map::draw::draw_map;
 use crate::parse_map::{CurrentMap, load_test_map, receive_map};
-use crate::ui::intro_screen::despawn_intro_ui;
 use game_state::AppState;
 use mouse::{HoveredCell, MapClick, update_hovered_cell};
 use network::{NetworkPlugin, start_connection};
@@ -43,7 +42,6 @@ use ui::chat::{
     Chat, chat_ui, close_chat_field, is_mouse_on_chat, is_typing, receive_chat, update_chat,
     write_message,
 };
-use ui::lobby_screen::despawn_lobby_ui;
 use ui::lobby_screen::join_queue;
 use ui::lobby_screen::{ChosenFormat, choose_format, show_chosen_format};
 use ui::lobby_screen::lobby_ui;
@@ -51,9 +49,8 @@ use ui::lobby_screen::lobby_ui;
 use ui::element_screen::{choose_element, element_ui};
 use ui::elimination::{announce_eliminations, elimination_ui, remove_old_announcements};
 use ui::search_screen::{cancel_search, search_ui, update_search_time};
-use ui::result_screen::{back_to_lobby, despawn_result_ui, result_ui};
+use ui::result_screen::{back_to_lobby, result_ui};
 
-use ui::in_game_screen::despawn_in_game_ui;
 use ui::glucide::{Glucide, glucide_ui, receive_glucide, update_glucide};
 use ui::hand::{CurrentHand, draw_hand, receive_hand};
 use ui::play_card::{cancel_selection, choose_card, play_card, show_chosen_card};
@@ -80,8 +77,6 @@ use units::hover::HoverPlugin;
 use map::fog::FogPlugin;
 use map::resource_owners::ResourceOwnersPlugin;
 
-use camera::persp_cam::despawn_cam;
-use camera::persp_cam::despawn_cam_background;
 use camera::persp_cam::light_setup;
 use camera::persp_cam::perspective_setup;
 
@@ -128,7 +123,6 @@ fn main() {
         .add_systems(Startup, status_ui)
         // intro
         .add_systems(OnEnter(AppState::Intro), (intro_ui, spawn_rect_transition))
-        .add_systems(OnExit(AppState::Intro), despawn_intro_ui)
         .add_systems(Update, keyboard_input.run_if(in_state(AppState::Intro)))
         .add_systems(Update, tick_rect_transition)
         // connection
@@ -144,7 +138,6 @@ fn main() {
         .init_resource::<ChosenFormat>()
         .add_observer(choose_format)
         .add_systems(Update, show_chosen_format.run_if(in_state(AppState::Lobby)))
-        .add_systems(OnExit(AppState::Lobby), despawn_lobby_ui)
         .add_systems(
             Update,
             keyboard_input_lobby.run_if(in_state(AppState::Lobby)),
@@ -160,10 +153,10 @@ fn main() {
         // in_game
         .add_systems(
             OnEnter(AppState::InGame),
-            (despawn_cam_background, despawn_cam, load_test_map, ortho_setup).chain(),
+            (load_test_map, ortho_setup).chain(),
         )
         // the match is over, or the player left it
-        .add_systems(OnExit(AppState::InGame), (despawn_in_game_ui, clear_match, clear_targets))
+        .add_systems(OnExit(AppState::InGame), (clear_match, clear_targets))
         // the page hides the friends panel during a match
         .add_systems(OnEnter(AppState::InGame), page::match_started)
         .add_systems(OnExit(AppState::InGame), page::match_ended)
@@ -190,7 +183,6 @@ fn main() {
             OnEnter(AppState::Stats),
             (perspective_setup, result_ui),
         )
-        .add_systems(OnExit(AppState::Stats), despawn_result_ui)
         .add_observer(back_to_lobby)
         // units and buildings
         .add_systems(Update, receive_units.after(receive_players))

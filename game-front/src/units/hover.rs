@@ -4,6 +4,7 @@ use bevy::prelude::*;
 use hexx::HexLayout;
 
 use crate::game_state::AppState;
+use crate::map::marks::{Mark, lying_on};
 use crate::mouse::HoveredCell;
 
 // flat hexagon drawn on the cell under the mouse, slightly smaller than a cell
@@ -15,78 +16,42 @@ const HOVER_COLOR: Color = Color::srgba(1.0, 1.0, 1.0, 0.35);
 
 /// the one entity drawn on the hovered cell
 #[derive(Component)]
-pub struct HoverHighlight;
+struct HoverHighlight;
 
-/// mesh and material for the hover highlight, created once and shared
 #[derive(Resource)]
-pub struct HoverModel {
-    mesh: Handle<Mesh>,
-    material: Handle<StandardMaterial>,
-}
+struct HoverModel(Mark);
 
 impl FromWorld for HoverModel {
     fn from_world(world: &mut World) -> Self {
-        let mut meshes = world.resource_mut::<Assets<Mesh>>();
-        let mesh = meshes.add(RegularPolygon::new(HOVER_RADIUS, 6));
-
-        let mut materials = world.resource_mut::<Assets<StandardMaterial>>();
-        let material = materials.add(StandardMaterial {
-            base_color: HOVER_COLOR,
-            unlit: true,
-            alpha_mode: AlphaMode::Blend,
-            ..default()
-        });
-
-        HoverModel { mesh, material }
+        HoverModel(Mark::new(world, RegularPolygon::new(HOVER_RADIUS, 6), HOVER_COLOR))
     }
+}
+
+/// hidden until the mouse is on a cell
+fn spawn_highlight(mut commands: Commands, model: Res<HoverModel>) {
+    commands.spawn((
+        DespawnOnExit(AppState::InGame),
+        HoverHighlight,
+        model.0.at(Transform::default()),
+        Visibility::Hidden,
+    ));
 }
 
 /// draw the hover highlight on the cell under the mouse
-pub fn show_hovered_cell(
-    mut commands: Commands,
+fn show_hovered_cell(
     hovered: Res<HoveredCell>,
-    model: Res<HoverModel>,
-    mut highlight: Query<(&mut Transform, &mut Visibility), With<HoverHighlight>>,
+    highlight: Single<(&mut Transform, &mut Visibility), With<HoverHighlight>>,
 ) {
-    let changed = hovered.is_changed();
-    let mut found = false;
-    let mut just_hidden = false;
-
-    for (mut transform, mut visibility) in highlight.iter_mut() {
-        found = true;
-        if *visibility == Visibility::Hidden && hovered.0.is_some() {
-            just_hidden = true;
-        }
-        if changed || just_hidden {
-            match hovered.0 {
-                Some(hex) => {
-                    let p = HexLayout::pointy().hex_to_world_pos(hex);
-                    *transform = Transform::from_translation(Vec3::new(p.x, HOVER_HEIGHT, p.y))
-                        .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2));
-                    *visibility = Visibility::Inherited;
-                }
-                None => *visibility = Visibility::Hidden,
-            }
-        }
+    if !hovered.is_changed() {
+        return;
     }
-
-    if !found {
-        commands.spawn((
-            HoverHighlight,
-            Mesh3d(model.mesh.clone()),
-            MeshMaterial3d(model.material.clone()),
-            Visibility::Hidden,
-        ));
-    }
-}
-
-/// despawn the hover highlight so a new match spawns a new one
-pub fn remove_hover_highlight(
-    mut commands: Commands,
-    highlight: Query<Entity, With<HoverHighlight>>,
-) {
-    for entity in highlight.iter() {
-        commands.entity(entity).despawn();
+    let (mut transform, mut visibility) = highlight.into_inner();
+    match hovered.0 {
+        Some(hex) => {
+            *transform = lying_on(HexLayout::pointy().hex_to_world_pos(hex), HOVER_HEIGHT);
+            *visibility = Visibility::Inherited;
+        }
+        None => *visibility = Visibility::Hidden,
     }
 }
 
@@ -95,12 +60,12 @@ pub struct HoverPlugin;
 impl Plugin for HoverPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<HoverModel>()
+            .add_systems(OnEnter(AppState::InGame), spawn_highlight)
             .add_systems(
                 Update,
                 show_hovered_cell
                     .after(crate::mouse::update_hovered_cell)
                     .run_if(in_state(AppState::InGame)),
-            )
-            .add_systems(OnExit(AppState::InGame), remove_hover_highlight);
+            );
     }
 }

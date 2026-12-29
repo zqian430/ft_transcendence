@@ -1,6 +1,7 @@
 use bevy::camera::ScalingMode;
 use bevy::prelude::*;
 
+use crate::game_state::AppState;
 use crate::parse_map::CurrentMap;
 
 #[derive(Component)]
@@ -31,5 +32,6 @@ pub fn ortho_setup(mut commands: Commands, map: Res<CurrentMap>) {
         }),
         Transform::from_translation(offset + target).looking_at(target, Vec3::Y),
         OrthoCam,
+        DespawnOnExit(AppState::InGame),
     ));
 }

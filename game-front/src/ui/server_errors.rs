@@ -4,6 +4,7 @@
 use bevy::prelude::*;
 
 use crate::network::FromServer;
+use crate::ui::shared::ui_text;
 use game_protocol::{GameEvent, ServerMsg};
 
 /// how many seconds an error message stays on screen
@@ -67,15 +68,12 @@ pub fn receive_errors(
         }
         added_this_frame.push(text);
         commands.entity(*list).with_child((
-            Text::new(sentence(text)),
-            TextFont::from_font_size(22.0),
-            TextColor(Color::srgb(1.0, 0.8, 0.75)),
+            ui_text(sentence(text), 22.0, Color::srgb(1.0, 0.8, 0.75)),
             BackgroundColor(Color::srgba(0.25, 0.0, 0.0, 0.8)),
             Node {
                 padding: UiRect::axes(Val::Px(12.0), Val::Px(4.0)),
                 ..default()
             },
-            Pickable::IGNORE,
             ErrorMessage {
                 text: text.clone(),
                 timer: Timer::from_seconds(ERROR_SECONDS, TimerMode::Once),

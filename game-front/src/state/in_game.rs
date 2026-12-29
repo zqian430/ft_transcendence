@@ -55,7 +55,7 @@ pub fn mouse_move_input_game(
     let Ok((mut transform, projection)) = camera.single_mut() else {
         return;
     };
-    let Projection::Orthographic(ortho) = &*projection else {
+    let Projection::Orthographic(ortho) = projection else {
         return;
     };
 

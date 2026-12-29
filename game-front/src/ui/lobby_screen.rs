@@ -3,11 +3,9 @@ use bevy::prelude::*;
 use bevy::ui_widgets::{Activate, Button};
 use game_protocol::{ClientMsg, DeckMsg, MatchmakingMsg, TeamMode};
 
+use crate::game_state::AppState;
 use crate::network::ToServer;
-use crate::ui::screen::{centered_column, spawn_button};
-
-#[derive(Component)]
-pub struct LobbyUi;
+use crate::ui::shared::{centered_column, spawn_button, ui_text};
 
 #[derive(Component)]
 pub struct PlayButton;
@@ -60,16 +58,12 @@ const DEFAULT_DECK: [&str; 8] = [
 pub fn lobby_ui(mut commands: Commands) {
     commands
         .spawn((
-            LobbyUi,
+            DespawnOnExit(AppState::Lobby),
             centered_column(),
         ))
         .with_children(|screen| {
             for (title, team_mode) in MODES {
-                screen.spawn((
-                    Text::new(title),
-                    TextFont::from_font_size(20.0),
-                    TextColor::WHITE,
-                ));
+                screen.spawn(ui_text(title, 20.0, Color::WHITE));
                 screen
                     .spawn(Node {
                         column_gap: Val::Px(12.0),
@@ -99,12 +93,7 @@ fn spawn_format(row: &mut ChildSpawnerCommands, index: usize, label: &str) {
         BackgroundColor(FORMAT_COLOR),
     ))
     .with_children(|button| {
-        button.spawn((
-            Pickable::IGNORE,
-            Text::new(label),
-            TextFont::from_font_size(20.0),
-            TextColor::WHITE,
-        ));
+        button.spawn(ui_text(label, 20.0, Color::WHITE));
     });
 }
 
@@ -151,10 +140,4 @@ pub fn join_queue(
         team_mode: format.team_mode,
         nb_teams: format.nb_teams,
     })));
-}
-
-pub fn despawn_lobby_ui(mut commands: Commands, query: Query<Entity, With<LobbyUi>>) {
-    for entity in &query {
-        commands.entity(entity).despawn();
-    }
 }

@@ -7,7 +7,7 @@ use bevy::prelude::*;
 use game_protocol::CellTerrain;
 use hexx::Hex;
 
-use crate::map::models::{TILE_SCALE, model};
+use crate::map::models::{TILE_SCALE, place};
 use crate::map::random::hash_hex;
 
 const MAX_MODELS: u32 = 3;
@@ -39,8 +39,8 @@ pub fn spawn_variant(commands: &mut Commands, asset_server: &AssetServer, pos: V
         let transform = Transform::from_xyz(pos.x + offset.x, height, pos.y + offset.y)
             .with_rotation(Quat::from_rotation_y(angle))
             .with_scale(Vec3::splat(scale * TILE_SCALE));
-        let entity = commands.spawn(model(asset_server, &format!("decoration/nature/{name}"), transform));
-        spawned.push(entity.id());
+        let path = format!("decoration/nature/{name}");
+        spawned.push(place(commands, asset_server, &path, transform));
     }
     spawned
 }

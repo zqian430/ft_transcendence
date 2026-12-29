@@ -1,14 +1,18 @@
+use std::collections::HashSet;
+
 use bevy::prelude::*;
 use game_protocol::{ClientMsg, EntityId, GameMsg, Target, UpdateCardTarget};
 use hexx::HexLayout;
 
 use crate::camera::ortho_cam::OrthoCam;
+use crate::map::marks::Mark;
 use crate::mouse::MapClick;
 use crate::network::ToServer;
 use crate::players::OtherPlayers;
 use crate::selection::Selection;
 use crate::units::deployed::{Deployed, Units};
 use crate::units::models::Side;
+use crate::units::ring::show_rings;
 use crate::units::target::Targets;
 
 // flat ring drawn under the unit the player currently controls
@@ -16,38 +20,21 @@ const RING_COLOR: Color = Color::srgb(1.0, 0.85, 0.2);
 // the hexagon radius is 1, so the ring is a thin flat torus around the unit
 const RING_INNER: f32 = 0.4;
 const RING_OUTER: f32 = 0.5;
-const RING_HEIGHT: f32 = 0.1;
 
 // two clicks within this many seconds count as a double click
 const DOUBLE_CLICK_SECS: f32 = 0.4;
 
 /// a flat ring shown under the selected unit so the player sees what is selected
-#[derive(Component)]
+#[derive(Component, Default)]
 pub struct SelectionRing;
 
 /// mesh and material for the selection ring, created once and shared by all rings
 #[derive(Resource)]
-pub struct SelectionRingModel {
-    mesh: Handle<Mesh>,
-    material: Handle<StandardMaterial>,
-}
+pub struct SelectionRingModel(Mark);
 
 impl FromWorld for SelectionRingModel {
     fn from_world(world: &mut World) -> Self {
-        let mut meshes = world.resource_mut::<Assets<Mesh>>();
-        let mesh = meshes.add(Torus::new(RING_INNER, RING_OUTER));
-
-        let mut materials = world.resource_mut::<Assets<StandardMaterial>>();
-        let material = materials.add(StandardMaterial {
-            base_color: RING_COLOR,
-            unlit: true,
-            ..default()
-        });
-
-        SelectionRingModel {
-            mesh,
-            material,
-        }
+        SelectionRingModel(Mark::new(world, Torus::new(RING_INNER, RING_OUTER), RING_COLOR))
     }
 }
 
@@ -171,28 +158,9 @@ pub fn show_selected_units(
         }
     }
 
-    let selected: Vec<Entity> = match &*selection {
+    let selected: HashSet<Entity> = match &*selection {
         Selection::Units(ids) => ids.iter().filter_map(|id| units.entities.get(id).copied()).collect(),
-        _ => Vec::new(),
+        _ => HashSet::new(),
     };
-
-    // despawn the rings whose parent is not selected
-    for (ring, parent) in rings.iter() {
-        if !selected.contains(&parent.0) {
-            commands.entity(ring).despawn();
-        }
-    }
-
-    // give a ring to each selected unit that has none
-    for unit in selected {
-        let has_ring = rings.iter().any(|(_, parent)| parent.0 == unit);
-        if !has_ring {
-            commands.entity(unit).with_child((
-                SelectionRing,
-                Mesh3d(model.mesh.clone()),
-                MeshMaterial3d(model.material.clone()),
-                Transform::from_xyz(0.0, RING_HEIGHT, 0.0),
-            ));
-        }
-    }
+    show_rings(&mut commands, &selected, &rings, &model.0);
 }

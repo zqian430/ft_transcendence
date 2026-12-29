@@ -52,8 +52,8 @@ fn has(team: &[PlayerState], name: &str) -> bool {
 }
 
 /// a player of whom only the name is known
-fn unknown(name: &String) -> PlayerState {
-    PlayerState { name: name.clone(), element: None, eliminated: false }
+fn unknown(name: &str) -> PlayerState {
+    PlayerState { name: name.to_string(), element: None, eliminated: false }
 }
 
 /// keeps the players the same as what the server says. Runs before what needs to know who is who
@@ -61,8 +61,8 @@ pub fn receive_players(mut messages: MessageReader<FromServer>, mut players: Res
     for FromServer(message) in messages.read() {
         match message {
             ServerMsg::Matchmaking(MatchmakingEvent::MatchFound { teammates, opponents }) => {
-                players.teammates = teammates.iter().map(unknown).collect();
-                players.opponents = opponents.iter().map(unknown).collect();
+                players.teammates = teammates.iter().map(|name| unknown(name)).collect();
+                players.opponents = opponents.iter().map(|name| unknown(name)).collect();
                 players.allies.clear();
             }
             // at the start, and after a reload of the page
@@ -101,8 +101,8 @@ mod tests {
 
     fn players() -> OtherPlayers {
         OtherPlayers {
-            teammates: vec![unknown(&"tom".to_string())],
-            opponents: vec![unknown(&"bob".to_string()), unknown(&"eve".to_string())],
+            teammates: vec![unknown("tom")],
+            opponents: vec![unknown("bob"), unknown("eve")],
             allies: vec!["eve".to_string()],
         }
     }

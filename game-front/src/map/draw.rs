@@ -4,10 +4,10 @@ use bevy::prelude::*;
 use game_protocol::CellTerrain;
 use hexx::{Hex, HexLayout};
 
-use crate::map::models::{TILE_SCALE, model, on_cell};
+use crate::map::models::{TILE_SCALE, on_cell, place};
 use crate::map::random::{hash_hex, pick};
 use crate::map::variants::spawn_variant;
-use crate::map::water::{choose_coast, water_model, water_neighbors};
+use crate::map::water::{choose_coast, spawn_water, water_neighbors};
 use crate::parse_map::CurrentMap;
 
 const GRASS: &str = "tiles/base/hex_grass";
@@ -65,38 +65,38 @@ pub fn draw_map(mut commands: Commands, mut current: ResMut<CurrentMap>, asset_s
 
         // a base or a well takes the whole cell: no tree, rock or mountain on it
         if map.bases.contains(hex) {
-            commands.spawn(model(&asset_server, GRASS, on_cell(pos)));
+            place(&mut commands, &asset_server, GRASS, on_cell(pos));
             let transform = on_cell(pos).with_scale(Vec3::splat(0.5 * TILE_SCALE));
-            commands.spawn(model(&asset_server, CASTLE, transform));
+            place(&mut commands, &asset_server, CASTLE, transform);
             continue;
         }
         if map.resources.contains(hex) {
-            commands.spawn(model(&asset_server, GRASS, on_cell(pos)));
+            place(&mut commands, &asset_server, GRASS, on_cell(pos));
             spawn_well(&mut commands, &asset_server, pos);
             continue;
         }
         let terrain = map.cells[hex].terrain;
         match terrain {
             CellTerrain::Plain => {
-                commands.spawn(model(&asset_server, GRASS, on_cell(pos)));
+                place(&mut commands, &asset_server, GRASS, on_cell(pos));
                 if let Some(decoration) = plain_decoration(*hex) {
-                    commands.spawn(model(&asset_server, decoration, on_cell(pos)));
+                    place(&mut commands, &asset_server, decoration, on_cell(pos));
                 }
             }
             CellTerrain::Forest => {
-                commands.spawn(model(&asset_server, GRASS, on_cell(pos)));
-                commands.spawn(model(&asset_server, pick(*hex, FORESTS), on_cell(pos)));
+                place(&mut commands, &asset_server, GRASS, on_cell(pos));
+                place(&mut commands, &asset_server, pick(*hex, FORESTS), on_cell(pos));
             }
             CellTerrain::Mountain => {
-                commands.spawn(model(&asset_server, GRASS, on_cell(pos)));
-                commands.spawn(model(&asset_server, pick(*hex, MOUNTAINS), on_cell(pos)));
+                place(&mut commands, &asset_server, GRASS, on_cell(pos));
+                place(&mut commands, &asset_server, pick(*hex, MOUNTAINS), on_cell(pos));
             }
             CellTerrain::Mud => {
-                commands.spawn(model(&asset_server, MUD, on_cell(pos)));
+                place(&mut commands, &asset_server, MUD, on_cell(pos));
                 spawn_variant(&mut commands, &asset_server, pos, *hex, terrain);
             }
             CellTerrain::Desert => {
-                commands.spawn(model(&asset_server, DESERT, on_cell(pos)));
+                place(&mut commands, &asset_server, DESERT, on_cell(pos));
                 spawn_variant(&mut commands, &asset_server, pos, *hex, terrain);
             }
             CellTerrain::Water => {
@@ -110,7 +110,7 @@ pub fn draw_map(mut commands: Commands, mut current: ResMut<CurrentMap>, asset_s
                 } else {
                     Vec::new()
                 };
-                models.push(commands.spawn(water_model(&asset_server, pos, coast)).id());
+                models.push(spawn_water(&mut commands, &asset_server, pos, coast));
                 map.water.insert(*hex, models);
             }
         }
@@ -132,10 +132,10 @@ fn plain_decoration(hex: Hex) -> Option<&'static str> {
 /// a resource point: a well in the middle, with things around it
 fn spawn_well(commands: &mut Commands, asset_server: &AssetServer, pos: Vec2) {
     let transform = on_cell(pos).with_scale(Vec3::splat(1.4 * TILE_SCALE));
-    commands.spawn(model(asset_server, WELL, transform));
+    place(commands, asset_server, WELL, transform);
     for (path, distance, angle) in WELL_PROPS {
         let offset = Vec2::from_angle(angle.to_radians()) * *distance * TILE_SCALE;
         let transform = on_cell(pos + offset).with_scale(Vec3::splat(1.5 * TILE_SCALE));
-        commands.spawn(model(asset_server, path, transform));
+        place(commands, asset_server, path, transform);
     }
 }

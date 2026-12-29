@@ -4,8 +4,9 @@
 
 use bevy::prelude::*;
 
+use crate::game_state::AppState;
 use crate::network::FromServer;
-use crate::ui::in_game_screen::InGameUi;
+use crate::ui::shared::{clock, ui_text};
 use game_protocol::{GameEvent, ServerMsg};
 
 /// when the game ends, in seconds on the real clock
@@ -21,7 +22,7 @@ const TOP: Val = Val::Px(12.0);
 /// font size of the remaining-time text
 const FONT_SIZE: f32 = 32.0;
 /// when the text turns red: the last minute of the game
-const LAST_MINUTE_SECS: u32 = 60;
+const LAST_MINUTE_SECS: u64 = 60;
 /// colour of the text in the last minute
 const RED: Color = Color::srgb(1.0, 0.35, 0.3);
 
@@ -43,7 +44,7 @@ pub fn receive_remaining_time(
 pub fn remaining_time_ui(mut commands: Commands) {
     commands
         .spawn((
-            InGameUi,
+            DespawnOnExit(AppState::InGame),
             Pickable::IGNORE,
             Node {
                 position_type: PositionType::Absolute,
@@ -57,10 +58,7 @@ pub fn remaining_time_ui(mut commands: Commands) {
         .with_children(|parent| {
             parent.spawn((
                 RemainingTimeText,
-                Pickable::IGNORE,
-                Text::new(""),
-                TextFont::from_font_size(FONT_SIZE),
-                TextColor(Color::WHITE),
+                ui_text("", FONT_SIZE, Color::WHITE),
             ));
         });
 }
@@ -72,8 +70,8 @@ pub fn update_remaining_time(
     time: Res<Time<Real>>,
     end: Res<GameEnd>,
 ) {
-    let seconds_left = (end.0 - time.elapsed_secs_f64()).max(0.0).ceil() as u32;
-    let new_text = format!("{}:{:02}", seconds_left / 60, seconds_left % 60);
+    let seconds_left = (end.0 - time.elapsed_secs_f64()).max(0.0).ceil() as u64;
+    let new_text = clock(seconds_left);
     let new_color = if seconds_left <= LAST_MINUTE_SECS {
         RED
     } else {

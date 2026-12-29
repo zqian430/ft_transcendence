@@ -1,13 +1,13 @@
 //! The fog of war: the explored cells the player does not see right now are darker.
 
 use std::collections::HashSet;
-use std::f32::consts::FRAC_PI_2;
 
 use bevy::prelude::*;
 use game_protocol::{GameEvent, ServerMsg};
 use hexx::{Hex, HexLayout};
 
 use crate::game_state::AppState;
+use crate::map::marks::{Mark, lying_on};
 use crate::network::FromServer;
 use crate::parse_map::CurrentMap;
 
@@ -52,25 +52,12 @@ pub fn receive_vision(mut messages: MessageReader<FromServer>, mut vision: ResMu
 pub struct FogCell(Hex);
 
 #[derive(Resource)]
-pub struct FogModel {
-    mesh: Handle<Mesh>,
-    material: Handle<StandardMaterial>,
-}
+pub struct FogModel(Mark);
 
 impl FromWorld for FogModel {
     fn from_world(world: &mut World) -> Self {
-        let mut meshes = world.resource_mut::<Assets<Mesh>>();
-        let mesh = meshes.add(Extrusion::new(RegularPolygon::new(FOG_RADIUS, 6), FOG_HEIGHT));
-
-        let mut materials = world.resource_mut::<Assets<StandardMaterial>>();
-        let material = materials.add(StandardMaterial {
-            base_color: FOG_COLOR,
-            unlit: true,
-            alpha_mode: AlphaMode::Blend,
-            ..default()
-        });
-
-        FogModel { mesh, material }
+        let shape = Extrusion::new(RegularPolygon::new(FOG_RADIUS, 6), FOG_HEIGHT);
+        FogModel(Mark::new(world, shape, FOG_COLOR))
     }
 }
 
@@ -89,13 +76,11 @@ pub fn spawn_fog(
         if existing.contains(hex) {
             continue;
         }
-        let p = layout.hex_to_world_pos(*hex);
+        let pos = layout.hex_to_world_pos(*hex);
         commands.spawn((
+            DespawnOnExit(AppState::InGame),
             FogCell(*hex),
-            Mesh3d(model.mesh.clone()),
-            MeshMaterial3d(model.material.clone()),
-            Transform::from_translation(Vec3::new(p.x, FOG_HEIGHT / 2.0, p.y))
-                .with_rotation(Quat::from_rotation_x(-FRAC_PI_2)),
+            model.0.at(lying_on(pos, FOG_HEIGHT / 2.0)),
             Visibility::Hidden,
         ));
     }
@@ -121,11 +106,8 @@ pub fn show_fog(
     }
 }
 
-pub fn clear_fog(mut commands: Commands, mut vision: ResMut<Vision>, fog: Query<Entity, With<FogCell>>) {
+pub fn clear_vision(mut vision: ResMut<Vision>) {
     vision.visible.clear();
-    for entity in fog.iter() {
-        commands.entity(entity).despawn();
-    }
 }
 
 pub struct FogPlugin;
@@ -144,6 +126,6 @@ impl Plugin for FogPlugin {
                 )
                     .chain(),
             )
-            .add_systems(OnExit(AppState::InGame), clear_fog);
+            .add_systems(OnExit(AppState::InGame), clear_vision);
     }
 }

@@ -2,6 +2,8 @@
 
 use bevy::prelude::*;
 
+use crate::game_state::AppState;
+
 /// makes a tile as large as a cell of `HexLayout::pointy()`: sqrt(3) / 2
 pub const TILE_SCALE: f32 = 0.866_025_4;
 
@@ -17,4 +19,9 @@ pub fn model(asset_server: &AssetServer, path: &str, transform: Transform) -> im
 /// in the middle of a cell, at the size of a tile
 pub fn on_cell(pos: Vec2) -> Transform {
     Transform::from_xyz(pos.x, 0.0, pos.y).with_scale(Vec3::splat(TILE_SCALE))
+}
+
+/// spawns a model of the map, removed at the end of the match
+pub fn place(commands: &mut Commands, asset_server: &AssetServer, path: &str, transform: Transform) -> Entity {
+    commands.spawn((DespawnOnExit(AppState::InGame), model(asset_server, path, transform))).id()
 }

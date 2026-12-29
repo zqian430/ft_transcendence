@@ -1,5 +1,7 @@
 use bevy::prelude::*;
 
+use crate::game_state::AppState;
+
 #[derive(Component)]
 pub struct PerspectiveCam;
 
@@ -26,10 +28,12 @@ pub fn perspective_setup(
         }),
         Transform::from_xyz(0.0, 3.0, 8.0).looking_at(Vec3::new(0.0, 1.0, 0.0), Vec3::Y),
         PerspectiveCam,
+        DespawnOnEnter(AppState::InGame),
     ));
 
     commands.spawn((
         CamBackground,
+        DespawnOnEnter(AppState::InGame),
         WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset("model.gltf"))),
     ));
 }
@@ -43,16 +47,4 @@ pub fn light_setup(mut commands: Commands) {
         },
         Transform::from_xyz(1.0, 5.0, 1.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
-}
-
-pub fn despawn_cam_background(mut commands: Commands, query: Query<Entity, With<CamBackground>>) {
-    for entity in &query {
-        commands.entity(entity).despawn();
-    }
-}
-
-pub fn despawn_cam(mut commands: Commands, query: Query<Entity, With<PerspectiveCam>>) {
-    for entity in &query {
-        commands.entity(entity).despawn();
-    }
 }

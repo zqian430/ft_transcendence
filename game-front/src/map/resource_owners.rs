@@ -7,9 +7,10 @@ use game_protocol::{GameEvent, ServerMsg};
 use hexx::{Hex, HexLayout};
 
 use crate::game_state::AppState;
+use crate::map::marks::unlit;
 use crate::network::FromServer;
 use crate::players::OtherPlayers;
-use crate::units::models::Side;
+use crate::units::models::{Side, SideMaterials};
 
 // inner radius of the ring drawn around a resource point's well
 const FLAG_INNER: f32 = 0.8;
@@ -33,49 +34,14 @@ pub struct OwnerFlag {
 #[derive(Resource)]
 pub struct FlagModel {
     mesh: Handle<Mesh>,
-    materials: [Handle<StandardMaterial>; 4],
+    materials: SideMaterials,
 }
 
 impl FromWorld for FlagModel {
     fn from_world(world: &mut World) -> Self {
-        let mut meshes = world.resource_mut::<Assets<Mesh>>();
-        let mesh = meshes.add(Torus::new(FLAG_INNER, FLAG_OUTER));
-
-        let mut assets = world.resource_mut::<Assets<StandardMaterial>>();
-        let materials = [
-            assets.add(StandardMaterial {
-                base_color: Side::Mine.color(),
-                unlit: true,
-                ..default()
-            }),
-            assets.add(StandardMaterial {
-                base_color: Side::Teammate.color(),
-                unlit: true,
-                ..default()
-            }),
-            assets.add(StandardMaterial {
-                base_color: Side::Opponent.color(),
-                unlit: true,
-                ..default()
-            }),
-            assets.add(StandardMaterial {
-                base_color: Side::Neutral.color(),
-                unlit: true,
-                ..default()
-            }),
-        ];
-
-        FlagModel { mesh, materials }
-    }
-}
-
-impl FlagModel {
-    pub fn material(&self, side: Side) -> Handle<StandardMaterial> {
-        match side {
-            Side::Mine => self.materials[0].clone(),
-            Side::Teammate => self.materials[1].clone(),
-            Side::Opponent => self.materials[2].clone(),
-            Side::Neutral => self.materials[3].clone(),
+        FlagModel {
+            mesh: world.resource_mut::<Assets<Mesh>>().add(Torus::new(FLAG_INNER, FLAG_OUTER)),
+            materials: SideMaterials::new(world, unlit),
         }
     }
 }
@@ -137,24 +103,18 @@ pub fn show_resource_owners(
         }
         let p = HexLayout::pointy().hex_to_world_pos(*cell);
         commands.spawn((
+            DespawnOnExit(AppState::InGame),
             OwnerFlag { cell: *cell, side: *side },
             Mesh3d(model.mesh.clone()),
-            MeshMaterial3d(model.material(*side)),
+            MeshMaterial3d(model.materials.get(*side)),
             Transform::from_xyz(p.x, FLAG_HEIGHT, p.y),
         ));
     }
 }
 
-/// forget every holder and remove all rings when the match ends
-pub fn clear_resource_owners(
-    mut commands: Commands,
-    mut owners: ResMut<ResourceOwners>,
-    flags: Query<Entity, With<OwnerFlag>>,
-) {
+/// forget every holder when the match ends
+pub fn clear_resource_owners(mut owners: ResMut<ResourceOwners>) {
     owners.0.clear();
-    for entity in flags.iter() {
-        commands.entity(entity).despawn();
-    }
 }
 
 pub struct ResourceOwnersPlugin;

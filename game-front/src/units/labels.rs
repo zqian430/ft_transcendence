@@ -3,6 +3,8 @@
 use bevy::prelude::*;
 
 use crate::camera::ortho_cam::OrthoCam;
+use crate::game_state::AppState;
+use crate::ui::shared::ui_text;
 use crate::units::deployed::Deployed;
 use crate::units::models::Side;
 
@@ -34,6 +36,7 @@ pub fn spawn_labels(
     for (unit_entity, deployed) in &new {
         commands
             .spawn((
+                DespawnOnExit(AppState::InGame),
                 UnitLabel(unit_entity),
                 Visibility::Hidden,
                 GlobalZIndex(-1),
@@ -51,12 +54,7 @@ pub fn spawn_labels(
                 if deployed.side != Side::Mine
                     && let Some(owner) = &deployed.owner
                 {
-                    parent.spawn((
-                        Pickable::IGNORE,
-                        Text::new(owner.clone()),
-                        TextFont::from_font_size(LABEL_FONT),
-                        TextColor(Color::WHITE),
-                    ));
+                    parent.spawn(ui_text(owner.clone(), LABEL_FONT, Color::WHITE));
                 }
                 // dark background of the bar
                 parent
@@ -84,10 +82,7 @@ pub fn spawn_labels(
                 // health number
                 parent.spawn((
                     HealthText(unit_entity),
-                    Pickable::IGNORE,
-                    Text::new(deployed.health.to_string()),
-                    TextFont::from_font_size(LABEL_FONT),
-                    TextColor(Color::WHITE),
+                    ui_text(deployed.health.to_string(), LABEL_FONT, Color::WHITE),
                 ));
             });
     }

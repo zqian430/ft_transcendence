@@ -3,8 +3,6 @@
 use bevy::prelude::*;
 use game_protocol::{GameEvent, ServerMsg};
 
-use crate::camera::ortho_cam::OrthoCam;
-use crate::camera::persp_cam::CamBackground;
 use crate::game_state::AppState;
 use crate::mouse::HoveredCell;
 use crate::network::FromServer;
@@ -14,7 +12,6 @@ use crate::selection::Selection;
 use crate::ui::chat::Chat;
 use crate::ui::hand::CurrentHand;
 use crate::units::deployed::{Deployed, Units};
-use crate::units::labels::UnitLabel;
 
 /// how the last match ended for the player
 #[derive(Resource, Default, Clone, Copy, PartialEq, Debug)]
@@ -49,16 +46,11 @@ pub fn receive_result(
     }
 }
 
-/// the models of the map: they have no parent, unlike the ones of the units
-type MapModel = (With<WorldAssetRoot>, Without<ChildOf>, Without<CamBackground>);
-
-/// removes the map, the units and the camera: the next match starts from nothing
-pub fn clear_match(
-    mut commands: Commands,
-    old: Query<Entity, Or<(MapModel, With<Deployed>, With<UnitLabel>, With<OrthoCam>)>>,
-) {
-    for entity in &old {
-        commands.entity(entity).despawn();
+/// forgets the match and removes the units: the next match starts from nothing.
+/// The rest of the screen has a `DespawnOnExit`, but the units can arrive when the map is not open
+pub fn clear_match(mut commands: Commands, units: Query<Entity, With<Deployed>>) {
+    for unit in &units {
+        commands.entity(unit).despawn();
     }
     commands.insert_resource(CurrentMap::default());
     commands.insert_resource(CurrentHand::default());

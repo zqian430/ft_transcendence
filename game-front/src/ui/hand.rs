@@ -4,8 +4,9 @@ use bevy::ui_widgets::Button;
 use game_protocol::GameEvent;
 use game_protocol::ServerMsg;
 
+use crate::game_state::AppState;
 use crate::network::FromServer;
-use crate::ui::in_game_screen::InGameUi;
+use crate::ui::shared::ui_text;
 
 /// the cards the player can play, and their costs
 #[derive(Resource, Default)]
@@ -67,7 +68,7 @@ pub fn draw_hand(
 
     commands
         .spawn((
-            InGameUi,
+            DespawnOnExit(AppState::InGame),
             CardHand,
             // the row covers the full width: only the cards must stop the mouse
             Pickable::IGNORE,
@@ -105,10 +106,7 @@ pub fn draw_hand(
                     ))
                     .with_children(|card| {
                         card.spawn((
-                            Pickable::IGNORE,
-                            Text::new(cost.to_string()),
-                            TextFont::from_font_size(24.0),
-                            TextColor(DARK),
+                            ui_text(cost.to_string(), 24.0, DARK),
                             Node {
                                 position_type: PositionType::Absolute,
                                 top: Val::Px(12.0),
@@ -117,10 +115,7 @@ pub fn draw_hand(
                             },
                         ));
                         card.spawn((
-                            Pickable::IGNORE,
-                            Text::new(name),
-                            TextFont::from_font_size(16.0),
-                            TextColor(DARK),
+                            ui_text(name, 16.0, DARK),
                             TextLayout::justify(Justify::Center),
                             Node {
                                 position_type: PositionType::Absolute,

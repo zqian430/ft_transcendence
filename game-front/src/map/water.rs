@@ -6,7 +6,7 @@ use bevy::prelude::*;
 use game_protocol::{Cell, CellTerrain};
 use hexx::{EdgeDirection, Hex};
 
-use crate::map::models::{model, on_cell};
+use crate::map::models::{on_cell, place};
 
 const WATER: &str = "tiles/base/hex_water";
 
@@ -72,8 +72,8 @@ pub fn choose_coast(water: [bool; 6]) -> Option<CoastChoice> {
 }
 
 /// the tile of a water cell: open water, or a coast turned towards the land
-pub fn water_model(asset_server: &AssetServer, pos: Vec2, coast: Option<CoastChoice>) -> impl Bundle + use<> {
+pub fn spawn_water(commands: &mut Commands, asset_server: &AssetServer, pos: Vec2, coast: Option<CoastChoice>) -> Entity {
     let (path, rotation_steps) = coast.map_or((WATER, 0), |coast| (coast.tile, coast.rotation_steps));
     let angle = 60_f32.to_radians() * rotation_steps as f32;
-    model(asset_server, path, on_cell(pos).with_rotation(Quat::from_rotation_y(angle)))
+    place(commands, asset_server, path, on_cell(pos).with_rotation(Quat::from_rotation_y(angle)))
 }

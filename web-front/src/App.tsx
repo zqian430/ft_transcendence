@@ -13,7 +13,7 @@ import { useFriends } from './friends/useFriends.ts'
 // each URL used in production must also be declared in nginx.conf.template
 function App() {
   const { session, refreshSession } = useSession()
-  const friends = useFriends(session.status === 'loggedIn', refreshSession)
+  const friends = useFriends(session.status === 'loggedIn' ? session.user.id : undefined, refreshSession)
 
   return (
     <BrowserRouter>

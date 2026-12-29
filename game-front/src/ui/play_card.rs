@@ -5,11 +5,14 @@ use bevy::prelude::*;
 use bevy::ui_widgets::Activate;
 use hexx::HexLayout;
 
+use crate::game_state::FrameSet;
 use crate::mouse::MapClick;
 use crate::network::ToServer;
-use crate::parse_map::CurrentHand;
 use crate::selection::Selection;
-use crate::ui::hand::HandCard;
+use crate::ui::chat::is_typing;
+use crate::ui::hand::{CurrentHand, HandCard};
+use crate::ui::spectator::is_spectator;
+use crate::units::select::select_unit;
 use game_protocol::{ClientMsg, GameMsg, Target};
 
 /// colour of the outline drawn around the card the player has chosen
@@ -17,7 +20,7 @@ const CHOSEN_COLOR: Color = Color::srgb(1.0, 0.85, 0.2);
 
 /// the player clicked on a card of the hand: choose it, or unchoose it when it
 /// is already the chosen one
-pub fn choose_card(
+fn choose_card(
     event: On<Activate>,
     cards: Query<&HandCard>,
     hand: Res<CurrentHand>,
@@ -39,7 +42,7 @@ pub fn choose_card(
 /// show which card of the hand is chosen: an outline around the chosen card,
 /// no outline on the others. Written only when the colour changes because the
 /// cards are spawned again at each new hand.
-pub fn show_chosen_card(
+fn show_chosen_card(
     selection: Res<Selection>,
     hand: Res<CurrentHand>,
     mut cards: Query<(&HandCard, &mut Outline)>,
@@ -85,11 +88,29 @@ pub fn play_card(
 }
 
 /// Escape cancels the chosen card or unit
-pub fn cancel_selection(
+fn cancel_selection(
     input: Res<ButtonInput<KeyCode>>,
     mut selection: ResMut<Selection>,
 ) {
     if input.just_pressed(KeyCode::Escape) {
         selection.set_if_neq(Selection::Nothing);
+    }
+}
+
+pub struct PlayCardPlugin;
+
+impl Plugin for PlayCardPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_observer(choose_card).add_systems(
+            Update,
+            (
+                // select_unit is first: the click that plays a card must not select a unit too
+                (play_card.run_if(not(is_spectator)), cancel_selection.run_if(not(is_typing)))
+                    .chain()
+                    .after(select_unit)
+                    .in_set(FrameSet::Play),
+                show_chosen_card.in_set(FrameSet::Show),
+            ),
+        );
     }
 }

@@ -4,9 +4,10 @@
 use bevy::prelude::*;
 use game_protocol::{GameEvent, ServerMsg};
 
+use crate::game_state::{AppState, FrameSet};
 use crate::network::FromServer;
-use crate::ui::in_game_screen::InGameUi;
-use crate::units::deployed::OtherPlayers;
+use crate::players::{OtherPlayers, receive_players};
+use crate::ui::shared::{notice, ui_text};
 
 /// how many seconds an announcement stays on screen
 const ANNOUNCEMENT_SECONDS: f32 = 5.0;
@@ -15,16 +16,16 @@ const TOP: Val = Val::Px(150.0);
 
 /// the column that holds the announcements: several players can be eliminated together
 #[derive(Component)]
-pub struct EliminationList;
+struct EliminationList;
 
 /// on each announcement: how long it remains visible
 #[derive(Component)]
-pub struct EliminationTimer(Timer);
+struct EliminationTimer(Timer);
 
-/// `InGameUi` removes the column, and what it still shows, at the end of the match
-pub fn elimination_ui(mut commands: Commands) {
+/// `DespawnOnExit` removes the column, and what it still shows, at the end of the match
+fn elimination_ui(mut commands: Commands) {
     commands.spawn((
-        InGameUi,
+        DespawnOnExit(AppState::InGame),
         EliminationList,
         Pickable::IGNORE,
         Node {
@@ -42,7 +43,7 @@ pub fn elimination_ui(mut commands: Commands) {
 
 /// game-server also sends BaseDestroyed when a base falls, always with PlayerEliminated:
 /// only the second one is announced
-pub fn announce_eliminations(
+fn announce_eliminations(
     mut commands: Commands,
     mut messages: MessageReader<FromServer>,
     players: Res<OtherPlayers>,
@@ -60,37 +61,17 @@ pub fn announce_eliminations(
             "You are eliminated".to_string()
         };
         commands.entity(*list).with_children(|list| {
-            let mut panel = list.spawn((
-                EliminationTimer(Timer::from_seconds(ANNOUNCEMENT_SECONDS, TimerMode::Once)),
-                Pickable::IGNORE,
-                BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.85)),
-                Node {
-                    flex_direction: FlexDirection::Column,
-                    align_items: AlignItems::Center,
-                    row_gap: Val::Px(4.0),
-                    padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
-                    border_radius: BorderRadius::all(Val::Px(6.0)),
-                    ..default()
-                },
-            ));
-            panel.with_child(line(title, 20.0));
+            let timer = Timer::from_seconds(ANNOUNCEMENT_SECONDS, TimerMode::Once);
+            let mut panel = list.spawn((EliminationTimer(timer), notice()));
+            panel.with_child(ui_text(title, 20.0, Color::WHITE));
             if !is_other {
-                panel.with_child(line("You can keep watching or leave the game".to_string(), 16.0));
+                panel.with_child(ui_text("You can keep watching or leave the game", 16.0, Color::WHITE));
             }
         });
     }
 }
 
-fn line(text: String, font_size: f32) -> impl Bundle {
-    (
-        Pickable::IGNORE,
-        Text::new(text),
-        TextFont::from_font_size(font_size),
-        TextColor::WHITE,
-    )
-}
-
-pub fn remove_old_announcements(
+fn remove_old_announcements(
     mut commands: Commands,
     time: Res<Time>,
     mut shown: Query<(Entity, &mut EliminationTimer)>,
@@ -99,5 +80,19 @@ pub fn remove_old_announcements(
         if timer.0.tick(time.delta()).is_finished() {
             commands.entity(entity).despawn();
         }
+    }
+}
+
+pub struct EliminationPlugin;
+
+impl Plugin for EliminationPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(OnEnter(AppState::InGame), elimination_ui).add_systems(
+            Update,
+            (
+                announce_eliminations.in_set(FrameSet::Receive).after(receive_players),
+                remove_old_announcements.in_set(FrameSet::Show),
+            ),
+        );
     }
 }

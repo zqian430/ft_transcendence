@@ -3,7 +3,9 @@
 use bevy::prelude::*;
 
 use crate::camera::ortho_cam::OrthoCam;
-use crate::units::deployed::Deployed;
+use crate::game_state::{AppState, FrameSet};
+use crate::ui::shared::ui_text;
+use crate::units::deployed::{Deployed, move_units};
 use crate::units::models::Side;
 
 /// width of one label row above a unit
@@ -16,24 +18,25 @@ const LABEL_FONT: f32 = 12.0;
 
 /// root node of a label: follows its unit on screen; holds the unit's entity
 #[derive(Component)]
-pub struct UnitLabel(Entity);
+struct UnitLabel(Entity);
 
 /// the filled part of a health bar; holds the unit's entity
 #[derive(Component)]
-pub struct HealthBar(Entity);
+struct HealthBar(Entity);
 
 /// the health number text; holds the unit's entity
 #[derive(Component)]
-pub struct HealthText(Entity);
+struct HealthText(Entity);
 
 /// creates the label nodes for every newly deployed unit or building
-pub fn spawn_labels(
+fn spawn_labels(
     mut commands: Commands,
     new: Query<(Entity, &Deployed), Added<Deployed>>,
 ) {
     for (unit_entity, deployed) in &new {
         commands
             .spawn((
+                DespawnOnExit(AppState::InGame),
                 UnitLabel(unit_entity),
                 Visibility::Hidden,
                 GlobalZIndex(-1),
@@ -51,12 +54,7 @@ pub fn spawn_labels(
                 if deployed.side != Side::Mine
                     && let Some(owner) = &deployed.owner
                 {
-                    parent.spawn((
-                        Pickable::IGNORE,
-                        Text::new(owner.clone()),
-                        TextFont::from_font_size(LABEL_FONT),
-                        TextColor(Color::WHITE),
-                    ));
+                    parent.spawn(ui_text(owner.clone(), LABEL_FONT, Color::WHITE));
                 }
                 // dark background of the bar
                 parent
@@ -84,17 +82,14 @@ pub fn spawn_labels(
                 // health number
                 parent.spawn((
                     HealthText(unit_entity),
-                    Pickable::IGNORE,
-                    Text::new(deployed.health.to_string()),
-                    TextFont::from_font_size(LABEL_FONT),
-                    TextColor(Color::WHITE),
+                    ui_text(deployed.health.to_string(), LABEL_FONT, Color::WHITE),
                 ));
             });
     }
 }
 
 /// moves each label above its unit and refreshes the bar and the number
-pub fn update_labels(
+fn update_labels(
     mut commands: Commands,
     camera: Single<(&Camera, &GlobalTransform), With<OrthoCam>>,
     units: Query<(Ref<Deployed>, &Transform)>,
@@ -162,5 +157,16 @@ pub fn update_labels(
             continue;
         }
         text.0 = deployed.health.to_string();
+    }
+}
+
+pub struct LabelsPlugin;
+
+impl Plugin for LabelsPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(
+            Update,
+            (spawn_labels, update_labels).chain().after(move_units).in_set(FrameSet::Show),
+        );
     }
 }

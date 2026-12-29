@@ -6,7 +6,9 @@ use bevy::prelude::*;
 
 use game_protocol::{EntityId, EntityState, GameEvent, ServerMsg};
 
+use crate::game_state::FrameSet;
 use crate::network::FromServer;
+use crate::players::{OtherPlayers, receive_players};
 use crate::units::models::{spawn_model, BUILDINGS, Side, UnitModels};
 
 /// a unit or building drawn on the map: one entry per server id
@@ -27,6 +29,10 @@ impl Deployed {
         self.health = health;
         self.max_health = max_health;
     }
+
+    pub fn is_ally(&self, players: &OtherPlayers) -> bool {
+        players.is_ally(self.side, self.owner.as_ref())
+    }
 }
 
 /// every deployed unit/building the player currently knows about
@@ -45,49 +51,6 @@ impl Units {
     }
 }
 
-/// the other players: used to colour the entities the player sees
-#[derive(Resource, Default)]
-pub struct OtherPlayers {
-    teammates: Vec<String>,
-    opponents: Vec<String>,
-    /// opponents in an alliance with the player
-    allies: Vec<String>,
-}
-
-impl OtherPlayers {
-    pub fn contains(&self, name: &String) -> bool {
-        self.teammates.contains(name) || self.opponents.contains(name)
-    }
-
-    /// which team a player belongs to, from their name
-    pub fn side_of_name(&self, name: &str) -> Side {
-        side_of(self, &Some(name.to_string()))
-    }
-
-    pub fn is_ally(&self, unit: &Deployed) -> bool {
-        unit.side == Side::Teammate
-            || unit.owner.as_ref().is_some_and(|owner| self.allies.contains(owner))
-    }
-}
-
-/// which team an entity belongs to, from its owner and the player list
-fn side_of(players: &OtherPlayers, owner: &Option<String>) -> Side {
-    match owner {
-        None => Side::Neutral,
-        Some(name) => {
-            if players.opponents.contains(name) {
-                Side::Opponent
-            } else if players.teammates.contains(name) {
-                Side::Teammate
-            } else {
-                // the server never sends the player their own name:
-                // whoever is not another player is the player
-                Side::Mine
-            }
-        }
-    }
-}
-
 /// adds one entity from game-server: replaces the old one if it already exists
 fn add_entity(
     commands: &mut Commands,
@@ -103,7 +66,7 @@ fn add_entity(
 
     let position = Vec2::new(state.x, state.y);
     let is_unit = !BUILDINGS.contains(&state.card.as_str());
-    let side = side_of(players, &state.owner);
+    let side = players.side_of(state.owner.as_deref());
     let e = spawn_model(commands, models, asset_server, &state.card, side, position);
     commands.entity(e).insert(Deployed {
         id: state.id,
@@ -118,27 +81,18 @@ fn add_entity(
 }
 
 /// keeps the drawn units and buildings the same as what the server says
-pub fn receive_units(
+fn receive_units(
     mut commands: Commands,
     mut messages: MessageReader<FromServer>,
     mut units: ResMut<Units>,
-    mut players: ResMut<OtherPlayers>,
+    players: Res<OtherPlayers>,
     mut deployed: Query<&mut Deployed>,
     models: Res<UnitModels>,
     asset_server: Res<AssetServer>,
 ) {
     for FromServer(message) in messages.read() {
         match message {
-            ServerMsg::Game(GameEvent::Snapshot {
-                teammates,
-                opponents,
-                alliances,
-                entities,
-                ..
-            }) => {
-                players.allies = alliances.clone();
-                players.teammates = teammates.iter().map(|player| player.name.clone()).collect();
-                players.opponents = opponents.iter().map(|player| player.name.clone()).collect();
+            ServerMsg::Game(GameEvent::Snapshot { entities, .. }) => {
                 // a snapshot replaces the known ones
                 for old in units.entities.values() {
                     commands.entity(*old).despawn();
@@ -186,15 +140,6 @@ pub fn receive_units(
                     units.max_health.remove(id);
                 }
             }
-            ServerMsg::Game(GameEvent::AllianceAccepted { with }) => {
-                players.allies.push(with.clone());
-            }
-            ServerMsg::Game(
-                GameEvent::AllianceBroke { from: name }
-                | GameEvent::AllianceCancelled { with: name, .. },
-            ) => {
-                players.allies.retain(|ally| ally != name);
-            }
             _ => {}
         }
     }
@@ -213,5 +158,21 @@ pub fn move_units(time: Res<Time>, mut units: Query<(&Deployed, &mut Transform)>
         }
         let t = 1.0 - (-FOLLOW_SPEED * time.delta_secs()).exp();
         transform.translation = transform.translation.lerp(goal, t);
+    }
+}
+
+pub struct DeployedPlugin;
+
+impl Plugin for DeployedPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Units>()
+            .init_resource::<UnitModels>()
+            .add_systems(
+                Update,
+                (
+                    receive_units.in_set(FrameSet::Receive).after(receive_players),
+                    move_units.in_set(FrameSet::Show),
+                ),
+            );
     }
 }

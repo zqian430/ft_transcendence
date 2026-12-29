@@ -21,8 +21,6 @@ const CANNOT_REACH: &str = "Cannot reach the game server. Press a key to try aga
 pub struct FromServer(pub ServerMsg);
 
 /// a command for game-server: any system can write one
-// nothing sends a command yet: #66, #67, #172...
-#[allow(dead_code)]
 #[derive(Message)]
 pub struct ToServer(pub ClientMsg);
 
@@ -79,7 +77,7 @@ impl Network {
     }
 }
 
-pub fn start_connection(mut network: NonSendMut<Network>, mut status: ResMut<ConnectionStatus>) {
+fn start_connection(mut network: NonSendMut<Network>, mut status: ResMut<ConnectionStatus>) {
     status.0 = "Connecting...";
     network.connect();
 }
@@ -93,6 +91,7 @@ impl Plugin for NetworkPlugin {
             .add_message::<FromServer>()
             .add_message::<ToServer>()
             .add_systems(Startup, wait_for_login)
+            .add_systems(OnEnter(AppState::Connection), start_connection)
             .add_systems(PreUpdate, (read_network, log_messages).chain())
             .add_systems(PostUpdate, send_messages);
     }

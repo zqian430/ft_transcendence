@@ -1,7 +1,7 @@
 // Units on the map: 3D models for cards, shared once per kind and side.
 
 use bevy::prelude::*;
-use crate::map::hex::TILE_SCALE;
+use crate::map::models::{model, on_cell};
 
 // The server only sends the name of the card, not whether it is a unit or a building.
 pub const BUILDINGS: [&str; 3] = ["Base", "Tower", "Wall"];
@@ -35,6 +35,37 @@ impl Side {
     }
 }
 
+/// one material per side, in its colour
+pub struct SideMaterials {
+    mine: Handle<StandardMaterial>,
+    teammate: Handle<StandardMaterial>,
+    opponent: Handle<StandardMaterial>,
+    neutral: Handle<StandardMaterial>,
+}
+
+impl SideMaterials {
+    /// `material` gives the material of a colour
+    pub fn new(world: &mut World, material: impl Fn(Color) -> StandardMaterial) -> Self {
+        let mut materials = world.resource_mut::<Assets<StandardMaterial>>();
+        let mut add = |side: Side| materials.add(material(side.color()));
+        SideMaterials {
+            mine: add(Side::Mine),
+            teammate: add(Side::Teammate),
+            opponent: add(Side::Opponent),
+            neutral: add(Side::Neutral),
+        }
+    }
+
+    pub fn get(&self, side: Side) -> Handle<StandardMaterial> {
+        match side {
+            Side::Mine => self.mine.clone(),
+            Side::Teammate => self.teammate.clone(),
+            Side::Opponent => self.opponent.clone(),
+            Side::Neutral => self.neutral.clone(),
+        }
+    }
+}
+
 // Simple shapes until the units have real 3D models. Each mesh and each
 // material is created once here and cloned as a handle, so Bevy merges
 // identical draws.
@@ -44,37 +75,19 @@ pub struct UnitModels {
     bombo: Handle<Mesh>,
     cochonlier: Handle<Mesh>,
     other: Handle<Mesh>,
-    mine: Handle<StandardMaterial>,
-    teammate: Handle<StandardMaterial>,
-    opponent: Handle<StandardMaterial>,
-    neutral: Handle<StandardMaterial>,
+    materials: SideMaterials,
 }
 
 impl FromWorld for UnitModels {
     fn from_world(world: &mut World) -> Self {
+        let materials = SideMaterials::new(world, StandardMaterial::from);
         let mut meshes = world.resource_mut::<Assets<Mesh>>();
-        let archer = meshes.add(Capsule3d::new(0.2, 0.5));
-        let bombo = meshes.add(Sphere::new(0.35));
-        let cochonlier = meshes.add(Cuboid::new(0.55, 0.55, 0.8));
-        let other = meshes.add(Cylinder::new(0.25, 0.7));
-        drop(meshes);
-
-        let mut materials = world.resource_mut::<Assets<StandardMaterial>>();
-        let mine = materials.add(StandardMaterial::from(Side::Mine.color()));
-        let teammate = materials.add(StandardMaterial::from(Side::Teammate.color()));
-        let opponent = materials.add(StandardMaterial::from(Side::Opponent.color()));
-        let neutral = materials.add(StandardMaterial::from(Side::Neutral.color()));
-        drop(materials);
-
         UnitModels {
-            archer,
-            bombo,
-            cochonlier,
-            other,
-            mine,
-            teammate,
-            opponent,
-            neutral,
+            archer: meshes.add(Capsule3d::new(0.2, 0.5)),
+            bombo: meshes.add(Sphere::new(0.35)),
+            cochonlier: meshes.add(Cuboid::new(0.55, 0.55, 0.8)),
+            other: meshes.add(Cylinder::new(0.25, 0.7)),
+            materials,
         }
     }
 }
@@ -105,14 +118,12 @@ pub fn spawn_model(
         }
         "Tower" => {
             let folder = side.folder();
-            let path = format!(
-                "KayKit_Medieval/Assets/gltf/buildings/{folder}/building_tower_A_{folder}.gltf"
-            );
-            commands.entity(parent).with_child(building(asset_server, path));
+            let path = format!("buildings/{folder}/building_tower_A_{folder}");
+            commands.entity(parent).with_child(model(asset_server, &path, on_cell(Vec2::ZERO)));
         }
         "Wall" => {
-            let path = "KayKit_Medieval/Assets/gltf/buildings/neutral/wall_straight.gltf";
-            commands.entity(parent).with_child(building(asset_server, path.to_string()));
+            let path = "buildings/neutral/wall_straight";
+            commands.entity(parent).with_child(model(asset_server, path, on_cell(Vec2::ZERO)));
         }
         _ => {
             let mesh = match card {
@@ -121,26 +132,13 @@ pub fn spawn_model(
                 "Cochonlier" => models.cochonlier.clone(),
                 _ => models.other.clone(),
             };
-            let material = match side {
-                Side::Mine => models.mine.clone(),
-                Side::Teammate => models.teammate.clone(),
-                Side::Opponent => models.opponent.clone(),
-                Side::Neutral => models.neutral.clone(),
-            };
             commands.entity(parent).with_child((
                 Mesh3d(mesh),
-                MeshMaterial3d(material),
+                MeshMaterial3d(models.materials.get(side)),
                 Transform::from_xyz(0.0, UNIT_HEIGHT, 0.0),
             ));
         }
     }
 
     parent
-}
-
-fn building(asset_server: &AssetServer, path: String) -> impl Bundle {
-    (
-        WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset(path))),
-        Transform::from_scale(Vec3::splat(TILE_SCALE)),
-    )
 }

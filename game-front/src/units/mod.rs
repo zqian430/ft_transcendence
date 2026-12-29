@@ -1,6 +1,23 @@
 pub mod deployed;
-pub mod hover;
-pub mod labels;
+mod hover;
+mod labels;
 pub mod models;
+mod ring;
 pub mod select;
 pub mod target;
+
+use bevy::prelude::*;
+
+pub struct UnitsPlugin;
+
+impl Plugin for UnitsPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_plugins((
+            deployed::DeployedPlugin,
+            hover::HoverPlugin,
+            labels::LabelsPlugin,
+            select::SelectPlugin,
+            target::TargetPlugin,
+        ));
+    }
+}

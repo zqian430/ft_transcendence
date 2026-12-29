@@ -1,16 +1,24 @@
-pub mod buildings;
+pub mod current;
+pub mod draw;
 pub mod fog;
-pub mod hex;
-pub mod moutain;
-pub mod plain_decoration;
-pub mod random_assets;
+pub mod marks;
+pub mod models;
+mod random;
 pub mod resource_owners;
-pub mod spawn_bases;
-pub mod spawn_forest;
-pub mod spawn_plain;
-pub mod spawn_water;
-pub mod spawn_moutain;
-pub mod spawn_mud;
-pub mod spawn_desert;
-pub mod tree;
-pub mod variants;
+mod variants;
+mod water;
+
+use bevy::prelude::*;
+
+pub struct MapPlugin;
+
+impl Plugin for MapPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_plugins((
+            current::CurrentMapPlugin,
+            draw::DrawPlugin,
+            fog::FogPlugin,
+            resource_owners::ResourceOwnersPlugin,
+        ));
+    }
+}

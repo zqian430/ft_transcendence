@@ -1,18 +1,48 @@
 pub mod chat;
-pub mod intro_screen;
-pub mod connection_screen;
-pub mod in_game_screen;
-pub mod leave_button;
-pub mod lobby_screen;
-pub mod result_screen;
-pub mod screen;
-pub mod search_screen;
-pub mod element_screen;
-pub mod elimination;
+mod connection_screen;
+mod element_screen;
+mod elimination;
+mod glucide;
 pub mod hand;
-pub mod play_card;
-pub mod players;
-pub mod glucide;
-pub mod remaining_time;
-pub mod server_errors;
+mod intro_screen;
+mod leave_button;
+mod lobby_screen;
+mod play_card;
+mod players;
+mod remaining_time;
+mod result_screen;
+mod search_screen;
+mod server_errors;
+pub mod shared;
 pub mod spectator;
+
+use bevy::prelude::*;
+
+pub struct UiPlugin;
+
+impl Plugin for UiPlugin {
+    fn build(&self, app: &mut App) {
+        // the screens outside the match
+        app.add_plugins((
+            intro_screen::IntroScreenPlugin,
+            connection_screen::ConnectionScreenPlugin,
+            lobby_screen::LobbyScreenPlugin,
+            search_screen::SearchScreenPlugin,
+            element_screen::ElementScreenPlugin,
+            result_screen::ResultScreenPlugin,
+            server_errors::ServerErrorsPlugin,
+        ));
+        // what is in front of the map
+        app.add_plugins((
+            chat::ChatPlugin,
+            elimination::EliminationPlugin,
+            glucide::GlucidePlugin,
+            hand::HandPlugin,
+            leave_button::LeaveButtonPlugin,
+            play_card::PlayCardPlugin,
+            players::PlayersListPlugin,
+            remaining_time::RemainingTimePlugin,
+            spectator::SpectatorPlugin,
+        ));
+    }
+}

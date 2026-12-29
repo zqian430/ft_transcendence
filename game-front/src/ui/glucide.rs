@@ -3,13 +3,14 @@ use bevy::prelude::*;
 use game_protocol::GameEvent;
 use game_protocol::ServerMsg;
 
+use crate::game_state::{AppState, FrameSet};
 use crate::network::FromServer;
-use crate::ui::in_game_screen::InGameUi;
+use crate::ui::shared::ui_text;
 
 /// the player's glucide, as last sent by game-server
 /// (the server calls this resource "carbs", the game calls it glucide)
 #[derive(Resource, Default)]
-pub struct Glucide {
+struct Glucide {
     /// what the player can spend now
     stock: f32,
     /// glucide gained per second
@@ -18,7 +19,7 @@ pub struct Glucide {
 
 /// marker on the text that shows the glucide stock and its production
 #[derive(Component)]
-pub struct GlucideText;
+struct GlucideText;
 
 /// where the glucide HUD sits on screen
 const GLUCIDE_TOP: Val = Val::Px(12.0);
@@ -26,7 +27,7 @@ const GLUCIDE_LEFT: Val = Val::Px(16.0);
 const GLUCIDE_FONT: f32 = 24.0;
 
 /// keeps the local glucide stock and production up to date from server messages
-pub fn receive_glucide(
+fn receive_glucide(
     mut messages: MessageReader<FromServer>,
     mut glucide: ResMut<Glucide>,
 ) {
@@ -46,25 +47,22 @@ pub fn receive_glucide(
 }
 
 /// spawns the glucide HUD once the in-game screen exists
-pub fn glucide_ui(mut commands: Commands) {
+fn glucide_ui(mut commands: Commands) {
     commands.spawn((
-        InGameUi,
+        DespawnOnExit(AppState::InGame),
         GlucideText,
-        Pickable::IGNORE,
         Node {
             position_type: PositionType::Absolute,
             top: GLUCIDE_TOP,
             left: GLUCIDE_LEFT,
             ..default()
         },
-        Text::new(""),
-        TextFont::from_font_size(GLUCIDE_FONT),
-        TextColor(Color::WHITE),
+        ui_text("", GLUCIDE_FONT, Color::WHITE),
     ));
 }
 
 /// the values can arrive before the screen exists: compare them with the shown text
-pub fn update_glucide(
+fn update_glucide(
     glucide: Res<Glucide>,
     mut text: Query<&mut Text, With<GlucideText>>,
 ) {
@@ -73,5 +71,16 @@ pub fn update_glucide(
         && text.0 != shown
     {
         text.0 = shown;
+    }
+}
+
+pub struct GlucidePlugin;
+
+impl Plugin for GlucidePlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Glucide>().add_systems(OnEnter(AppState::InGame), glucide_ui).add_systems(
+            Update,
+            (receive_glucide.in_set(FrameSet::Receive), update_glucide.in_set(FrameSet::Show)),
+        );
     }
 }

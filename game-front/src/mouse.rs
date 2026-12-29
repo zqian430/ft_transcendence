@@ -3,7 +3,8 @@ use bevy::prelude::*;
 use hexx::{Hex, HexLayout};
 
 use crate::camera::ortho_cam::OrthoCam;
-use crate::parse_map::CurrentMap;
+use crate::game_state::FrameSet;
+use crate::map::current::CurrentMap;
 use crate::ui::chat::ChatPanel;
 use crate::ui::hand::HandCard;
 
@@ -46,8 +47,12 @@ fn cell_under_mouse(window: &Window, camera: &Camera, transform: &GlobalTransfor
     Some(HexLayout::pointy().world_pos_to_hex(Vec2::new(point.x, point.z)))
 }
 
-pub fn log_map_click(mut clicks: MessageReader<MapClick>) {
-    for MapClick(cell) in clicks.read() {
-        debug!("click on the cell {}, {}", cell.x, cell.y);
+pub struct MousePlugin;
+
+impl Plugin for MousePlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<HoveredCell>()
+            .add_message::<MapClick>()
+            .add_systems(Update, update_hovered_cell.in_set(FrameSet::Play));
     }
-} 
+}

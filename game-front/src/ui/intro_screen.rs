@@ -1,10 +1,10 @@
 use bevy::prelude::*;
 
-#[derive(Component)]
-pub struct IntroUi;
+use crate::game_state::AppState;
+use crate::ui::shared::ui_text;
 
 #[derive(Component)]
-pub struct IntroTransition {
+struct IntroTransition {
     elapsed: f32,
     duration: f32,
 }
@@ -12,7 +12,7 @@ pub struct IntroTransition {
 const INTRO_TRANSITION_SIZE: f32 = 200.0;
 const INTRO_TRANSITION_TRAVEL: f32 = 170.0;
 
-pub fn spawn_rect_transition(mut commands: Commands) {
+fn spawn_rect_transition(mut commands: Commands) {
     commands.spawn((
         IntroTransition {
             elapsed: 0.0,
@@ -36,7 +36,7 @@ pub fn spawn_rect_transition(mut commands: Commands) {
     ));
 }
 
-pub fn tick_rect_transition(
+fn tick_rect_transition(
     time: Res<Time>,
     mut commands: Commands,
     mut transitions: Query<(Entity, &mut IntroTransition, &mut UiTransform)>,
@@ -56,37 +56,44 @@ pub fn tick_rect_transition(
     }
 }
 
-pub fn intro_ui(mut commands: Commands) {
+fn intro_ui(mut commands: Commands) {
     commands.spawn((
-        Text::new("Press a touch..."),
-        TextFont::from_font_size(32.0),
-        TextColor::WHITE,
+        ui_text("Press a touch...", 32.0, Color::WHITE),
         Node {
             position_type: PositionType::Absolute,
             top: Val::Percent(90.0),
             left: Val::Percent(5.0),
             ..default()
         },
-        IntroUi,
+        DespawnOnExit(AppState::Intro),
     ));
 
     // this is temporary the game logo will be an image
     commands.spawn((
-        Text::new("Game title"),
-        TextFont::from_font_size(32.0),
-        TextColor::WHITE,
+        ui_text("Game title", 32.0, Color::WHITE),
         Node {
             position_type: PositionType::Absolute,
             top: Val::Percent(5.0),
             left: Val::Percent(5.0),
             ..default()
         },
-        IntroUi,
+        DespawnOnExit(AppState::Intro),
     ));
 }
 
-pub fn despawn_intro_ui(mut commands: Commands, query: Query<Entity, With<IntroUi>>) {
-    for entity in &query {
-        commands.entity(entity).despawn();
+fn leave_intro(input: Res<ButtonInput<KeyCode>>, mut next: ResMut<NextState<AppState>>) {
+    if input.get_just_pressed().next().is_some() {
+        next.set(AppState::Connection);
+    }
+}
+
+pub struct IntroScreenPlugin;
+
+impl Plugin for IntroScreenPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(OnEnter(AppState::Intro), (intro_ui, spawn_rect_transition)).add_systems(
+            Update,
+            (leave_intro.run_if(in_state(AppState::Intro)), tick_rect_transition),
+        );
     }
 }

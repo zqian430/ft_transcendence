@@ -10,6 +10,11 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 3
 
+# a Bevy system asks for what it needs in its parameters: many of them are normal
+[lints.clippy]
+too_many_arguments = "allow"
+type_complexity = "allow"
+
 [dependencies]
 bevy = { version = "0.20.1", default-features = false, features = ["2d", "3d", "ui"] }
 hexx = { version = "0.26.0", features = ["serde"] }

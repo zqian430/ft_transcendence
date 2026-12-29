@@ -6,10 +6,11 @@ use bevy::prelude::*;
 use game_protocol::{GameEvent, ServerMsg};
 use hexx::{Hex, HexLayout};
 
-use crate::game_state::AppState;
+use crate::game_state::{AppState, FrameSet};
+use crate::map::marks::unlit;
 use crate::network::FromServer;
-use crate::units::deployed::OtherPlayers;
-use crate::units::models::Side;
+use crate::players::OtherPlayers;
+use crate::units::models::{Side, SideMaterials};
 
 // inner radius of the ring drawn around a resource point's well
 const FLAG_INNER: f32 = 0.8;
@@ -24,64 +25,29 @@ pub struct ResourceOwners(pub HashMap<Hex, String>);
 
 /// one ring entity per held resource point
 #[derive(Component)]
-pub struct OwnerFlag {
+struct OwnerFlag {
     cell: Hex,
     side: Side,
 }
 
 /// mesh and material for the owner rings, created once and shared
 #[derive(Resource)]
-pub struct FlagModel {
+struct FlagModel {
     mesh: Handle<Mesh>,
-    materials: [Handle<StandardMaterial>; 4],
+    materials: SideMaterials,
 }
 
 impl FromWorld for FlagModel {
     fn from_world(world: &mut World) -> Self {
-        let mut meshes = world.resource_mut::<Assets<Mesh>>();
-        let mesh = meshes.add(Torus::new(FLAG_INNER, FLAG_OUTER));
-
-        let mut assets = world.resource_mut::<Assets<StandardMaterial>>();
-        let materials = [
-            assets.add(StandardMaterial {
-                base_color: Side::Mine.color(),
-                unlit: true,
-                ..default()
-            }),
-            assets.add(StandardMaterial {
-                base_color: Side::Teammate.color(),
-                unlit: true,
-                ..default()
-            }),
-            assets.add(StandardMaterial {
-                base_color: Side::Opponent.color(),
-                unlit: true,
-                ..default()
-            }),
-            assets.add(StandardMaterial {
-                base_color: Side::Neutral.color(),
-                unlit: true,
-                ..default()
-            }),
-        ];
-
-        FlagModel { mesh, materials }
-    }
-}
-
-impl FlagModel {
-    pub fn material(&self, side: Side) -> Handle<StandardMaterial> {
-        match side {
-            Side::Mine => self.materials[0].clone(),
-            Side::Teammate => self.materials[1].clone(),
-            Side::Opponent => self.materials[2].clone(),
-            Side::Neutral => self.materials[3].clone(),
+        FlagModel {
+            mesh: world.resource_mut::<Assets<Mesh>>().add(Torus::new(FLAG_INNER, FLAG_OUTER)),
+            materials: SideMaterials::new(world, unlit),
         }
     }
 }
 
 /// store the holder of each resource point from the server's snapshot and events
-pub fn receive_resource_owners(
+fn receive_resource_owners(
     mut messages: MessageReader<FromServer>,
     mut owners: ResMut<ResourceOwners>,
 ) {
@@ -99,7 +65,7 @@ pub fn receive_resource_owners(
 }
 
 /// spawn or remove rings so they match who holds each resource point right now
-pub fn show_resource_owners(
+fn show_resource_owners(
     mut commands: Commands,
     owners: Res<ResourceOwners>,
     players: Res<OtherPlayers>,
@@ -114,7 +80,7 @@ pub fn show_resource_owners(
     let wanted: HashMap<Hex, Side> = owners
         .0
         .iter()
-        .map(|(cell, name)| (*cell, players.side_of_name(name)))
+        .map(|(cell, name)| (*cell, players.side_of(Some(name))))
         .collect();
 
     // drop rings whose cell is not held any more or whose holder changed side
@@ -137,24 +103,18 @@ pub fn show_resource_owners(
         }
         let p = HexLayout::pointy().hex_to_world_pos(*cell);
         commands.spawn((
+            DespawnOnExit(AppState::InGame),
             OwnerFlag { cell: *cell, side: *side },
             Mesh3d(model.mesh.clone()),
-            MeshMaterial3d(model.material(*side)),
+            MeshMaterial3d(model.materials.get(*side)),
             Transform::from_xyz(p.x, FLAG_HEIGHT, p.y),
         ));
     }
 }
 
-/// forget every holder and remove all rings when the match ends
-pub fn clear_resource_owners(
-    mut commands: Commands,
-    mut owners: ResMut<ResourceOwners>,
-    flags: Query<Entity, With<OwnerFlag>>,
-) {
+/// forget every holder when the match ends
+fn clear_resource_owners(mut owners: ResMut<ResourceOwners>) {
     owners.0.clear();
-    for entity in flags.iter() {
-        commands.entity(entity).despawn();
-    }
 }
 
 pub struct ResourceOwnersPlugin;
@@ -166,10 +126,9 @@ impl Plugin for ResourceOwnersPlugin {
             .add_systems(
                 Update,
                 (
-                    receive_resource_owners,
-                    show_resource_owners.run_if(in_state(AppState::InGame)),
-                )
-                    .chain(),
+                    receive_resource_owners.in_set(FrameSet::Receive),
+                    show_resource_owners.in_set(FrameSet::Show),
+                ),
             )
             .add_systems(OnExit(AppState::InGame), clear_resource_owners);
     }

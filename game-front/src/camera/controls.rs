@@ -1,14 +1,23 @@
-use crate::camera::ortho_cam::OrthoCam;
-use crate::game_state::AppState;
-use crate::mouse::{HoveredCell, MapClick};
-use bevy::input::mouse::MouseMotion;
-use bevy::input::mouse::{MouseScrollPixelsPerLine, MouseScrollUnit, MouseWheel};
+//! the player moves the camera of the match; a click without a drag is a click on the map
+
+use bevy::input::mouse::{MouseMotion, MouseScrollUnit, MouseWheel};
 use bevy::prelude::*;
+
+use crate::camera::ortho_cam::OrthoCam;
+use crate::game_state::FrameSet;
+use crate::mouse::{HoveredCell, MapClick, update_hovered_cell};
+use crate::ui::chat::{is_mouse_on_chat, is_typing};
 
 // the mouse moved less than this between press and release: it is a click, not a drag (in pixels)
 const DRAG_THRESHOLD: f32 = 5.0;
 
-pub fn keyboard_input_in_game(
+/// where "up" and "right" on the screen go on the ground
+fn ground_directions(camera: &Transform) -> (Vec3, Vec3) {
+    let on_ground = |direction: Dir3| Vec3::new(direction.x, 0.0, direction.z).normalize_or_zero();
+    (on_ground(camera.forward()), on_ground(camera.right()))
+}
+
+fn move_with_keys(
     input: Res<ButtonInput<KeyCode>>,
     mut camera: Query<&mut Transform, With<OrthoCam>>,
     time: Res<Time>,
@@ -17,11 +26,7 @@ pub fn keyboard_input_in_game(
         return;
     };
 
-    let forward = transform.forward().as_vec3();
-    let forward = Vec3::new(forward.x, 0.0, forward.z).normalize_or_zero();
-
-    let right = transform.right().as_vec3();
-    let right = Vec3::new(right.x, 0.0, right.z).normalize_or_zero();
+    let (forward, right) = ground_directions(&transform);
 
     let mut direction = Vec3::ZERO;
 
@@ -44,7 +49,7 @@ pub fn keyboard_input_in_game(
     }
 }
 
-pub fn mouse_move_input_game(
+pub fn drag_or_click(
     input: Res<ButtonInput<MouseButton>>,
     mut camera: Query<(&mut Transform, &Projection), With<OrthoCam>>,
     mut evr_motion: MessageReader<MouseMotion>,
@@ -56,15 +61,11 @@ pub fn mouse_move_input_game(
     let Ok((mut transform, projection)) = camera.single_mut() else {
         return;
     };
-    let Projection::Orthographic(ortho) = &*projection else {
+    let Projection::Orthographic(ortho) = projection else {
         return;
     };
 
-    let forward = transform.forward().as_vec3();
-    let forward = Vec3::new(forward.x, 0.0, forward.z).normalize_or_zero();
-
-    let right = transform.right().as_vec3();
-    let right = Vec3::new(right.x, 0.0, right.z).normalize_or_zero();
+    let (forward, right) = ground_directions(&transform);
 
     let mut drag = Vec2::ZERO;
     for ev in evr_motion.read() {
@@ -94,7 +95,7 @@ pub fn mouse_move_input_game(
     }
 }
 
-pub fn zoom_scroll(
+fn zoom_scroll(
     mut evr_scroll: MessageReader<MouseWheel>,
     mut projection: Query<&mut Projection, With<OrthoCam>>,
 ) {
@@ -112,5 +113,21 @@ pub fn zoom_scroll(
         };
 
         ortho.scale = (ortho.scale * (1.0 - delta * 0.001)).clamp(0.2, 5.0);
+    }
+}
+
+pub struct ControlsPlugin;
+
+impl Plugin for ControlsPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(
+            Update,
+            (
+                move_with_keys.run_if(not(is_typing)),
+                drag_or_click.after(update_hovered_cell).run_if(not(is_mouse_on_chat)),
+                zoom_scroll,
+            )
+                .in_set(FrameSet::Play),
+        );
     }
 }

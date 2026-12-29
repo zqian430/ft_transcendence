@@ -7,13 +7,14 @@ use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
-use bevy::text::{EditableText, LineBreak, TextCursorStyle};
+use bevy::text::{EditableText, EditableTextSystems, LineBreak, TextCursorStyle};
 use bevy::ui_widgets::TextInput;
 use game_protocol::{ChatEvent, ChatMsg, ClientMsg, ServerMsg};
 
+use crate::game_state::{AppState, FrameSet};
 use crate::network::{FromServer, ToServer};
-use crate::ui::in_game_screen::InGameUi;
 use crate::ui::leave_button::LeaveStep;
+use crate::ui::shared::{GREY, PANEL_COLOR, PANEL_RADIUS, ui_text};
 use crate::ui::spectator::is_spectator;
 
 /// game-server refuses longer messages (CHAT_MAX_LEN)
@@ -25,7 +26,6 @@ const MAX_LINES: usize = 30;
 const FONT: &str = "fonts/FiraMono-Medium.ttf";
 const FONT_SIZE: f32 = 16.0;
 const PRIVATE_COLOR: Color = Color::srgb(0.9, 0.65, 1.0);
-const GREY: Color = Color::srgb(0.75, 0.75, 0.75);
 
 const HINT: &str = "Enter: write, @name: private message";
 const SPECTATOR_HINT: &str = "An eliminated player cannot write";
@@ -54,13 +54,13 @@ impl Chat {
 pub struct ChatPanel;
 
 #[derive(Component)]
-pub struct ChatLines;
+struct ChatLines;
 
 #[derive(Component)]
 pub struct ChatField;
 
 #[derive(Component)]
-pub struct ChatHint;
+struct ChatHint;
 
 /// run condition: the keys write in the chat, they must not control the game.
 /// Still true one frame after: the Escape that leaves the field does nothing else
@@ -80,7 +80,7 @@ pub fn is_mouse_on_chat(panel: Query<&Hovered, With<ChatPanel>>) -> bool {
     panel.iter().any(|hovered| hovered.get())
 }
 
-pub fn receive_chat(mut messages: MessageReader<FromServer>, mut chat: ResMut<Chat>) {
+fn receive_chat(mut messages: MessageReader<FromServer>, mut chat: ResMut<Chat>) {
     for FromServer(message) in messages.read() {
         match message {
             ServerMsg::Chat(ChatEvent::Global { from, text }) => {
@@ -99,10 +99,10 @@ fn chat_font(asset_server: &AssetServer) -> TextFont {
 }
 
 /// on the right, between the "Surrender" button and the hand
-pub fn chat_ui(mut commands: Commands, asset_server: Res<AssetServer>) {
+fn chat_ui(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands
         .spawn((
-            InGameUi,
+            DespawnOnExit(AppState::InGame),
             Pickable::IGNORE,
             Node {
                 position_type: PositionType::Absolute,
@@ -123,12 +123,12 @@ pub fn chat_ui(mut commands: Commands, asset_server: Res<AssetServer>) {
                     padding: UiRect::all(Val::Px(8.0)),
                     flex_direction: FlexDirection::Column,
                     row_gap: Val::Px(6.0),
-                    border_radius: BorderRadius::all(Val::Px(6.0)),
+                    border_radius: BorderRadius::all(PANEL_RADIUS),
                     // lets the panel be smaller than its content in a low window
                     min_height: Val::Px(0.0),
                     ..default()
                 },
-                BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.85)),
+                BackgroundColor(PANEL_COLOR),
             ))
             .with_children(|panel| spawn_chat(panel, &asset_server));
         });
@@ -170,16 +170,13 @@ fn spawn_chat(panel: &mut ChildSpawnerCommands, asset_server: &AssetServer) {
     ));
     panel.spawn((
         ChatHint,
-        Pickable::IGNORE,
-        Text::new(HINT),
-        TextFont::from_font_size(12.0),
-        TextColor(GREY),
+        ui_text(HINT, 12.0, GREY),
         Node { flex_shrink: 0.0, ..default() },
     ));
 }
 
 /// writes the messages again when there is a new one, or when the panel has just been spawned
-pub fn update_chat(
+fn update_chat(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
     chat: Res<Chat>,
@@ -206,7 +203,7 @@ pub fn update_chat(
 }
 
 /// Enter goes in the field, then sends what is written and gives the keys back to the game
-pub fn write_message(
+fn write_message(
     keys: Res<ButtonInput<KeyCode>>,
     mut focus: ResMut<InputFocus>,
     field: Single<(Entity, &mut EditableText), With<ChatField>>,
@@ -250,7 +247,7 @@ fn parse_message(written: &str) -> Option<ChatMsg> {
 }
 
 /// an eliminated player reads the chat but cannot write: game-server refuses their messages
-pub fn close_chat_field(
+fn close_chat_field(
     step: Res<LeaveStep>,
     mut focus: ResMut<InputFocus>,
     field: Single<(Entity, &mut Node), With<ChatField>>,
@@ -264,6 +261,29 @@ pub fn close_chat_field(
     hint.0 = SPECTATOR_HINT.to_string();
     if focus.get() == Some(entity) {
         focus.clear();
+    }
+}
+
+pub struct ChatPlugin;
+
+impl Plugin for ChatPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Chat>()
+            .add_systems(OnEnter(AppState::InGame), chat_ui)
+            .add_systems(
+                Update,
+                (
+                    receive_chat.in_set(FrameSet::Receive),
+                    (close_chat_field, update_chat).chain().in_set(FrameSet::Show),
+                ),
+            )
+            .add_systems(
+                PostUpdate,
+                // after the last letters are written in the field
+                write_message
+                    .after(EditableTextSystems)
+                    .run_if(in_state(AppState::InGame).and_then(not(is_spectator))),
+            );
     }
 }
 

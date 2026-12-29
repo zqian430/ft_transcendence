@@ -1,11 +1,12 @@
 use bevy::prelude::*;
 use game_protocol::{GameEvent, MatchmakingEvent, ServerMsg};
 
-use crate::game_state::AppState;
+use crate::game_state::{AppState, FrameSet};
+use crate::map::current::receive_map;
 use crate::network::FromServer;
 
 /// opens the right screen between the lobby and the map: game-server decides, not the clicks
-pub fn follow_matchmaking(
+fn follow_matchmaking(
     mut messages: MessageReader<FromServer>,
     mut next: ResMut<NextState<AppState>>,
 ) {
@@ -22,5 +23,13 @@ pub fn follow_matchmaking(
             }
             _ => {}
         }
+    }
+}
+
+pub struct MatchmakingPlugin;
+
+impl Plugin for MatchmakingPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(Update, follow_matchmaking.in_set(FrameSet::Receive).before(receive_map));
     }
 }

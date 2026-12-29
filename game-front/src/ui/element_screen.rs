@@ -7,7 +7,7 @@ use game_protocol::{ClientMsg, Element, GameMsg};
 
 use crate::game_state::AppState;
 use crate::network::ToServer;
-use crate::ui::screen::centered_column;
+use crate::ui::shared::{centered_column, ui_text};
 
 /// element, name, effects on the cards (game-server/engine/src/constants.rs), colour
 const ELEMENTS: [(Element, &str, &str, Color); 4] = [
@@ -18,20 +18,16 @@ const ELEMENTS: [(Element, &str, &str, Color); 4] = [
 ];
 
 #[derive(Component)]
-pub struct ElementUi;
+struct ElementUi;
 
 #[derive(Component)]
-pub struct ElementButton(Element);
+struct ElementButton(Element);
 
-pub fn element_ui(mut commands: Commands) {
+fn element_ui(mut commands: Commands) {
     commands
         .spawn((ElementUi, DespawnOnExit(AppState::ChooseElement), centered_column()))
         .with_children(|screen| {
-            screen.spawn((
-                Text::new("Choose your element"),
-                TextFont::from_font_size(32.0),
-                TextColor::WHITE,
-            ));
+            screen.spawn(ui_text("Choose your element", 32.0, Color::WHITE));
             screen
                 .spawn(Node {
                     // two lines of two on a small screen
@@ -67,10 +63,7 @@ fn spawn_element(row: &mut ChildSpawnerCommands, element: Element, name: &str, e
     .with_children(|button| {
         for (text, size) in [(name, 32.0), (effects, 18.0)] {
             button.spawn((
-                Pickable::IGNORE,
-                Text::new(text),
-                TextFont::from_font_size(size),
-                TextColor::WHITE,
+                ui_text(text, size, Color::WHITE),
                 TextLayout::justify(Justify::Center),
             ));
         }
@@ -78,7 +71,7 @@ fn spawn_element(row: &mut ChildSpawnerCommands, element: Element, name: &str, e
 }
 
 /// sends the choice: game-server answers with the map, which starts the match
-pub fn choose_element(
+fn choose_element(
     event: On<Activate>,
     mut commands: Commands,
     buttons: Query<&ElementButton>,
@@ -92,5 +85,13 @@ pub fn choose_element(
     // only one choice: a second click would be an error
     for screen in &screens {
         commands.entity(screen).despawn();
+    }
+}
+
+pub struct ElementScreenPlugin;
+
+impl Plugin for ElementScreenPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(OnEnter(AppState::ChooseElement), element_ui).add_observer(choose_element);
     }
 }

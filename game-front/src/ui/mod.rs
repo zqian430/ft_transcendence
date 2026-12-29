@@ -1,7 +1,7 @@
+mod announcements;
 pub mod chat;
 mod connection_screen;
 mod element_screen;
-mod elimination;
 mod glucide;
 pub mod hand;
 mod intro_screen;
@@ -34,8 +34,8 @@ impl Plugin for UiPlugin {
         ));
         // what is in front of the map
         app.add_plugins((
+            announcements::AnnouncementsPlugin,
             chat::ChatPlugin,
-            elimination::EliminationPlugin,
             glucide::GlucidePlugin,
             hand::HandPlugin,
             leave_button::LeaveButtonPlugin,

@@ -1,4 +1,5 @@
 use bevy::asset::AssetMetaCheck;
+use bevy::log::{DEFAULT_FILTER, LogPlugin};
 use bevy::prelude::*;
 
 mod camera;
@@ -14,6 +15,12 @@ mod state;
 mod ui;
 mod units;
 
+/// effects of Bevy the game does not use: each one warns in the console that WebGL cannot run it
+const UNUSED_EFFECTS: &str = "bevy_core_pipeline::oit=error,\
+    bevy_core_pipeline::prepass::background_motion_vectors=error,\
+    bevy_pbr::ssao=error,\
+    bevy_pbr::atmosphere=error";
+
 /// each feature connects itself to the game in its own plugin: this list stays short
 fn main() {
     App::new()
@@ -21,6 +28,10 @@ fn main() {
             DefaultPlugins
                 .set(AssetPlugin {
                     meta_check: AssetMetaCheck::Never,
+                    ..default()
+                })
+                .set(LogPlugin {
+                    filter: format!("{DEFAULT_FILTER},{UNUSED_EFFECTS}"),
                     ..default()
                 })
                 .set(WindowPlugin {

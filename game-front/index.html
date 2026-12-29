@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>bevy_game</title>
 
-    <link data-trunk rel="rust"/>
+    <!-- no integrity: Chrome ignores it when it preloads the wasm, and writes a warning -->
+    <link data-trunk rel="rust" data-integrity="none"/>
 
     <!--
     <link data-trunk rel="rust" data-wasm-opt="z" />

@@ -29,6 +29,9 @@ const CARD_HEIGHT: Val = Val::Px(224.0);
 /// dark colour used for the cost and the card name
 const DARK: Color = Color::srgb(0.1, 0.05, 0.0);
 
+/// the cards with a picture in assets/tmp: asking for a missing file is an error in the console
+const PICTURES: [&str; 5] = ["Archer", "Bombo", "Cochonlier", "Fireball", "Tower"];
+
 /// colour of a card that has no picture yet
 const CARD_BG: Color = Color::srgb(0.85, 0.78, 0.65);
 
@@ -87,44 +90,43 @@ fn draw_hand(
         .with_children(|parent| {
             for (i, (name, cost)) in hand.cards.iter().zip(hand.costs.iter()).enumerate()
             {
-                let texture = asset_server.load(format!("tmp/{name}.png"));
-
-                parent
-                    .spawn((
-                        HandCard(i),
-                        Button,
-                        Hovered::default(),
-                        ImageNode::new(texture),
+                let mut card = parent.spawn((
+                    HandCard(i),
+                    Button,
+                    Hovered::default(),
+                    Node {
+                        width: CARD_WIDTH,
+                        height: CARD_HEIGHT,
+                        ..default()
+                    },
+                    CARD_OUTLINE,
+                    BackgroundColor(CARD_BG),
+                ));
+                if PICTURES.contains(&name.as_str()) {
+                    card.insert(ImageNode::new(asset_server.load(format!("tmp/{name}.png"))));
+                }
+                card.with_children(|card| {
+                    card.spawn((
+                        ui_text(cost.to_string(), 24.0, DARK),
                         Node {
-                            width: CARD_WIDTH,
-                            height: CARD_HEIGHT,
+                            position_type: PositionType::Absolute,
+                            top: Val::Px(12.0),
+                            left: Val::Px(12.0),
                             ..default()
                         },
-                        CARD_OUTLINE,
-                        BackgroundColor(CARD_BG),
-                    ))
-                    .with_children(|card| {
-                        card.spawn((
-                            ui_text(cost.to_string(), 24.0, DARK),
-                            Node {
-                                position_type: PositionType::Absolute,
-                                top: Val::Px(12.0),
-                                left: Val::Px(12.0),
-                                ..default()
-                            },
-                        ));
-                        card.spawn((
-                            ui_text(name, 16.0, DARK),
-                            TextLayout::justify(Justify::Center),
-                            Node {
-                                position_type: PositionType::Absolute,
-                                bottom: Val::Px(8.0),
-                                left: Val::Px(0.0),
-                                width: Val::Percent(100.0),
-                                ..default()
-                            },
-                        ));
-                    });
+                    ));
+                    card.spawn((
+                        ui_text(name, 16.0, DARK),
+                        TextLayout::justify(Justify::Center),
+                        Node {
+                            position_type: PositionType::Absolute,
+                            bottom: Val::Px(8.0),
+                            left: Val::Px(0.0),
+                            width: Val::Percent(100.0),
+                            ..default()
+                        },
+                    ));
+                });
             }
         });
 }

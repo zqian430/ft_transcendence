@@ -2,7 +2,7 @@
 //! In 2v2v2, game-server does not say which opponents play together
 
 use bevy::prelude::*;
-use game_protocol::{GameEvent, MatchmakingEvent, PlayerState, ServerMsg};
+use game_protocol::{GameEvent, GameMsg, MatchmakingEvent, PlayerState, ServerMsg};
 
 use crate::game_state::FrameSet;
 use crate::network::FromServer;
@@ -15,6 +15,19 @@ pub struct OtherPlayers {
     pub opponents: Vec<PlayerState>,
     /// names of the opponents in an alliance with the player
     allies: Vec<String>,
+    /// names of the opponents who wait for the player's answer
+    invitations: Vec<String>,
+    /// names of the opponents the player waits for
+    asked: Vec<String>,
+}
+
+/// where the player and an opponent are with an alliance
+#[derive(Debug, PartialEq)]
+pub enum Alliance {
+    None,
+    Asked,
+    Invited,
+    Allied,
 }
 
 impl OtherPlayers {
@@ -43,6 +56,51 @@ impl OtherPlayers {
         }
     }
 
+    pub fn alliance_with(&self, name: &str) -> Alliance {
+        let is_in = |names: &[String]| names.iter().any(|other| other == name);
+        if is_in(&self.allies) {
+            Alliance::Allied
+        } else if is_in(&self.invitations) {
+            Alliance::Invited
+        } else if is_in(&self.asked) {
+            Alliance::Asked
+        } else {
+            Alliance::None
+        }
+    }
+
+    /// alliances are for the free-for-all, and the player must keep an enemy (rule of game-server)
+    pub fn can_ask(&self, name: &str) -> bool {
+        self.teammates.is_empty()
+            && self.opponents.iter().any(|other| {
+                other.name != name && !other.eliminated && !self.allies.contains(&other.name)
+            })
+    }
+
+    /// what the player's own order changes: game-server only tells the other player
+    pub fn apply_order(&mut self, order: &GameMsg) {
+        match order {
+            GameMsg::RequestAlliance { to_player } => self.asked.push(to_player.clone()),
+            GameMsg::AcceptAlliance { from_player } => self.set_ally(from_player),
+            GameMsg::RejectAlliance { from_player: name } | GameMsg::BreakAlliance { with_player: name } => {
+                self.forget_alliance(name);
+            }
+            _ => {}
+        }
+    }
+
+    fn set_ally(&mut self, name: &str) {
+        self.forget_alliance(name);
+        self.allies.push(name.to_string());
+    }
+
+    /// no alliance with this player, and no request either
+    fn forget_alliance(&mut self, name: &str) {
+        for names in [&mut self.allies, &mut self.invitations, &mut self.asked] {
+            names.retain(|other| other != name);
+        }
+    }
+
     fn find(&mut self, name: &str) -> Option<&mut PlayerState> {
         self.teammates.iter_mut().chain(&mut self.opponents).find(|player| player.name == name)
     }
@@ -65,12 +123,19 @@ pub fn receive_players(mut messages: MessageReader<FromServer>, mut players: Res
                 players.teammates = teammates.iter().map(|name| unknown(name)).collect();
                 players.opponents = opponents.iter().map(|name| unknown(name)).collect();
                 players.allies.clear();
+                players.invitations.clear();
+                players.asked.clear();
             }
             // at the start, and after a reload of the page
-            ServerMsg::Game(GameEvent::Snapshot { teammates, opponents, alliances, .. }) => {
+            ServerMsg::Game(GameEvent::Snapshot {
+                teammates, opponents, alliances, invitations, ..
+            }) => {
                 players.teammates = teammates.clone();
                 players.opponents = opponents.clone();
                 players.allies = alliances.clone();
+                players.invitations = invitations.clone();
+                // not in the snapshot: the player can ask again
+                players.asked.clear();
             }
             // both are also sent for the player, who is not in the list
             ServerMsg::Game(GameEvent::ElementChosen { player, element }) => {
@@ -83,13 +148,28 @@ pub fn receive_players(mut messages: MessageReader<FromServer>, mut players: Res
                     player.eliminated = true;
                 }
             }
-            ServerMsg::Game(GameEvent::AllianceAccepted { with }) => {
-                players.allies.push(with.clone());
+            ServerMsg::Game(GameEvent::AllianceRequest { from }) => {
+                players.invitations.push(from.clone());
             }
+            ServerMsg::Game(GameEvent::AllianceAccepted { with }) => players.set_ally(with),
             ServerMsg::Game(
-                GameEvent::AllianceBroke { from: name } | GameEvent::AllianceCancelled { with: name, .. },
+                GameEvent::AllianceRejected { with: name }
+                | GameEvent::AllianceBroke { from: name }
+                | GameEvent::AllianceCancelled { with: name, .. },
             ) => {
-                players.allies.retain(|ally| ally != name);
+                players.forget_alliance(name);
+            }
+            // one of the two is the player, who is in none of the lists
+            ServerMsg::Game(GameEvent::InvitationCancelled { from, to, .. }) => {
+                players.forget_alliance(from);
+                players.forget_alliance(to);
+            }
+            // a refused request: the other player would have no enemy left, only game-server knows it
+            ServerMsg::Game(GameEvent::Error { message }) => {
+                let refused = |name: &String| message.starts_with(&format!("cannot ally with player {name}:"));
+                if players.asked.iter().any(refused) {
+                    players.asked.retain(|name| !refused(name));
+                }
             }
             _ => {}
         }
@@ -114,6 +194,7 @@ mod tests {
             teammates: vec![unknown("tom")],
             opponents: vec![unknown("bob"), unknown("eve")],
             allies: vec!["eve".to_string()],
+            ..default()
         }
     }
 
@@ -132,5 +213,39 @@ mod tests {
         let is_ally = |name: &str| players.is_ally(players.side_of(Some(name)), Some(&name.to_string()));
         assert!(is_ally("tom") && is_ally("eve"));
         assert!(!is_ally("bob") && !is_ally("me"));
+    }
+
+    #[test]
+    fn an_alliance_is_asked_accepted_then_broken() {
+        let name = || "bob".to_string();
+        let mut players = players();
+        assert_eq!(players.alliance_with("bob"), Alliance::None);
+        players.apply_order(&GameMsg::RequestAlliance { to_player: name() });
+        assert_eq!(players.alliance_with("bob"), Alliance::Asked);
+        // bob asked too: the player can answer
+        players.invitations.push(name());
+        assert_eq!(players.alliance_with("bob"), Alliance::Invited);
+        players.apply_order(&GameMsg::AcceptAlliance { from_player: name() });
+        assert_eq!(players.alliance_with("bob"), Alliance::Allied);
+        players.apply_order(&GameMsg::BreakAlliance { with_player: name() });
+        assert_eq!(players.alliance_with("bob"), Alliance::None);
+    }
+
+    #[test]
+    fn the_player_keeps_an_enemy() {
+        let mut players = OtherPlayers { teammates: vec![], ..players() };
+        // eve is an ally: bob is the only enemy
+        assert!(!players.can_ask("bob"));
+        players.opponents.push(unknown("zoe"));
+        assert!(players.can_ask("bob"));
+        players.opponents[2].eliminated = true;
+        assert!(!players.can_ask("bob"));
+    }
+
+    #[test]
+    fn no_alliance_in_a_team_game() {
+        let mut players = players();
+        players.opponents.push(unknown("zoe"));
+        assert!(!players.can_ask("bob"));
     }
 }

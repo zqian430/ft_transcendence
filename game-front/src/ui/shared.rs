@@ -11,6 +11,7 @@ pub const PANEL_RADIUS: Val = Val::Px(6.0);
 pub const GREY: Color = Color::srgb(0.75, 0.75, 0.75);
 
 const BUTTON_COLOR: Color = Color::srgb(0.8, 0.35, 0.1);
+const SMALL_BUTTON_COLOR: Color = Color::srgb(0.25, 0.28, 0.36);
 
 /// a text; the mouse goes through it, to the button or to the map behind
 pub fn ui_text(text: impl Into<String>, size: f32, color: Color) -> impl Bundle {
@@ -66,4 +67,17 @@ pub fn spawn_button(parent: &mut ChildSpawnerCommands, marker: impl Component, l
             BackgroundColor(BUTTON_COLOR),
         ))
         .with_child(ui_text(label, 48.0, Color::WHITE));
+}
+
+/// a button on a line of a panel; `marker` as in `spawn_button`
+pub fn spawn_small_button(parent: &mut ChildSpawnerCommands, marker: impl Component, label: &str) {
+    parent
+        .spawn((
+            marker,
+            Button,
+            Hovered::default(),
+            Node { padding: UiRect::axes(Val::Px(8.0), Val::Px(2.0)), ..default() },
+            BackgroundColor(SMALL_BUTTON_COLOR),
+        ))
+        .with_child(ui_text(label, 16.0, Color::WHITE));
 }

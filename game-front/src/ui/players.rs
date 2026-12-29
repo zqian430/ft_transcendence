@@ -1,17 +1,16 @@
 //! the list of the other players, under the glucide: teammates, then opponents.
 //! In a free-for-all, the buttons of the alliances are next to the opponents
 
-use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
 use bevy::text::Strikethrough;
-use bevy::ui_widgets::{Activate, Button};
+use bevy::ui_widgets::Activate;
 use game_protocol::{ClientMsg, GameMsg, PlayerState};
 
 use crate::game_state::{AppState, FrameSet};
 use crate::network::ToServer;
 use crate::players::{Alliance, OtherPlayers};
 use crate::ui::leave_button::LeaveStep;
-use crate::ui::shared::{GREY, PANEL_COLOR, PANEL_RADIUS, ui_text};
+use crate::ui::shared::{GREY, PANEL_COLOR, PANEL_RADIUS, spawn_small_button, ui_text};
 use crate::ui::spectator::is_spectator;
 use crate::units::models::Side;
 
@@ -30,7 +29,6 @@ const TITLE_FONT: f32 = 20.0;
 const NAME_FONT: f32 = 16.0;
 /// side of the coloured square before each name
 const SQUARE: Val = Val::Px(10.0);
-const BUTTON_COLOR: Color = Color::srgb(0.25, 0.28, 0.36);
 
 /// spawns the empty panel, filled by `update_players`
 fn players_ui(mut commands: Commands) {
@@ -140,32 +138,21 @@ fn spawn_alliance(line: &mut ChildSpawnerCommands, name: &str, players: &OtherPl
     let name = name.to_string();
     match players.alliance_with(&name) {
         Alliance::None if players.can_ask(&name) => {
-            spawn_order(line, "Ask alliance", GameMsg::RequestAlliance { to_player: name });
+            spawn_small_button(line, AllianceButton(GameMsg::RequestAlliance { to_player: name }), "Ask alliance");
         }
         Alliance::None => {}
         Alliance::Asked => {
             line.spawn(ui_text("Alliance asked", NAME_FONT, GREY));
         }
         Alliance::Invited => {
-            spawn_order(line, "Accept", GameMsg::AcceptAlliance { from_player: name.clone() });
-            spawn_order(line, "Refuse", GameMsg::RejectAlliance { from_player: name });
+            spawn_small_button(line, AllianceButton(GameMsg::AcceptAlliance { from_player: name.clone() }), "Accept");
+            spawn_small_button(line, AllianceButton(GameMsg::RejectAlliance { from_player: name }), "Refuse");
         }
         Alliance::Allied => {
             line.spawn(ui_text("Ally", NAME_FONT, Side::Teammate.color()));
-            spawn_order(line, "Break", GameMsg::BreakAlliance { with_player: name });
+            spawn_small_button(line, AllianceButton(GameMsg::BreakAlliance { with_player: name }), "Break");
         }
     }
-}
-
-fn spawn_order(line: &mut ChildSpawnerCommands, label: &str, order: GameMsg) {
-    line.spawn((
-        AllianceButton(order),
-        Button,
-        Hovered::default(),
-        Node { padding: UiRect::axes(Val::Px(8.0), Val::Px(2.0)), ..default() },
-        BackgroundColor(BUTTON_COLOR),
-    ))
-    .with_child(ui_text(label, NAME_FONT, Color::WHITE));
 }
 
 fn send_alliance_order(

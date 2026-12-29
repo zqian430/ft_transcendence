@@ -6,6 +6,7 @@ pub mod models;
 mod playable;
 mod random;
 pub mod resource_owners;
+mod spell_area;
 mod variants;
 mod water;
 
@@ -21,6 +22,7 @@ impl Plugin for MapPlugin {
             fog::FogPlugin,
             playable::PlayablePlugin,
             resource_owners::ResourceOwnersPlugin,
+            spell_area::SpellAreaPlugin,
         ));
     }
 }

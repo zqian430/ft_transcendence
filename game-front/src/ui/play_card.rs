@@ -7,9 +7,8 @@ use hexx::HexLayout;
 
 use crate::mouse::MapClick;
 use crate::network::ToServer;
-use crate::parse_map::CurrentHand;
 use crate::selection::Selection;
-use crate::ui::hand::HandCard;
+use crate::ui::hand::{CurrentHand, HandCard};
 use game_protocol::{ClientMsg, GameMsg, Target};
 
 /// colour of the outline drawn around the card the player has chosen

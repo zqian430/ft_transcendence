@@ -5,8 +5,14 @@ use game_protocol::GameEvent;
 use game_protocol::ServerMsg;
 
 use crate::network::FromServer;
-use crate::parse_map::CurrentHand;
 use crate::ui::in_game_screen::InGameUi;
+
+/// the cards the player can play, and their costs
+#[derive(Resource, Default)]
+pub struct CurrentHand {
+    pub cards: Vec<String>,
+    pub costs: Vec<u32>,
+}
 
 /// a card in the player's hand: its index in CurrentHand.cards
 #[derive(Component)]
@@ -35,10 +41,16 @@ pub fn receive_hand(
     mut hand: ResMut<CurrentHand>,
 ) {
     for FromServer(message) in messages.read() {
-        if let ServerMsg::Game(GameEvent::NewHand { cards, costs, .. }) = message {
-            hand.cards = cards.clone();
-            hand.costs = costs.clone();
-        }
+        let (cards, costs) = match message {
+            // without a map, the match has not started: there is no hand yet
+            ServerMsg::Game(GameEvent::Snapshot { map: Some(_), hand, hand_costs, .. }) => {
+                (hand, hand_costs)
+            }
+            ServerMsg::Game(GameEvent::NewHand { cards, costs, .. }) => (cards, costs),
+            _ => continue,
+        };
+        hand.cards = cards.clone();
+        hand.costs = costs.clone();
     }
 }
 

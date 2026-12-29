@@ -7,8 +7,8 @@ use bevy::prelude::*;
 use game_protocol::CellTerrain;
 use hexx::Hex;
 
-use crate::map::hex::TILE_SCALE;
-use crate::map::random_assets::hash_hex;
+use crate::map::models::{TILE_SCALE, model};
+use crate::map::random::hash_hex;
 
 const MAX_MODELS: u32 = 3;
 
@@ -32,18 +32,14 @@ pub fn spawn_variant(commands: &mut Commands, asset_server: &AssetServer, pos: V
     let first_angle = hash_hex(hex, 2) * TAU;
 
     for i in 0..count {
-        let model = models[(hash_hex(hex, 10 + i) * models.len() as f32) as usize];
+        let name = models[(hash_hex(hex, 10 + i) * models.len() as f32) as usize];
         // around the center of the tile, far from each other
         let angle = first_angle + i as f32 * TAU / MAX_MODELS as f32;
         let offset = Vec2::from_angle(angle) * 0.5 * TILE_SCALE;
-        let path = format!("KayKit_Medieval/Assets/gltf/decoration/nature/{model}.gltf");
-
-        let entity = commands.spawn((
-            WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset(path))),
-            Transform::from_xyz(pos.x + offset.x, height, pos.y + offset.y)
-                .with_rotation(Quat::from_rotation_y(angle))
-                .with_scale(Vec3::splat(scale * TILE_SCALE)),
-        ));
+        let transform = Transform::from_xyz(pos.x + offset.x, height, pos.y + offset.y)
+            .with_rotation(Quat::from_rotation_y(angle))
+            .with_scale(Vec3::splat(scale * TILE_SCALE));
+        let entity = commands.spawn(model(asset_server, &format!("decoration/nature/{name}"), transform));
         spawned.push(entity.id());
     }
     spawned

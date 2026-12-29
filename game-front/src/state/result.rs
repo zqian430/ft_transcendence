@@ -8,9 +8,10 @@ use crate::camera::persp_cam::CamBackground;
 use crate::game_state::AppState;
 use crate::mouse::HoveredCell;
 use crate::network::FromServer;
-use crate::parse_map::{CurrentHand, CurrentMap};
+use crate::parse_map::CurrentMap;
 use crate::selection::Selection;
 use crate::ui::chat::Chat;
+use crate::ui::hand::CurrentHand;
 use crate::units::deployed::{Deployed, OtherPlayers, Units};
 use crate::units::labels::UnitLabel;
 

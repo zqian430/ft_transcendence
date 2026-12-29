@@ -2,8 +2,8 @@
 
 use bevy::prelude::*;
 
-use crate::parse_map::CurrentHand;
 use crate::selection::Selection;
+use crate::ui::hand::CurrentHand;
 use crate::ui::in_game_screen::InGameUi;
 use crate::ui::leave_button::LeaveStep;
 

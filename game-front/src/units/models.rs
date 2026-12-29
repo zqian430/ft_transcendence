@@ -1,7 +1,7 @@
 // Units on the map: 3D models for cards, shared once per kind and side.
 
 use bevy::prelude::*;
-use crate::map::hex::TILE_SCALE;
+use crate::map::models::{model, on_cell};
 
 // The server only sends the name of the card, not whether it is a unit or a building.
 pub const BUILDINGS: [&str; 3] = ["Base", "Tower", "Wall"];
@@ -103,14 +103,12 @@ pub fn spawn_model(
         }
         "Tower" => {
             let folder = side.folder();
-            let path = format!(
-                "KayKit_Medieval/Assets/gltf/buildings/{folder}/building_tower_A_{folder}.gltf"
-            );
-            commands.entity(parent).with_child(building(asset_server, path));
+            let path = format!("buildings/{folder}/building_tower_A_{folder}");
+            commands.entity(parent).with_child(model(asset_server, &path, on_cell(Vec2::ZERO)));
         }
         "Wall" => {
-            let path = "KayKit_Medieval/Assets/gltf/buildings/neutral/wall_straight.gltf";
-            commands.entity(parent).with_child(building(asset_server, path.to_string()));
+            let path = "buildings/neutral/wall_straight";
+            commands.entity(parent).with_child(model(asset_server, path, on_cell(Vec2::ZERO)));
         }
         _ => {
             let mesh = match card {
@@ -134,11 +132,4 @@ pub fn spawn_model(
     }
 
     parent
-}
-
-fn building(asset_server: &AssetServer, path: String) -> impl Bundle {
-    (
-        WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset(path))),
-        Transform::from_scale(Vec3::splat(TILE_SCALE)),
-    )
 }

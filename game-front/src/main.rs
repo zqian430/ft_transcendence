@@ -15,7 +15,8 @@ mod state;
 mod ui;
 mod units;
 
-use crate::parse_map::{CurrentHand, CurrentMap, draw_map, load_test_map, receive_map};
+use crate::map::draw::draw_map;
+use crate::parse_map::{CurrentMap, load_test_map, receive_map};
 use crate::ui::intro_screen::despawn_intro_ui;
 use game_state::AppState;
 use mouse::{HoveredCell, MapClick, update_hovered_cell};
@@ -53,7 +54,7 @@ use ui::result_screen::{back_to_lobby, despawn_result_ui, result_ui};
 
 use ui::in_game_screen::despawn_in_game_ui;
 use ui::glucide::{Glucide, glucide_ui, receive_glucide, update_glucide};
-use ui::hand::{draw_hand, receive_hand};
+use ui::hand::{CurrentHand, draw_hand, receive_hand};
 use ui::play_card::{cancel_selection, choose_card, play_card, show_chosen_card};
 use ui::players::{Players, players_ui, receive_players, update_players};
 use ui::leave_button::{

@@ -1,13 +1,17 @@
-use crate::map::hex::{HexagonBase, TILE_SCALE};
-use crate::map::hex::HexagonCoast;
+//! the water tiles: their coast depends on the land around them
+
 use std::collections::HashMap;
 
 use bevy::prelude::*;
 use game_protocol::{Cell, CellTerrain};
 use hexx::{EdgeDirection, Hex};
 
+use crate::map::models::{model, on_cell};
+
+const WATER: &str = "tiles/base/hex_water";
+
 pub struct CoastChoice {
-    pub tile: HexagonCoast,
+    pub tile: &'static str,
     pub rotation_steps: u32, // 0..5, * 60°
 }
 
@@ -31,7 +35,7 @@ pub fn choose_coast(water: [bool; 6]) -> Option<CoastChoice> {
 
     if count == 0 {
         return Some(CoastChoice {
-            tile: HexagonCoast::CoastE,
+            tile: "tiles/coast/hex_coast_E",
             rotation_steps: 0,
         });
     }
@@ -53,10 +57,10 @@ pub fn choose_coast(water: [bool; 6]) -> Option<CoastChoice> {
 
     // shit thing because the mesh are not align in the same way
     let (tile, base_start) = match len {
-        1 => (HexagonCoast::CoastA, 1),
-        2 => (HexagonCoast::CoastB, 1),
-        3 => (HexagonCoast::CoastC, 0),
-        4 => (HexagonCoast::CoastD, 5),
+        1 => ("tiles/coast/hex_coast_A", 1),
+        2 => ("tiles/coast/hex_coast_B", 1),
+        3 => ("tiles/coast/hex_coast_C", 0),
+        4 => ("tiles/coast/hex_coast_D", 5),
         _ => return None,
     };
     let rotation_steps = (base_start + 6 - start) % 6;
@@ -67,32 +71,9 @@ pub fn choose_coast(water: [bool; 6]) -> Option<CoastChoice> {
     })
 }
 
-pub fn spawn_water(commands: &mut Commands, asset_server: &AssetServer, pos: Vec2, coast_choice: Option<CoastChoice>) -> Entity {
-    let angle = 60_f32.to_radians();
-
-    if let Some(choice) = coast_choice {
-        let tile = choice.tile;
-        let rotation = choice.rotation_steps;
-
-        commands.spawn((
-            WorldAssetRoot(
-                asset_server
-                    .load(GltfAssetLabel::Scene(0).from_asset(tile.asset_path())),
-            ),
-            Transform::from_xyz(pos.x, 0.0, pos.y)
-                .with_rotation(Quat::from_rotation_y((rotation as f32) * angle))
-                .with_scale(Vec3::splat(TILE_SCALE)),
-        )).id()
-    }
-
-    else {
-        commands.spawn((
-            WorldAssetRoot(
-                asset_server
-                    .load(GltfAssetLabel::Scene(0).from_asset(HexagonBase::HexWater.asset_path())),
-            ),
-            Transform::from_xyz(pos.x, 0.0, pos.y).with_scale(Vec3::splat(TILE_SCALE)),
-        )).id()
-    }
-
+/// the tile of a water cell: open water, or a coast turned towards the land
+pub fn water_model(asset_server: &AssetServer, pos: Vec2, coast: Option<CoastChoice>) -> impl Bundle + use<> {
+    let (path, rotation_steps) = coast.map_or((WATER, 0), |coast| (coast.tile, coast.rotation_steps));
+    let angle = 60_f32.to_radians() * rotation_steps as f32;
+    model(asset_server, path, on_cell(pos).with_rotation(Quat::from_rotation_y(angle)))
 }

@@ -5,8 +5,8 @@ use bevy::prelude::*;
 use game_protocol::{GameEvent, ServerMsg};
 
 use crate::network::FromServer;
+use crate::players::OtherPlayers;
 use crate::ui::in_game_screen::InGameUi;
-use crate::units::deployed::OtherPlayers;
 
 /// how many seconds an announcement stays on screen
 const ANNOUNCEMENT_SECONDS: f32 = 5.0;

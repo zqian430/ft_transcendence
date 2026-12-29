@@ -8,8 +8,8 @@ use game_protocol::{ClientMsg, GameEvent, GameMsg, ServerMsg};
 
 use crate::game_state::AppState;
 use crate::network::{FromServer, ToServer};
+use crate::players::OtherPlayers;
 use crate::ui::in_game_screen::InGameUi;
-use crate::units::deployed::OtherPlayers;
 
 /// how long the player has to confirm that they surrender
 const CONFIRM_SECONDS: f32 = 4.0;

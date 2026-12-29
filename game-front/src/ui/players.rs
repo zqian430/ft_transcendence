@@ -1,26 +1,12 @@
-//! the list of the other players, under the glucide: teammates, then opponents.
-//! In 2v2v2, game-server does not say which opponents play together
+//! the list of the other players, under the glucide: teammates, then opponents
 
 use bevy::prelude::*;
 use bevy::text::Strikethrough;
-use game_protocol::{GameEvent, PlayerState, ServerMsg};
+use game_protocol::PlayerState;
 
-use crate::network::FromServer;
+use crate::players::OtherPlayers;
 use crate::ui::in_game_screen::InGameUi;
 use crate::units::models::Side;
-
-/// the other players, as last sent by game-server
-#[derive(Resource, Default)]
-pub struct Players {
-    teammates: Vec<PlayerState>,
-    opponents: Vec<PlayerState>,
-}
-
-impl Players {
-    fn find(&mut self, name: &str) -> Option<&mut PlayerState> {
-        self.teammates.iter_mut().chain(&mut self.opponents).find(|player| player.name == name)
-    }
-}
 
 /// marker on the panel that contains the list
 #[derive(Component)]
@@ -35,31 +21,6 @@ const NAME_FONT: f32 = 16.0;
 const SQUARE: Val = Val::Px(10.0);
 /// colour of the elements, and of the players who are eliminated
 const GREY: Color = Color::srgb(0.75, 0.75, 0.75);
-
-/// keeps the list the same as what the server says
-pub fn receive_players(mut messages: MessageReader<FromServer>, mut players: ResMut<Players>) {
-    for FromServer(message) in messages.read() {
-        match message {
-            // at the start, and after a reload of the page
-            ServerMsg::Game(GameEvent::Snapshot { teammates, opponents, .. }) => {
-                players.teammates = teammates.clone();
-                players.opponents = opponents.clone();
-            }
-            // both are also sent for the player, who is not in the list
-            ServerMsg::Game(GameEvent::ElementChosen { player, element }) => {
-                if let Some(player) = players.find(player) {
-                    player.element = Some(*element);
-                }
-            }
-            ServerMsg::Game(GameEvent::PlayerEliminated { player }) => {
-                if let Some(player) = players.find(player) {
-                    player.eliminated = true;
-                }
-            }
-            _ => {}
-        }
-    }
-}
 
 /// spawns the empty panel, filled by `update_players`
 pub fn players_ui(mut commands: Commands) {
@@ -85,7 +46,7 @@ pub fn players_ui(mut commands: Commands) {
 /// writes the list again when it changes, or when the panel has just been spawned
 pub fn update_players(
     mut commands: Commands,
-    players: Res<Players>,
+    players: Res<OtherPlayers>,
     panel: Single<(Entity, Ref<PlayersPanel>)>,
 ) {
     let (entity, marker) = &*panel;

@@ -9,6 +9,7 @@ mod mouse;
 mod network;
 mod page;
 mod parse_map;
+mod players;
 mod remove_loading;
 mod selection;
 mod state;
@@ -56,7 +57,7 @@ use ui::in_game_screen::despawn_in_game_ui;
 use ui::glucide::{Glucide, glucide_ui, receive_glucide, update_glucide};
 use ui::hand::{CurrentHand, draw_hand, receive_hand};
 use ui::play_card::{cancel_selection, choose_card, play_card, show_chosen_card};
-use ui::players::{Players, players_ui, receive_players, update_players};
+use ui::players::{players_ui, update_players};
 use ui::leave_button::{
     LeaveStep, leave_button_ui, receive_elimination, surrender_or_leave, update_leave_button,
 };
@@ -68,8 +69,9 @@ use ui::spectator::{
     drop_hand_and_selection, is_spectator, show_spectator_notice, spectator_ui,
 };
 
+use players::{OtherPlayers, receive_players};
 use selection::Selection;
-use units::deployed::{OtherPlayers, Units, move_units, receive_units};
+use units::deployed::{Units, move_units, receive_units};
 use units::labels::{spawn_labels, update_labels};
 use units::models::UnitModels;
 use units::select::{SelectionRingModel, select_unit, show_selected_units};
@@ -120,8 +122,6 @@ fn main() {
         .init_resource::<TargetRingModel>()
         .init_resource::<GameEnd>()
         .init_resource::<Glucide>()
-        .init_resource::<Players>()
-
         .init_resource::<MatchResult>()
         .add_message::<MapClick>()
         .add_systems(Startup, (perspective_setup, light_setup))
@@ -185,7 +185,7 @@ fn main() {
             ),
         )
         // result of the match
-        .add_systems(Update, receive_result.after(receive_map))
+        .add_systems(Update, receive_result.after(receive_map).after(receive_players))
         .add_systems(
             OnEnter(AppState::Stats),
             (perspective_setup, result_ui),
@@ -193,7 +193,7 @@ fn main() {
         .add_systems(OnExit(AppState::Stats), despawn_result_ui)
         .add_observer(back_to_lobby)
         // units and buildings
-        .add_systems(Update, receive_units)
+        .add_systems(Update, receive_units.after(receive_players))
         .add_systems(
             Update,
             (move_units, spawn_labels, update_labels)

@@ -1,7 +1,7 @@
 //! the end of a match: who won, then everything the match left is removed
 
 use bevy::prelude::*;
-use game_protocol::{GameEvent, MatchmakingEvent, ServerMsg};
+use game_protocol::{GameEvent, ServerMsg};
 
 use crate::camera::ortho_cam::OrthoCam;
 use crate::camera::persp_cam::CamBackground;
@@ -9,10 +9,11 @@ use crate::game_state::AppState;
 use crate::mouse::HoveredCell;
 use crate::network::FromServer;
 use crate::parse_map::CurrentMap;
+use crate::players::OtherPlayers;
 use crate::selection::Selection;
 use crate::ui::chat::Chat;
 use crate::ui::hand::CurrentHand;
-use crate::units::deployed::{Deployed, OtherPlayers, Units};
+use crate::units::deployed::{Deployed, Units};
 use crate::units::labels::UnitLabel;
 
 /// how the last match ended for the player
@@ -30,29 +31,21 @@ pub fn receive_result(
     mut messages: MessageReader<FromServer>,
     mut result: ResMut<MatchResult>,
     mut next: ResMut<NextState<AppState>>,
-    mut opponents: Local<Vec<String>>,
+    players: Res<OtherPlayers>,
 ) {
     for FromServer(message) in messages.read() {
-        match message {
-            ServerMsg::Matchmaking(MatchmakingEvent::MatchFound { opponents: names, .. }) => {
-                *opponents = names.clone();
-            }
-            // after a reload of the page, there is no MatchFound
-            ServerMsg::Game(GameEvent::Snapshot { opponents: players, .. }) => {
-                *opponents = players.iter().map(|player| player.name.clone()).collect();
-            }
-            ServerMsg::Game(GameEvent::GameOver { winners }) => {
-                *result = if winners.is_empty() {
-                    MatchResult::TimeOver
-                } else if winners.iter().any(|name| opponents.contains(name)) {
-                    MatchResult::Lost
-                } else {
-                    MatchResult::Won
-                };
-                next.set(AppState::Stats);
-            }
-            _ => {}
-        }
+        let ServerMsg::Game(GameEvent::GameOver { winners }) = message else {
+            continue;
+        };
+        // game-server sends the names of the winners: the player is not in our list
+        *result = if winners.is_empty() {
+            MatchResult::TimeOver
+        } else if winners.iter().any(|name| players.is_opponent(name)) {
+            MatchResult::Lost
+        } else {
+            MatchResult::Won
+        };
+        next.set(AppState::Stats);
     }
 }
 
@@ -70,7 +63,6 @@ pub fn clear_match(
     commands.insert_resource(CurrentMap::default());
     commands.insert_resource(CurrentHand::default());
     commands.insert_resource(Units::default());
-    commands.insert_resource(OtherPlayers::default());
     commands.insert_resource(Chat::default());
     commands.insert_resource(Selection::default());
     commands.insert_resource(HoveredCell::default());

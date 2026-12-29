@@ -5,8 +5,9 @@ use hexx::HexLayout;
 use crate::camera::ortho_cam::OrthoCam;
 use crate::mouse::MapClick;
 use crate::network::ToServer;
+use crate::players::OtherPlayers;
 use crate::selection::Selection;
-use crate::units::deployed::{Deployed, OtherPlayers, Units};
+use crate::units::deployed::{Deployed, Units};
 use crate::units::models::Side;
 use crate::units::target::Targets;
 
@@ -86,8 +87,8 @@ pub fn select_unit(
             units.iter().map(|(unit, _)| unit).find(|unit| on_cell(unit) && wanted(unit))
         };
         let mine = find(&is_mine);
-        let enemy = find(&|unit| unit.side == Side::Opponent && !players.is_ally(unit));
-        let ally = find(&|unit| players.is_ally(unit));
+        let enemy = find(&|unit| unit.side == Side::Opponent && !unit.is_ally(&players));
+        let ally = find(&|unit| unit.is_ally(&players));
 
         match (selection.clone(), mine) {
             // this click plays the card

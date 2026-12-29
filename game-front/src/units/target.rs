@@ -5,8 +5,9 @@ use std::collections::{HashMap, HashSet};
 use bevy::prelude::*;
 use game_protocol::EntityId;
 
+use crate::players::OtherPlayers;
 use crate::selection::Selection;
-use crate::units::deployed::{Deployed, OtherPlayers, Units};
+use crate::units::deployed::{Deployed, Units};
 
 /// the ring sits just above the ground so it does not fight the unit for depth
 const RING_HEIGHT: f32 = 0.1;
@@ -83,7 +84,7 @@ pub fn show_targets(
                 .entities
                 .get(enemy)
                 .and_then(|e| deployed.get(*e).ok())
-                .is_some_and(|d| !players.is_ally(d))
+                .is_some_and(|d| !d.is_ally(&players))
     });
 
     // the drawn targets of the selected units; nothing wanted otherwise

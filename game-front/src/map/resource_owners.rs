@@ -8,7 +8,7 @@ use hexx::{Hex, HexLayout};
 
 use crate::game_state::AppState;
 use crate::network::FromServer;
-use crate::units::deployed::OtherPlayers;
+use crate::players::OtherPlayers;
 use crate::units::models::Side;
 
 // inner radius of the ring drawn around a resource point's well
@@ -114,7 +114,7 @@ pub fn show_resource_owners(
     let wanted: HashMap<Hex, Side> = owners
         .0
         .iter()
-        .map(|(cell, name)| (*cell, players.side_of_name(name)))
+        .map(|(cell, name)| (*cell, players.side_of(Some(name))))
         .collect();
 
     // drop rings whose cell is not held any more or whose holder changed side

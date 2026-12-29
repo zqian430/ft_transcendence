@@ -1,5 +1,5 @@
-//! Tell the player when somebody is eliminated, what happens to their alliances and to their cards:
-//! a short announcement at the top of the map, which goes away by itself.
+//! Tell the player when somebody is eliminated, what happens to their alliances and to their cards,
+//! and the events of the match: a short announcement at the top of the map, which goes away by itself.
 
 use bevy::prelude::*;
 use game_protocol::AllianceCancelReason::NoOpponentLeft;
@@ -9,13 +9,16 @@ use crate::game_state::{AppState, FrameSet};
 use crate::network::FromServer;
 use crate::players::{OtherPlayers, receive_players};
 use crate::ui::shared::{notice, ui_text};
+use crate::ui::special_events::{event_announcement, spawn_special_events};
 
 /// how many seconds an announcement stays on screen
 const ANNOUNCEMENT_SECONDS: f32 = 5.0;
+/// how many seconds it takes to grow to its full size
+const GROW_SECONDS: f32 = 0.15;
 /// why game-server cancels an alliance or a request
 const KEEP_AN_ENEMY: &str = "Every player must keep an enemy";
-/// distance from the top of the screen: leaves room for the server errors above
-const TOP: Val = Val::Px(150.0);
+/// distance from the top of the screen: leaves room for a server error above
+const TOP: Val = Val::Px(104.0);
 
 /// the column that holds the announcements: several things can happen together
 #[derive(Component)]
@@ -27,7 +30,7 @@ struct AnnouncementTimer(Timer);
 
 /// `DespawnOnExit` removes the column, and what it still shows, at the end of the match
 fn announcements_ui(mut commands: Commands) {
-    commands.spawn((
+    let mut list = commands.spawn((
         DespawnOnExit(AppState::InGame),
         AnnouncementList,
         Pickable::IGNORE,
@@ -42,6 +45,7 @@ fn announcements_ui(mut commands: Commands) {
             ..default()
         },
     ));
+    list.with_children(spawn_special_events);
 }
 
 fn announce(
@@ -54,13 +58,17 @@ fn announce(
         let ServerMsg::Game(event) = message else {
             continue;
         };
-        let Some((title, details)) = announcement(event, &players) else {
-            continue;
+        let (title, details, color) = match event {
+            GameEvent::SpecialGameEvent(event) => event_announcement(event),
+            _ => match announcement(event, &players) {
+                Some((title, details)) => (title, details, Color::WHITE),
+                None => continue,
+            },
         };
         commands.entity(*list).with_children(|list| {
             let timer = Timer::from_seconds(ANNOUNCEMENT_SECONDS, TimerMode::Once);
             let mut panel = list.spawn((AnnouncementTimer(timer), notice()));
-            panel.with_child(ui_text(title, 20.0, Color::WHITE));
+            panel.with_child(ui_text(title, 20.0, color));
             if !details.is_empty() {
                 panel.with_child(ui_text(details, 16.0, Color::WHITE));
             }
@@ -100,15 +108,17 @@ fn announcement(event: &GameEvent, players: &OtherPlayers) -> Option<(String, &'
     })
 }
 
-fn remove_old_announcements(
+fn update_announcements(
     mut commands: Commands,
     time: Res<Time>,
-    mut shown: Query<(Entity, &mut AnnouncementTimer)>,
+    mut shown: Query<(Entity, &mut AnnouncementTimer, &mut UiTransform)>,
 ) {
-    for (entity, mut timer) in &mut shown {
+    for (entity, mut timer, mut transform) in &mut shown {
         if timer.0.tick(time.delta()).is_finished() {
             commands.entity(entity).despawn();
         }
+        let size = (timer.0.elapsed_secs() / GROW_SECONDS).min(1.0);
+        transform.set_if_neq(UiTransform::from_scale(Vec2::splat(size)));
     }
 }
 
@@ -120,7 +130,7 @@ impl Plugin for AnnouncementsPlugin {
             Update,
             (
                 announce.in_set(FrameSet::Receive).after(receive_players),
-                remove_old_announcements.in_set(FrameSet::Show),
+                update_announcements.in_set(FrameSet::Show),
             ),
         );
     }

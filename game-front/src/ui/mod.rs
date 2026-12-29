@@ -17,6 +17,7 @@ mod search_screen;
 mod server_errors;
 pub mod shared;
 pub mod shop;
+mod special_events;
 pub mod spectator;
 
 use bevy::prelude::*;
@@ -48,6 +49,7 @@ impl Plugin for UiPlugin {
             players::PlayersListPlugin,
             remaining_time::RemainingTimePlugin,
             shop::ShopPlugin,
+            special_events::SpecialEventsPlugin,
             spectator::SpectatorPlugin,
         ));
     }

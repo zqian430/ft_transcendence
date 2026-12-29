@@ -3,7 +3,7 @@ pub mod card_upgrades;
 pub mod chat;
 mod connection_screen;
 mod effects;
-mod element_screen;
+pub mod element_screen;
 mod glucide;
 pub mod hand;
 mod intro_screen;

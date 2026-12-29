@@ -17,6 +17,11 @@ const ELEMENTS: [(Element, &str, &str, Color); 4] = [
     (Element::Air, "Air", "Faster units\nLess damage", Color::srgb(0.3, 0.5, 0.55)),
 ];
 
+/// the colour of an element, the same everywhere in the game
+pub fn color_of(element: Element) -> Color {
+    ELEMENTS.iter().find(|(other, ..)| *other == element).map_or(Color::WHITE, |(.., color)| *color)
+}
+
 #[derive(Component)]
 struct ElementUi;
 

@@ -1,6 +1,7 @@
 pub mod current;
 pub mod draw;
 pub mod fog;
+mod landing;
 pub mod marks;
 pub mod models;
 mod playable;
@@ -20,6 +21,7 @@ impl Plugin for MapPlugin {
             current::CurrentMapPlugin,
             draw::DrawPlugin,
             fog::FogPlugin,
+            landing::LandingPlugin,
             playable::PlayablePlugin,
             resource_owners::ResourceOwnersPlugin,
             spell_area::SpellAreaPlugin,

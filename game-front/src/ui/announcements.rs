@@ -1,4 +1,4 @@
-//! Tell the player when somebody is eliminated, and what happens to their alliances:
+//! Tell the player when somebody is eliminated, what happens to their alliances and to their cards:
 //! a short announcement at the top of the map, which goes away by itself.
 
 use bevy::prelude::*;
@@ -94,6 +94,7 @@ fn announcement(event: &GameEvent, players: &OtherPlayers) -> Option<(String, &'
         GameEvent::InvitationCancelled { reason: NoOpponentLeft, .. } => {
             ("An alliance request is cancelled".to_string(), KEEP_AN_ENEMY)
         }
+        GameEvent::CardUpgraded { card, level, .. } => (format!("{card} is now level {level}"), ""),
         _ => return None,
     })
 }

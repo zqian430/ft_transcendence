@@ -1,4 +1,5 @@
 mod announcements;
+pub mod card_upgrades;
 pub mod chat;
 mod connection_screen;
 mod element_screen;
@@ -35,6 +36,7 @@ impl Plugin for UiPlugin {
         // what is in front of the map
         app.add_plugins((
             announcements::AnnouncementsPlugin,
+            card_upgrades::CardUpgradesPlugin,
             chat::ChatPlugin,
             glucide::GlucidePlugin,
             hand::HandPlugin,

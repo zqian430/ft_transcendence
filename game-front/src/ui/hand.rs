@@ -5,6 +5,7 @@ use game_protocol::{GameEvent, ServerMsg};
 
 use crate::game_state::{AppState, FrameSet};
 use crate::network::FromServer;
+use crate::ui::card_upgrades::CardUpgrades;
 use crate::ui::shared::ui_text;
 
 /// the cards the player can play, and their costs
@@ -57,11 +58,12 @@ fn receive_hand(
     }
 }
 
-/// draws the hand again, only when it changed (see main.rs)
+/// draws the hand again, only when it or a level changed (see the plugin)
 fn draw_hand(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
     hand: Res<CurrentHand>,
+    upgrades: Res<CardUpgrades>,
     old: Query<Entity, With<CardHand>>,
 ) {
     for entity in &old {
@@ -116,6 +118,15 @@ fn draw_hand(
                         },
                     ));
                     card.spawn((
+                        ui_text(format!("Lv {}", upgrades.level(name)), 16.0, DARK),
+                        Node {
+                            position_type: PositionType::Absolute,
+                            top: Val::Px(42.0),
+                            left: Val::Px(12.0),
+                            ..default()
+                        },
+                    ));
+                    card.spawn((
                         ui_text(name, 16.0, DARK),
                         TextLayout::justify(Justify::Center),
                         Node {
@@ -143,7 +154,9 @@ impl Plugin for HandPlugin {
                 // the first hand before the map opens, and the hand would not be drawn
                 draw_hand
                     .in_set(FrameSet::Show)
-                    .run_if(in_state(AppState::InGame).and_then(resource_changed::<CurrentHand>)),
+                    .run_if(in_state(AppState::InGame).and_then(
+                        resource_changed::<CurrentHand>.or_else(resource_changed::<CardUpgrades>),
+                    )),
             ),
         );
     }

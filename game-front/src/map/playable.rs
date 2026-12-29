@@ -1,5 +1,7 @@
 //! the cells where the chosen card can be played
 
+use std::collections::HashSet;
+
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
 use game_protocol::CellTerrain;
@@ -10,6 +12,7 @@ use crate::game_state::{AppState, FrameSet};
 use crate::map::current::CurrentMap;
 use crate::map::marks::{Mark, lying_on};
 use crate::selection::Selection;
+use crate::units::deployed::{Deployed, Units};
 
 /// same as BASE_TERRITORY_RADIUS in game-server, which does not send the territory yet
 const TERRITORY_RADIUS: u32 = 2;
@@ -35,7 +38,13 @@ impl FromWorld for PlayableModel {
 }
 
 /// whether game-server would accept this card on this cell
-fn can_play(kind: CardKind, hex: Hex, terrain: CellTerrain, home: Hex) -> bool {
+fn can_play(
+    kind: CardKind,
+    hex: Hex,
+    terrain: CellTerrain,
+    home: Hex,
+    buildings: &HashSet<Hex>,
+) -> bool {
     // water can never be played on
     if terrain == CellTerrain::Water {
         return false;
@@ -45,20 +54,26 @@ fn can_play(kind: CardKind, hex: Hex, terrain: CellTerrain, home: Hex) -> bool {
     match kind {
         CardKind::Unit => in_territory,
         CardKind::Spell { anywhere, .. } => anywhere || in_territory,
-        // the rules of the buildings are not shown yet
-        CardKind::Building => false,
+        CardKind::Building => {
+            in_territory
+                && terrain != CellTerrain::Mountain
+                && terrain != CellTerrain::Mud
+                && !buildings.contains(&hex)
+        }
     }
 }
 
-/// (re)draws the highlighted cells whenever the choice or the map changes
+/// (re)draws the highlighted cells whenever the choice, the map or the units change
 fn show_playable(
     mut commands: Commands,
     selection: Res<Selection>,
     map: Res<CurrentMap>,
+    units: Res<Units>,
+    deployed: Query<&Deployed>,
     model: Res<PlayableModel>,
     old: Query<Entity, With<PlayableCell>>,
 ) {
-    if !selection.is_changed() && !map.is_changed() {
+    if !selection.is_changed() && !map.is_changed() && !units.is_changed() {
         return;
     }
     // remove the old highlights before drawing the new ones
@@ -69,9 +84,14 @@ fn show_playable(
         return;
     };
     let home = HexLayout::pointy().world_pos_to_hex(map.home);
+    let buildings: HashSet<Hex> = deployed
+        .iter()
+        .filter(|deployed| !deployed.is_unit)
+        .map(|deployed| HexLayout::pointy().world_pos_to_hex(deployed.position))
+        .collect();
     let kind = kind_of(name);
     for (hex, cell) in map.cells.iter() {
-        if can_play(kind, *hex, cell.terrain, home) {
+        if can_play(kind, *hex, cell.terrain, home, &buildings) {
             let world = HexLayout::pointy().hex_to_world_pos(*hex);
             commands.spawn((
                 DespawnOnExit(AppState::InGame),

@@ -10,7 +10,7 @@ use crate::resource_points::ResourcePoints;
 use crate::systems::GameClock;
 use game_protocol::{
     CardUpgradeState, CardUpgradesState, EntityState, GameEvent, PassiveTree, PassiveUpgradeState,
-    PassivesState, PlayerState,
+    PassivesState, PlayerState, ProductionBoost,
 };
 
 /// seconds left before `ends_at`, rounded up
@@ -65,6 +65,18 @@ fn visible_points(
         .collect()
 }
 
+/// the temporary modifiers of his carbs production
+fn production_boosts(player: &Player, now: Instant) -> Vec<ProductionBoost> {
+    player
+        .stats
+        .temporary_carbs_multipliers()
+        .map(|(multiplier, ends_at)| ProductionBoost {
+            multiplier,
+            remaining_secs: remaining_secs(ends_at, now),
+        })
+        .collect()
+}
+
 /// everything this player must know about the game.
 pub fn generate_snapshot(
     player: PlayerId,
@@ -101,6 +113,7 @@ pub fn generate_snapshot(
         carbs: player_data.convert_carbs_for_client(),
         max_carbs: player_data.max_carbs(),
         carbs_per_sec: player_data.carbs_per_sec,
+        production_boosts: production_boosts(player_data, clock.now),
         hand: player_data.deck.get_hand_names(),
         hand_costs: player_data.hand_costs(),
         teammates,

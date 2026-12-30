@@ -103,6 +103,13 @@ pub struct EntityUpdate {
     pub buffs: Vec<BuffState>,
 }
 
+/// carbs production multiplied for a short time; two boosts at the same time: x3 then x3 = x9
+#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
+pub struct ProductionBoost {
+    pub multiplier: f32,
+    pub remaining_secs: u16,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "type", content = "payload")]
 pub enum GameEvent {
@@ -137,6 +144,8 @@ pub enum GameEvent {
     CarbsProduction {
         carbs_per_sec: f32,
     },
+    /// the player destroyed a base: his own production is boosted
+    ProductionBoostStarted(ProductionBoost),
 
     Snapshot {
         /// seconds left before the end of the game
@@ -148,6 +157,8 @@ pub enum GameEvent {
         max_carbs: f32,
         /// carbs the player gains per second
         carbs_per_sec: f32,
+        /// boosts of the player that are not over
+        production_boosts: Vec<ProductionBoost>,
         /// names of the playable cards
         hand: Vec<String>,
         /// carbs cost of each card of `hand`, with the element of the player

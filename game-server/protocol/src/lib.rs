@@ -9,7 +9,7 @@ mod utils;
 pub use card::{CardType, CardUpgradeState, CardUpgradesState};
 pub use events::{
     AllianceCancelReason, BuffState, ChatEvent, EntityId, EntityState, EntityUpdate, GameEvent,
-    MatchmakingEvent, PlayerState, SpecialGameEvent, SpecialGameEventKind,
+    MatchmakingEvent, PlayerState, ProductionBoost, SpecialGameEvent, SpecialGameEventKind,
 };
 pub use exchange::{ClientMsg, ServerMsg};
 pub use map::{Cell, CellKind, CellTerrain, Map};

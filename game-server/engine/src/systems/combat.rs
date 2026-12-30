@@ -7,7 +7,7 @@ use bevy_ecs::prelude::*;
 use hexx::Hex;
 
 use super::clock::GameClock;
-use game_protocol::GameEvent;
+use game_protocol::{GameEvent, ProductionBoost};
 
 use crate::actions::cards::unit_route;
 use crate::cards::{
@@ -329,6 +329,13 @@ pub(crate) fn remove_dead(
                     player
                         .stats
                         .add_modifier(base_destroyed_boost(entity, clock.now));
+                    events.0.push(OutgoingEvent {
+                        target: EventTarget::Player(player.id),
+                        event: GameEvent::ProductionBoostStarted(ProductionBoost {
+                            multiplier: BASE_DESTROYED_BOOST_COEFF,
+                            remaining_secs: BASE_DESTROYED_BOOST_DURATION.as_secs() as u16,
+                        }),
+                    });
                 }
             }
         }

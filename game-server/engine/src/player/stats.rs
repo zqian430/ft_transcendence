@@ -37,6 +37,14 @@ impl PlayerStats {
             .product()
     }
 
+    /// the carbs multipliers that do not last, with their end
+    pub fn temporary_carbs_multipliers(&self) -> impl Iterator<Item = (f32, Instant)> {
+        self.modifiers
+            .iter()
+            .filter(|modifier| modifier.carbs_multiplier != 1.0)
+            .filter_map(|modifier| Some((modifier.carbs_multiplier, modifier.expires_at?)))
+    }
+
     pub fn carbs_flat_bonus(&self) -> f32 {
         self.modifiers
             .iter()

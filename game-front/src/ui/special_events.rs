@@ -1,8 +1,13 @@
 //! The random events of the match: the warning before one happens, and how long the glucide boost
-//! lasts. What happens at that moment is in the announcements
+//! lasts. What happens at that moment is in the announcements.
+//! The boosts of the player who destroyed a base are shown in the same way
+
+use std::borrow::Cow;
 
 use bevy::prelude::*;
-use game_protocol::{GameEvent, ServerMsg, SpecialGameEvent, SpecialGameEventKind};
+use game_protocol::{
+    GameEvent, ProductionBoost, ServerMsg, SpecialGameEvent, SpecialGameEventKind,
+};
 
 use crate::game_state::{AppState, FrameSet};
 use crate::network::FromServer;
@@ -20,8 +25,9 @@ struct Period {
 }
 
 impl Period {
-    fn new(now: f64, seconds: u8) -> Self {
-        Self { end: now + seconds as f64, duration: seconds as f64 }
+    fn new(now: f64, seconds: impl Into<f64>) -> Self {
+        let duration = seconds.into();
+        Self { end: now + duration, duration }
     }
 
     fn left(&self, now: f64) -> f64 {
@@ -34,11 +40,13 @@ struct SpecialEvents {
     /// the event the server has announced, and the time before it happens
     incoming: Option<(SpecialGameEventKind, Period)>,
     boost: Option<Period>,
+    /// one for each base the player has destroyed: how much their production is multiplied
+    base_boosts: Vec<(f32, Period)>,
 }
 
 /// how the player recognizes an event
 struct Style {
-    name: &'static str,
+    name: Cow<'static, str>,
     /// what it does
     effect: &'static str,
     color: Color,
@@ -59,7 +67,15 @@ fn style(kind: SpecialGameEventKind) -> Style {
             ("Nuke", "Halves the health of everything", Color::srgb(1.0, 0.4, 0.35))
         }
     };
-    Style { name, effect, color }
+    Style { name: name.into(), effect, color }
+}
+
+fn base_boost_style(multiplier: f32) -> Style {
+    Style {
+        name: format!("Your glucide x{multiplier}").into(),
+        effect: "You destroyed a base",
+        color: Color::srgb(1.0, 0.6, 0.2),
+    }
 }
 
 /// the announcement of an event that happens now: a title, a second line, and the colour
@@ -85,8 +101,16 @@ fn receive_special_events(
     mut events: ResMut<SpecialEvents>,
 ) {
     let now = time.elapsed_secs_f64();
+    let base_boost =
+        |boost: &ProductionBoost| (boost.multiplier, Period::new(now, boost.remaining_secs));
     for FromServer(message) in messages.read() {
         match message {
+            ServerMsg::Game(GameEvent::Snapshot { production_boosts, .. }) => {
+                events.base_boosts = production_boosts.iter().map(base_boost).collect();
+            }
+            ServerMsg::Game(GameEvent::ProductionBoostStarted(boost)) => {
+                events.base_boosts.push(base_boost(boost));
+            }
             ServerMsg::Game(GameEvent::SpecialGameEventIncoming { event, in_secs }) => {
                 events.incoming = Some((*event, Period::new(now, *in_secs)));
             }
@@ -129,11 +153,10 @@ pub fn spawn_special_events(column: &mut ChildSpawnerCommands) {
 fn spawn_card(
     cards: &mut ChildSpawnerCommands,
     label: &str,
-    kind: SpecialGameEventKind,
+    style: Style,
     period: Period,
     with_effect: bool,
 ) {
-    let style = style(kind);
     let card = (
         EventCard,
         period,
@@ -188,10 +211,13 @@ fn show_cards(
     }
     commands.entity(*list).despawn_children().with_children(|cards| {
         if let Some((kind, period)) = events.incoming {
-            spawn_card(cards, "INCOMING EVENT", kind, period, true);
+            spawn_card(cards, "INCOMING EVENT", style(kind), period, true);
         }
         if let Some(period) = events.boost {
-            spawn_card(cards, "ACTIVE EVENT", SpecialGameEventKind::CarbsBoost, period, false);
+            spawn_card(cards, "ACTIVE EVENT", style(SpecialGameEventKind::CarbsBoost), period, false);
+        }
+        for (multiplier, period) in &events.base_boosts {
+            spawn_card(cards, "BASE DESTROYED", base_boost_style(*multiplier), *period, false);
         }
     });
 }
@@ -247,7 +273,7 @@ mod tests {
 
     #[test]
     fn the_time_left_stops_at_zero() {
-        let period = Period::new(10.0, 30);
+        let period = Period::new(10.0, 30u8);
         assert_eq!(period.left(10.0), 30.0);
         assert_eq!(period.left(25.0), 15.0);
         assert_eq!(period.left(41.0), 0.0);

@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode};
 use serde::Deserialize;
 
-use crate::constants::JWT_PUBLIC_KEY_FILE_ENV;
+use crate::{constants::JWT_PUBLIC_KEY_FILE_ENV, lobby::UserId};
 
 //public var to avoid adding another argument to websocket upgrade
 pub static PUBLIC_KEY: LazyLock<DecodingKey> = LazyLock::new(|| {
@@ -20,8 +20,11 @@ struct Claims {
     name: String,
 }
 
-/// returns the username and the account id if the token is valid
-pub fn verify(token: &str) -> Option<(String, i64)> {
+/// returns the user if the token is valid
+pub fn verify(token: &str) -> Option<UserId> {
     let data = decode::<Claims>(token, &PUBLIC_KEY, &Validation::new(Algorithm::EdDSA)).ok()?;
-    Some((data.claims.name, data.claims.sub.parse().ok()?))
+    Some(UserId {
+        account_id: data.claims.sub.parse().ok()?,
+        name: data.claims.name,
+    })
 }

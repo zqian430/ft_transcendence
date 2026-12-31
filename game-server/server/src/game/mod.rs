@@ -4,10 +4,8 @@ mod id_counter;
 
 use std::{collections::HashMap, fmt, sync::Arc};
 
-use game_engine::{
-    CardDatabase, Engine, EventTarget, GameCommand, OutgoingEvent, PlayerId, PlayerNames,
-};
-use game_protocol::{GameMsg, PassiveTree, ServerMsg, TeamMode};
+use game_engine::{CardDatabase, Engine, EventTarget, GameCommand, OutgoingEvent, PlayerId};
+use game_protocol::{GameEvent, GameMsg, PassiveTree, ServerMsg, TeamMode};
 use tokio::{
     sync::mpsc,
     time::{MissedTickBehavior, interval},
@@ -52,14 +50,18 @@ pub async fn run(
     team_mode: TeamMode,
     teams: Vec<Vec<UserId>>,
     user_senders: HashMap<UserId, ClientMsgSender>,
-    decks: HashMap<UserId, Vec<String>>,
+    decks: HashMap<String, Vec<String>>,
     mut inputs: mpsc::Receiver<GameInput>,
     cards: Arc<CardDatabase>,
     passive_tree: Arc<PassiveTree>,
 ) -> GameId {
     info!("game {id} started in {team_mode:?}: {teams:?}");
 
-    let mut engine = match Engine::new(&teams, &decks, cards, passive_tree) {
+    let team_names: Vec<Vec<String>> = teams
+        .iter()
+        .map(|team| team.iter().map(|user| user.name.clone()).collect())
+        .collect();
+    let mut engine = match Engine::new(&team_names, &decks, cards, passive_tree) {
         Ok(engine) => engine,
         Err(err) => {
             warn!("game {id} could not start: {err}");
@@ -67,10 +69,15 @@ pub async fn run(
             return id;
         }
     };
-    let names = engine.player_names();
+    // the engine gives the ids in the same order
+    let players: HashMap<UserId, PlayerId> = teams
+        .into_iter()
+        .flatten()
+        .zip((0..).map(PlayerId))
+        .collect();
     let mut player_senders: HashMap<PlayerId, ClientMsgSender> = user_senders
         .into_iter()
-        .filter_map(|(user, sender)| names.id_of(&user).map(|player| (player, sender)))
+        .filter_map(|(user, sender)| players.get(&user).map(|&player| (player, sender)))
         .collect();
 
     let mut tick = interval(GAME_TICK);
@@ -80,7 +87,8 @@ pub async fn run(
     loop {
         tokio::select! {
             _ = tick.tick() => {
-                dispatch_events(&player_senders, engine.tick());
+                let events = engine.tick();
+                dispatch_events(&engine, &player_senders, events);
                 // the winners were just sent to everybody
                 if engine.is_over() {
                     break;
@@ -89,7 +97,7 @@ pub async fn run(
 
             // a player sent a message
             Some(input) = inputs.recv() => {
-                handle_input(id, input, &names, &mut player_senders, &mut engine)
+                handle_input(id, input, &players, &mut player_senders, &mut engine)
             }
         }
     }
@@ -105,7 +113,7 @@ fn send_snapshot(engine: &Engine, player: PlayerId, sender: &ClientMsgSender) {
 fn handle_input(
     id: GameId,
     input: GameInput,
-    names: &PlayerNames,
+    players: &HashMap<UserId, PlayerId>,
     player_senders: &mut HashMap<PlayerId, ClientMsgSender>,
     engine: &mut Engine,
 ) {
@@ -113,7 +121,7 @@ fn handle_input(
         GameInput::FromClient { from, .. } => from,
         GameInput::Reconnected { user, .. } | GameInput::Disconnected { user } => user,
     };
-    let Some(player) = names.id_of(user) else {
+    let Some(&player) = players.get(user) else {
         warn!("game {id}: input from {user} who is not a player");
         return;
     };
@@ -135,13 +143,19 @@ fn handle_input(
 }
 
 fn dispatch_events(
+    engine: &Engine,
     player_senders: &HashMap<PlayerId, ClientMsgSender>,
     events: Vec<OutgoingEvent>,
 ) {
     for out in events {
         match out.target {
             EventTarget::All => {
-                for sender in player_senders.values() {
+                for (player, sender) in player_senders {
+                    if matches!(out.event, GameEvent::PlayerEliminated { .. })
+                        && engine.is_eliminated(*player)
+                    {
+                        sender.send_eliminated();
+                    }
                     sender.send(ServerMsg::Game(out.event.clone()));
                 }
             }

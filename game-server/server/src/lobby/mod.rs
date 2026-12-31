@@ -5,7 +5,9 @@ mod deck;
 mod matchmaking;
 
 use std::{
-    collections::{HashMap, hash_map::Entry},
+    collections::{HashMap, HashSet, hash_map::Entry},
+    fmt,
+    hash::{Hash, Hasher},
     sync::Arc,
 };
 
@@ -24,12 +26,37 @@ use crate::{
     lobby::matchmaking::{MatchInfo, Matchmaking},
 };
 
-pub type UserId = String;
+/// a player: recognized by the id of his account only, his name can change
+#[derive(Debug, Clone)]
+pub struct UserId {
+    pub account_id: i64,
+    pub name: String,
+}
+
+impl PartialEq for UserId {
+    fn eq(&self, other: &Self) -> bool {
+        self.account_id == other.account_id
+    }
+}
+
+impl Eq for UserId {}
+
+impl Hash for UserId {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.account_id.hash(state);
+    }
+}
+
+impl fmt::Display for UserId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} (account {})", self.name, self.account_id)
+    }
+}
+
 type Players = HashMap<UserId, ClientMsgSender>;
 type InGame = HashMap<UserId, GameId>;
 type Games = HashMap<GameId, GameSender>;
 type Decks = HashMap<UserId, Vec<String>>;
-type AccountIds = HashMap<UserId, i64>;
 
 // sent to the client when he connects
 pub enum JoinResult {
@@ -41,7 +68,6 @@ pub enum JoinResult {
 pub enum InnerCommand {
     Connect {
         user: UserId,
-        account_id: i64,
         msg_sender: ClientMsgSender,
         join_result_sender: oneshot::Sender<JoinResult>,
     },
@@ -72,7 +98,6 @@ pub struct Lobby {
     cards: Arc<CardDatabase>,
     passive_tree: Arc<PassiveTree>,
     decks: Decks,
-    account_ids: AccountIds, // kept after a disconnection, to save the results
 }
 
 impl Lobby {
@@ -92,7 +117,6 @@ impl Lobby {
             cards,
             passive_tree,
             decks: Decks::new(),
-            account_ids: AccountIds::new(),
         }
     }
 
@@ -116,11 +140,9 @@ impl Lobby {
         match cmd {
             InnerCommand::Connect {
                 user,
-                account_id,
                 msg_sender,
                 join_result_sender,
             } => {
-                self.account_ids.insert(user.clone(), account_id);
                 let join_result = self.on_connect(user, msg_sender);
                 let _ = join_result_sender.send(join_result);
             }
@@ -177,7 +199,7 @@ impl Lobby {
 
                 deck::handle(&self.players, &mut self.decks, &self.cards, from, cmd)
             }
-            ClientMsg::Chat(msg) => chat::handle(&self.players, from, msg),
+            ClientMsg::Chat(msg) => chat::handle(&self.players, &self.in_game, from, msg),
             ClientMsg::Matchmaking(msg) => {
                 if matches!(msg, MatchmakingMsg::JoinQueue { .. }) && !self.has_valid_deck(&from) {
                     if let Some(sender) = self.players.get(&from) {
@@ -209,7 +231,15 @@ impl Lobby {
         }
     }
 
-    fn start_game(&mut self, match_info: MatchInfo) {
+    fn start_game(&mut self, mut match_info: MatchInfo) {
+        // two players have the same name if one changed it since he connected
+        let mut names = HashSet::new();
+        for user in match_info.teams.iter_mut().flatten() {
+            while !names.insert(user.name.clone()) {
+                user.name.push_str("(2)");
+            }
+        }
+
         let game_id = self.game_ids.next_id();
         let (game_sender, game_receiver) = mpsc::channel(GAME_CHANNEL_SIZE);
         //flatten: [[a][b][c][d][e]] to [abcde]
@@ -217,12 +247,12 @@ impl Lobby {
             self.in_game.insert(user.clone(), game_id);
         }
         for (i, team) in match_info.teams.iter().enumerate() {
-            let opponents: Vec<UserId> = match_info
+            let opponents: Vec<String> = match_info
                 .teams
                 .iter()
                 .enumerate()
                 .filter(|(j, _)| *j != i)
-                .flat_map(|(_, other)| other.iter().cloned())
+                .flat_map(|(_, other)| other.iter().map(|user| user.name.clone()))
                 .collect();
             self.notify_match_found(team, &opponents, &game_sender);
         }
@@ -238,15 +268,15 @@ impl Lobby {
             })
             .collect();
 
-        // each game gets its own copy of the decks
-        let decks: HashMap<UserId, Vec<String>> = match_info
+        // each game gets its own copy of the decks, by name for the engine
+        let decks: HashMap<String, Vec<String>> = match_info
             .teams
             .iter()
             .flatten()
             .filter_map(|user| {
                 self.decks
                     .get(user)
-                    .map(|deck| (user.clone(), deck.clone()))
+                    .map(|deck| (user.name.clone(), deck.clone()))
             })
             .collect();
 
@@ -264,12 +294,16 @@ impl Lobby {
     }
 
     /// sends MatchFound and the game sender to every player of the team
-    fn notify_match_found(&self, team: &[UserId], opponents: &[UserId], game: &GameSender) {
+    fn notify_match_found(&self, team: &[UserId], opponents: &[String], game: &GameSender) {
         for user in team {
             let Some(msg_sender) = self.players.get(user) else {
                 continue;
             };
-            let teammates = team.iter().filter(|u| *u != user).cloned().collect();
+            let teammates = team
+                .iter()
+                .filter(|u| *u != user)
+                .map(|u| u.name.clone())
+                .collect();
             let match_found = ServerMsg::Matchmaking(MatchmakingEvent::MatchFound {
                 teammates,
                 opponents: opponents.to_vec(),

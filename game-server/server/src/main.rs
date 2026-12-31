@@ -93,9 +93,9 @@ async fn websocket_upgrade(
     Query(params): Query<ConnectParams>,             // ?token=
     State(lobby): State<mpsc::Sender<InnerCommand>>, // given by the server
 ) -> Response {
-    let Some((user, account_id)) = auth::verify(&params.token) else {
+    let Some(user) = auth::verify(&params.token) else {
         return StatusCode::UNAUTHORIZED.into_response(); // bad signature or expired
     };
     ws.max_message_size(CLIENT_MAX_MSG_SIZE)
-        .on_upgrade(move |socket| client::handle_client(socket, user, account_id, lobby))
+        .on_upgrade(move |socket| client::handle_client(socket, user, lobby))
 }

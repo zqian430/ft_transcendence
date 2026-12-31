@@ -34,20 +34,14 @@ enum ToClient {
 }
 
 /// all client logic
-pub async fn handle_client(
-    socket: WebSocket,
-    user: UserId,
-    account_id: i64,
-    lobby: mpsc::Sender<InnerCommand>,
-) {
-    Client::new(socket, user, account_id, lobby).run().await;
+pub async fn handle_client(socket: WebSocket, user: UserId, lobby: mpsc::Sender<InnerCommand>) {
+    Client::new(socket, user, lobby).run().await;
 }
 
 /// a connected client, owned by its task
 struct Client {
     socket: WebSocket,
     user: UserId,
-    account_id: i64,
     lobby: mpsc::Sender<InnerCommand>,
     msg_sender: ClientMsgSender,
     msg_receiver: mpsc::Receiver<ToClient>,
@@ -59,17 +53,11 @@ struct Client {
 }
 
 impl Client {
-    fn new(
-        socket: WebSocket,
-        user: UserId,
-        account_id: i64,
-        lobby: mpsc::Sender<InnerCommand>,
-    ) -> Self {
+    fn new(socket: WebSocket, user: UserId, lobby: mpsc::Sender<InnerCommand>) -> Self {
         let (sender, msg_receiver) = mpsc::channel(CLIENT_CHANNEL_SIZE); // all messages sent to clients
         Self {
             socket,
             user,
-            account_id,
             lobby,
             msg_sender: ClientMsgSender::new(sender), // to send messages to clients directly from the client task
             msg_receiver,
@@ -98,7 +86,6 @@ impl Client {
         let (join_result_sender, join_result_receiver) = oneshot::channel();
         let connect = InnerCommand::Connect {
             user: self.user.clone(),
-            account_id: self.account_id,
             msg_sender: self.msg_sender.clone(),
             join_result_sender,
         };
@@ -282,15 +269,9 @@ impl Client {
         };
         let msg = match outgoing {
             ToClient::Msg(msg) => {
-                match &msg {
-                    ServerMsg::Game(GameEvent::PlayerEliminated { player })
-                        if *player == self.user =>
-                    {
-                        self.eliminated = true;
-                    }
-                    // the client can still chat
-                    ServerMsg::Game(GameEvent::GameOver { .. }) => self.eliminated = false,
-                    _ => {}
+                // the client can still chat
+                if matches!(msg, ServerMsg::Game(GameEvent::GameOver { .. })) {
+                    self.eliminated = false;
                 }
                 msg
             }

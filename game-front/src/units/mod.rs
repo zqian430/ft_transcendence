@@ -1,3 +1,4 @@
+mod buffs;
 pub mod deployed;
 mod hover;
 mod labels;

@@ -198,6 +198,8 @@ pub(crate) fn attack(
     // lasting effects given by the hits, applied once every attack is done
     let mut hit_effects: Vec<(Entity, Buff)> = Vec::new();
     let mut last_hits: Vec<(Entity, PlayerId)> = Vec::new();
+    // (attacker, main target) of every attack of this tick
+    let mut attacks: Vec<(Entity, Entity)> = Vec::new();
 
     for (entity, pos, owner, reach, effects, attack_speed, _, card, mut cooldown, focus) in
         &mut attackers
@@ -215,7 +217,7 @@ pub(crate) fn attack(
             Some(Focus::Entity(hunted)) => Some(*hunted),
             _ => None,
         };
-        let Some(target) = targets
+        let Some((main_target, target)) = targets
             .iter()
             .filter(|target| {
                 relations.are_enemies(owner, target.owner) && is_alive(&healths, target.entity)
@@ -224,10 +226,11 @@ pub(crate) fn attack(
             .map(|target| (target.hex.unsigned_distance_to(pos.hex()), target))
             .filter(|(distance, _)| *distance <= reach.range as u32)
             .min_by_key(|(distance, target)| (*distance, target.entity))
-            .map(|(_, target)| target.hex)
+            .map(|(_, target)| (target.entity, target.hex))
         else {
             continue;
         };
+        attacks.push((entity, main_target));
 
         // its owner sees the zone it hits and the cells around the line to it for a while
         if let Some(owner) = owner {

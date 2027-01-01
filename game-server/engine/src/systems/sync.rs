@@ -23,6 +23,11 @@ impl KnownEntities {
     pub fn of(&self, player: PlayerId) -> impl Iterator<Item = Entity> + '_ {
         self.0.get(&player).into_iter().flatten().copied()
     }
+
+    /// true if the client of `player` displays `entity`
+    pub fn knows(&self, player: PlayerId, entity: Entity) -> bool {
+        self.0.get(&player).is_some_and(|known| known.contains(&entity))
+    }
 }
 
 pub(crate) fn entity_id(entity: Entity) -> EntityId {

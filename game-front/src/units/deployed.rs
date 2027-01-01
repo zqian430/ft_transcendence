@@ -85,7 +85,7 @@ fn add_entity(
 }
 
 /// keeps the drawn units and buildings the same as what the server says
-fn receive_units(
+pub fn receive_units(
     mut commands: Commands,
     mut messages: MessageReader<FromServer>,
     mut units: ResMut<Units>,

@@ -73,14 +73,32 @@ fn receive_attacks(
     }
 }
 
+/// moves every shot towards its target and removes it once there
+fn move_shots(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut shots: Query<(Entity, &mut Shot, &mut Transform)>,
+) {
+    for (entity, mut shot, mut transform) in &mut shots {
+        if shot.timer.tick(time.delta()).is_finished() {
+            commands.entity(entity).despawn();
+        } else {
+            transform.translation = shot.from.lerp(shot.to, shot.timer.fraction());
+        }
+    }
+}
+
 pub struct AttacksPlugin;
 
 impl Plugin for AttacksPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<ShotModel>().add_systems(
             Update,
-            // before receive_units: a target killed by this hit is still drawn
-            receive_attacks.in_set(FrameSet::Receive).before(receive_units),
+            (
+                // before receive_units: a target killed by this hit is still drawn
+                receive_attacks.in_set(FrameSet::Receive).before(receive_units),
+                move_shots.in_set(FrameSet::Show),
+            ),
         );
     }
 }

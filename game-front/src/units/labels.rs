@@ -5,6 +5,7 @@ use bevy::prelude::*;
 use crate::camera::ortho_cam::OrthoCam;
 use crate::game_state::{AppState, FrameSet};
 use crate::ui::shared::ui_text;
+use crate::units::buffs::buff_rows;
 use crate::units::deployed::{Deployed, move_units};
 use crate::units::models::Side;
 
@@ -84,6 +85,7 @@ fn spawn_labels(
                     HealthText(unit_entity),
                     ui_text(deployed.health.to_string(), LABEL_FONT, Color::WHITE),
                 ));
+                parent.spawn(buff_rows(unit_entity));
             });
     }
 }

@@ -103,6 +103,14 @@ pub struct EntityUpdate {
     pub buffs: Vec<BuffState>,
 }
 
+/// one attack of a unit or building
+#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
+pub struct Attack {
+    pub attacker: EntityId,
+    /// the main target, even when the enemies around it are hit too
+    pub target: EntityId,
+}
+
 /// carbs production multiplied for a short time; two boosts at the same time: x3 then x3 = x9
 #[derive(Serialize, Deserialize, Debug, Clone, Copy)]
 pub struct ProductionBoost {

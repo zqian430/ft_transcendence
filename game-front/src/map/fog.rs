@@ -1,0 +1,128 @@
+//! The fog of war: the explored cells the player does not see right now are darker.
+
+use std::collections::HashSet;
+
+use bevy::prelude::*;
+use game_protocol::{GameEvent, ServerMsg};
+use hexx::{Hex, HexLayout};
+
+use crate::game_state::{AppState, FrameSet};
+use crate::map::current::CurrentMap;
+use crate::map::marks::{Mark, lying_on};
+use crate::network::FromServer;
+
+// the full cell, so fogged neighbours join
+const FOG_RADIUS: f32 = 1.0;
+// tall enough to cover trees and mountains
+const FOG_HEIGHT: f32 = 1.2;
+// dark and see-through: the terrain stays readable under the fog
+const FOG_COLOR: Color = Color::srgba(0.02, 0.02, 0.05, 0.55);
+
+#[derive(Resource, Default)]
+pub struct Vision {
+    visible: HashSet<Hex>,
+}
+
+impl Vision {
+    pub fn is_visible(&self, hex: Hex) -> bool {
+        self.visible.contains(&hex)
+    }
+}
+
+fn receive_vision(mut messages: MessageReader<FromServer>, mut vision: ResMut<Vision>) {
+    for FromServer(message) in messages.read() {
+        match message {
+            ServerMsg::Game(GameEvent::Snapshot { visible, .. }) => {
+                vision.visible = visible.iter().copied().collect();
+            }
+            ServerMsg::Game(GameEvent::VisionChanged { visible, hidden }) => {
+                for hex in visible {
+                    vision.visible.insert(*hex);
+                }
+                for hex in hidden {
+                    vision.visible.remove(hex);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+#[derive(Component)]
+struct FogCell(Hex);
+
+#[derive(Resource)]
+struct FogModel(Mark);
+
+impl FromWorld for FogModel {
+    fn from_world(world: &mut World) -> Self {
+        let shape = Extrusion::new(RegularPolygon::new(FOG_RADIUS, 6), FOG_HEIGHT);
+        FogModel(Mark::new(world, shape, FOG_COLOR))
+    }
+}
+
+fn spawn_fog(
+    mut commands: Commands,
+    map: Res<CurrentMap>,
+    model: Res<FogModel>,
+    fog: Query<&FogCell>,
+) {
+    if !map.is_changed() {
+        return;
+    }
+    let existing: HashSet<Hex> = fog.iter().map(|fog_cell| fog_cell.0).collect();
+    let layout = HexLayout::pointy();
+    for hex in map.cells.keys() {
+        if existing.contains(hex) {
+            continue;
+        }
+        let pos = layout.hex_to_world_pos(*hex);
+        commands.spawn((
+            DespawnOnExit(AppState::InGame),
+            FogCell(*hex),
+            model.0.at(lying_on(pos, FOG_HEIGHT / 2.0)),
+            Visibility::Hidden,
+        ));
+    }
+}
+
+fn show_fog(
+    vision: Res<Vision>,
+    mut fog: Query<(&FogCell, &mut Visibility)>,
+    added: Query<(), Added<FogCell>>,
+) {
+    if !vision.is_changed() && added.is_empty() {
+        return;
+    }
+    for (fog_cell, mut visibility) in fog.iter_mut() {
+        let wanted = if vision.is_visible(fog_cell.0) {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        };
+        if *visibility != wanted {
+            *visibility = wanted;
+        }
+    }
+}
+
+fn clear_vision(mut vision: ResMut<Vision>) {
+    vision.visible.clear();
+}
+
+pub struct FogPlugin;
+
+impl Plugin for FogPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Vision>()
+            .init_resource::<FogModel>()
+            .add_systems(
+                Update,
+                (
+                    receive_vision.in_set(FrameSet::Receive),
+                    (spawn_fog, show_fog).chain().in_set(FrameSet::Show),
+                ),
+            )
+            .add_systems(OnExit(AppState::InGame), clear_vision);
+    }
+}

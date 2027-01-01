@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Base",
+    "cost": 0,
+    "card_type": { "type": "Building", "specs": { "health": 1000, "range": 3, "radius": 0 } },
+    "rarity": "Legendary"
+  },
+  {
+    "name": "Robber Goblin",
+    "cost": 0,
+    "card_type": { "type": "Unit", "specs": { "health": 120, "attack_range": 1, "radius": 0 } },
+    "rarity": "Epic"
+  }
+]

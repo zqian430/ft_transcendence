@@ -1,0 +1,8 @@
+*target
+*dist
+/game-front/trunk
+/game-front/trunk-*.tar.gz
+secrets
+.env
+backups/
+node_modules

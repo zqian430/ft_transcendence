@@ -1,0 +1,168 @@
+# login/register/new verification email/password reset: 10 requests per minute per client IP
+# (against password guessing and sending many emails)
+limit_req_zone $binary_remote_addr zone=auth:10m rate=10r/m;
+
+# public API: 60 requests per minute per client IP
+limit_req_zone $binary_remote_addr zone=public_api:10m rate=60r/m;
+
+# file types missing from nginx's default list (wasm is already in it)
+types {
+    model/gltf+json   gltf;
+    model/gltf-binary glb;
+}
+
+server {
+    listen ${NGINX_HTTPS_PORT} ssl;
+    server_name ${DOMAIN_NAME};
+
+    ssl_certificate /etc/nginx/ssl/transcendence.crt;
+    ssl_certificate_key /etc/nginx/ssl/transcendence.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # send the .gz files prepared by the Dockerfile to browsers that accept gzip
+    gzip_static on;
+    gzip_vary on;
+
+    # Static files: the game front (Bevy, compiled to wasm)
+    location / {
+        root /usr/share/nginx/html;
+        index index.html;
+        # a missing file is a real 404, never index.html
+        try_files $uri $uri/ =404;
+        # the browser keeps the files, but asks if they changed before using them (304 if not)
+        add_header Cache-Control "no-cache";
+    }
+
+    # Web pages (React, built into /web/): the browser keeps the page URL,
+    # nginx sends the single index.html and React picks the page to show
+    location ~ ^/(stats|status|verify-email|reset-password|users/[0-9]+)$ {
+        root /usr/share/nginx/html;
+        try_files /web/index.html =404;
+        # like the static files: the browser asks if the page changed (304 if not)
+        add_header Cache-Control "no-cache";
+    }
+
+    location ~ ^/(stats|status|verify-email|reset-password|users/[0-9]+)/$ {
+        return 301 /$1;
+    }
+
+    # no icon yet: empty answer, so the browser console stays clean
+    location = /favicon.ico {
+        return 204;
+    }
+
+    # plain HTTP sent to this HTTPS port: redirect to HTTPS
+    error_page 497 =301 https://$host:$server_port$request_uri;
+
+    # WebSocket Game-Server
+    location /ws/game {
+        proxy_pass http://${GAME_SERVER_HOST}:${GAME_SERVER_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "Upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    # WebSocket Admin-Server: friends list. It pings every 30 s, so the default 60 s timeouts are enough
+    location = /ws/friends {
+        proxy_pass http://${ADMIN_SERVER_HOST}:${ADMIN_SERVER_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "Upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # login/register/new verification email/password reset: rate limited, then same proxy as /api/
+    location ~ ^/api/auth/(login|register|resend-verification|forgot-password|reset-password)$ {
+        limit_req zone=auth burst=5 nodelay;
+        limit_req_status 429;
+        error_page 429 = @too_many_requests;
+
+        proxy_pass http://${ADMIN_SERVER_HOST}:${ADMIN_SERVER_PORT};
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # status page: the /health answer of each server
+    location = /status/admin-server {
+        proxy_pass http://${ADMIN_SERVER_HOST}:${ADMIN_SERVER_PORT}/health;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 8s;
+    }
+
+    location = /status/game-server {
+        proxy_pass http://${GAME_SERVER_HOST}:${GAME_SERVER_PORT}/health;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 8s;
+    }
+
+    # public API: rate limited, then same proxy as /api/
+    location /api/decks {
+        limit_req zone=public_api burst=20 nodelay;
+        limit_req_status 429;
+        error_page 429 = @too_many_requests;
+
+        proxy_pass http://${ADMIN_SERVER_HOST}:${ADMIN_SERVER_PORT};
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Administration Server REST API
+    location /api/ {
+        proxy_pass http://${ADMIN_SERVER_HOST}:${ADMIN_SERVER_PORT};
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # 429 in the same {"error": ...} format as the API
+    location @too_many_requests {
+        default_type application/json;
+        return 429 '{"error":"too many attempts, please wait a minute"}';
+    }
+}
+
+# Mailpit inbox (test emails). docker-compose publishes this port on 127.0.0.1 only
+server {
+    listen ${MAILPIT_PORT} ssl;
+    server_name ${DOMAIN_NAME};
+
+    ssl_certificate /etc/nginx/ssl/transcendence.crt;
+    ssl_certificate_key /etc/nginx/ssl/transcendence.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # plain HTTP sent to this HTTPS port: redirect to HTTPS
+    error_page 497 =301 https://$host:$server_port$request_uri;
+
+    # Docker's DNS, asked at each request because of the variable below:
+    # the site still starts and works when Mailpit is stopped
+    resolver 127.0.0.11 valid=10s;
+
+    location / {
+        set $mailpit http://mailpit:8025;
+        proxy_pass $mailpit;
+        proxy_connect_timeout 2s;
+        # with the port: Mailpit compares it with the Origin header
+        proxy_set_header Host $http_host;
+        # WebSocket: new emails appear without reloading the page
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "Upgrade";
+        proxy_read_timeout 3600s;
+    }
+}

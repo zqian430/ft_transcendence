@@ -1,4 +1,4 @@
-// Name, health bar and health number above every unit and building on the map.
+// Name, health bar, health number and buffs above every unit and building on the map.
 
 use bevy::prelude::*;
 

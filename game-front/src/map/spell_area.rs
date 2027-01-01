@@ -23,7 +23,7 @@ const AREA_SECONDS: f32 = 1.5;
 const AREA_ALPHA: f32 = 0.6;
 
 /// colour of each spell; anything else is white
-fn color_of(card: &str) -> Color {
+pub fn color_of(card: &str) -> Color {
     match card {
         "Fireball" => Color::srgb(1.0, 0.35, 0.05),
         "Heal" => Color::srgb(0.2, 0.9, 0.3),

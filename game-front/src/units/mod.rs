@@ -1,3 +1,4 @@
+mod buffs;
 pub mod deployed;
 mod hover;
 mod labels;
@@ -14,6 +15,7 @@ pub struct UnitsPlugin;
 impl Plugin for UnitsPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins((
+            buffs::BuffsPlugin,
             deployed::DeployedPlugin,
             hover::HoverPlugin,
             labels::LabelsPlugin,

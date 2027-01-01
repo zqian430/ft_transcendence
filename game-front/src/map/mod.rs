@@ -7,7 +7,7 @@ pub mod models;
 mod playable;
 mod random;
 pub mod resource_owners;
-mod spell_area;
+pub mod spell_area;
 mod variants;
 mod water;
 

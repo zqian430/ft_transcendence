@@ -284,6 +284,10 @@ pub enum GameEvent {
     EntitiesRemoved {
         ids: Vec<EntityId>,
     },
+    /// attacks of this tick between two entities the player sees
+    Attacks {
+        attacks: Vec<Attack>,
+    },
     /// the base of `player` was destroyed
     BaseDestroyed {
         player: String,

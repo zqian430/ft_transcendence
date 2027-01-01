@@ -9,6 +9,7 @@ use game_protocol::{EntityId, EntityState, GameEvent, ServerMsg};
 use crate::game_state::FrameSet;
 use crate::network::FromServer;
 use crate::players::{OtherPlayers, receive_players};
+use crate::units::buffs::Buffs;
 use crate::units::models::{spawn_model, BUILDINGS, Side, UnitModels};
 
 /// a unit or building drawn on the map: one entry per server id
@@ -68,15 +69,18 @@ fn add_entity(
     let is_unit = !BUILDINGS.contains(&state.card.as_str());
     let side = players.side_of(state.owner.as_deref());
     let e = spawn_model(commands, models, asset_server, &state.card, side, position);
-    commands.entity(e).insert(Deployed {
-        id: state.id,
-        owner: state.owner.clone(),
-        side,
-        is_unit,
-        health: state.health,
-        max_health: units.highest_health(state.id, state.health),
-        position,
-    });
+    commands.entity(e).insert((
+        Deployed {
+            id: state.id,
+            owner: state.owner.clone(),
+            side,
+            is_unit,
+            health: state.health,
+            max_health: units.highest_health(state.id, state.health),
+            position,
+        },
+        Buffs(state.buffs.clone()),
+    ));
     units.entities.insert(state.id, e);
 }
 

@@ -117,6 +117,7 @@ fn receive_units(
                     let Some(&e) = units.entities.get(&update.id) else {
                         continue;
                     };
+                    commands.entity(e).insert(Buffs(update.buffs.clone()));
                     let health = update.health;
                     let max_health = units.highest_health(update.id, health);
                     if let Ok(mut d) = deployed.get_mut(e) {

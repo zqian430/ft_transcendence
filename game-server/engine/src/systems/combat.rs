@@ -7,7 +7,8 @@ use bevy_ecs::prelude::*;
 use hexx::Hex;
 
 use super::clock::GameClock;
-use game_protocol::{GameEvent, ProductionBoost};
+use super::sync::{KnownEntities, entity_id};
+use game_protocol::{Attack, GameEvent, ProductionBoost};
 
 use crate::actions::cards::unit_route;
 use crate::cards::{
@@ -155,7 +156,8 @@ pub(crate) fn engage(
 }
 
 /// every entity with damage attacks the closest enemy within its `range`, hitting every enemy
-/// within `radius` of it; its owner sees this zone and the line to it for ATTACK_REVEAL_DURATION
+/// within `radius` of it; its owner sees this zone and the line to it for ATTACK_REVEAL_DURATION.
+/// each player is told the attacks between two entities he knows
 pub(crate) fn attack(
     clock: Res<GameClock>,
     cards: Res<Cards>,
@@ -176,6 +178,8 @@ pub(crate) fn attack(
     mut buffs: Query<&mut Buffs>,
     mut commands: Commands,
     mut visions: ResMut<TemporaryVisions>,
+    known: Res<KnownEntities>,
+    mut events: ResMut<PendingEvents>,
 ) {
     let relations = Relations::new(players.iter());
     let targets: Vec<Target> = attackers
@@ -290,6 +294,25 @@ pub(crate) fn attack(
     for (victim, buff) in hit_effects {
         if let Ok(mut victim_buffs) = buffs.get_mut(victim) {
             victim_buffs.apply(buff);
+        }
+    }
+    // never name an entity the player does not see
+    for player in &players {
+        let seen: Vec<Attack> = attacks
+            .iter()
+            .filter(|(attacker, target)| {
+                known.knows(player.id, *attacker) && known.knows(player.id, *target)
+            })
+            .map(|&(attacker, target)| Attack {
+                attacker: entity_id(attacker),
+                target: entity_id(target),
+            })
+            .collect();
+        if !seen.is_empty() {
+            events.0.push(OutgoingEvent {
+                target: EventTarget::Player(player.id),
+                event: GameEvent::Attacks { attacks: seen },
+            });
         }
     }
 }
